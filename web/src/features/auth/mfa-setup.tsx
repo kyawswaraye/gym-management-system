@@ -17,7 +17,7 @@ type Enrollment = {
   expires_at: string;
 };
 
-export function MFASetup() {
+export function MFASetup({ email }: { email: string }) {
   const tx = useTx();
   const router = useRouter();
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
@@ -95,9 +95,27 @@ export function MFASetup() {
       )}
       {!enrollment ? (
         <form className="mt-5 grid gap-4" onSubmit={begin}>
+          <div className="text-sm">
+            <p>{tx("Enter the password for this account.")}</p>
+            <p className="mt-1 font-medium">{email}</p>
+          </div>
+          <input
+            autoComplete="username"
+            className="sr-only"
+            defaultValue={email}
+            name="username"
+            readOnly
+            tabIndex={-1}
+            type="email"
+          />
           <div className="field">
             <label htmlFor={passwordId}>{tx("Current password")}</label>
-            <PasswordInput id={passwordId} name="current_password" required />
+            <PasswordInput
+              autoComplete="current-password"
+              id={passwordId}
+              name="current_password"
+              required
+            />
           </div>
           <button className="button" disabled={pending}>
             {pending ? tx("Preparing…") : tx("Set up authenticator")}

@@ -20,6 +20,8 @@ export const authEn = {
   "Create or confirm your login to join this gym as an equal-authority Owner.":
     "Create or confirm your login to join this gym as an equal-authority Owner.",
   "Current password": "Current password",
+  "Current password is incorrect.": "Current password is incorrect.",
+  "Enter the password for this account.": "Enter the password for this account.",
   "Enter a different password.": "Enter a different password.",
   "Enter both your email and password.": "Enter both your email and password.",
   "Enter the email for your account.": "Enter the email for your account.",
@@ -112,6 +114,9 @@ export const authMm = {
   "Create or confirm your login to join this gym as an equal-authority Owner.":
     "ဤ Gym တွင် တူညီသော အခွင့်အာဏာရှိသော ပိုင်ရှင်အဖြစ် ပါဝင်ရန် သင်၏ ဝင်ရောက်အကောင့်ကို ဖန်တီးပါ သို့မဟုတ် အတည်ပြုပါ။",
   "Current password": "လက်ရှိ စကားဝှက်",
+  "Current password is incorrect.": "လက်ရှိ စကားဝှက် မမှန်ကန်ပါ။",
+  "Enter the password for this account.":
+    "ဤအကောင့်အတွက် စကားဝှက်ကို ထည့်သွင်းပါ။",
   "Enter a different password.": "မတူသော စကားဝှက် ထည့်ပါ။",
   "Enter both your email and password.":
     "အီးမေးလ်နှင့် စကားဝှက် နှစ်ခုလုံး ထည့်သွင်းပါ။",

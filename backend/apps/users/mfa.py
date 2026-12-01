@@ -16,7 +16,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.common.api.exceptions import AuthenticationFailed
+from apps.common.api.exceptions import AuthenticationFailed, RequestRejected
 
 from .models import MFAChallenge, MFAEnrollment, RefreshSession, User
 
@@ -82,10 +82,17 @@ class EnrollmentResult:
     expires_at: datetime
 
 
-@transaction.atomic
 def begin_enrollment(*, user: User, current_password: str) -> EnrollmentResult:
-    if not user.check_password(current_password):
-        raise AuthenticationFailed()
+    # Read the stored hash again. A wrong or unusable password is a form error,
+    # not a failed session, so the person can correct it without signing in again.
+    stored = User.objects.get(id=user.id)
+    if not stored.has_usable_password() or not stored.check_password(current_password):
+        raise RequestRejected({"current_password": ["Current password is incorrect."]})
+    return _store_enrollment(stored)
+
+
+@transaction.atomic
+def _store_enrollment(user: User) -> EnrollmentResult:
     now = timezone.now()
     MFAEnrollment.objects.filter(user=user, confirmed_at__isnull=True, expires_at__gt=now).delete()
     token = secrets.token_urlsafe(48)

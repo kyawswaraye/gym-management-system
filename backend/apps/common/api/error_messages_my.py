@@ -60,6 +60,7 @@ MESSAGES: dict[str, str] = {
     "Currency must match the membership.": "ငွေကြေးသည် အသင်းဝင်မှုနှင့် ကိုက်ညီရမည်။",
     "Currency must match the selected gym.": "ငွေကြေးသည် ရွေးထားသော Gym နှင့် ကိုက်ညီရမည်။",
     "Currency must match the subscription plan currency.": "ငွေကြေးသည် စာရင်းသွင်းအစီအစဉ်၏ ငွေကြေးနှင့် ကိုက်ညီရမည်။",
+    "Current password is incorrect.": "လက်ရှိ စကားဝှက် မမှန်ကန်ပါ။",
     "Date of birth cannot be after the join date.": "မွေးသက္ကရာဇ်သည် ဝင်ရောက်သည့်ရက်ထက် နောက်မကျရ။",
     "Discount must be between zero and the plan list price.": "လျှော့စျေးသည် သုညနှင့် အစီအစဉ်စာရင်းစျေးကြား ဖြစ်ရမည်။",
     "Discount must be from zero through the line amount.": "လျှော့စျေးသည် သုညမှ စာရင်းပမာဏအထိ ဖြစ်ရမည်။",

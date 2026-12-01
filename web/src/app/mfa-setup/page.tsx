@@ -26,7 +26,7 @@ export default async function MFASetupPage() {
         <Tx text="Protect sensitive Owner and platform actions." />{" "}
       </p>
       <div className="mt-6">
-        <MFASetup />
+        <MFASetup email={session.user.email} />
       </div>
     </main>
   );

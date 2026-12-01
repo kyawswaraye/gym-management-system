@@ -4,8 +4,10 @@ from types import SimpleNamespace
 import pytest
 from django.test import override_settings
 
+from apps.common.api.exceptions import RequestRejected
 from apps.tenants.exceptions import MFARequired
 from apps.users.mfa import (
+    begin_enrollment,
     decrypt_secret,
     encrypt_secret,
     generate_totp_secret,
@@ -36,6 +38,22 @@ def test_totp_accepts_only_current_bounded_window() -> None:
     assert verify_totp(secret, current, at_time=now)
     assert not verify_totp(secret, stale, at_time=now)
     assert not verify_totp(secret, "not-a-code", at_time=now)
+
+
+def test_wrong_enrollment_password_is_a_field_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    user = SimpleNamespace(
+        id="user-id",
+        has_usable_password=lambda: True,
+        check_password=lambda raw: False,
+    )
+    monkeypatch.setattr("apps.users.mfa.User.objects.get", lambda **kwargs: user)
+
+    with pytest.raises(RequestRejected) as raised:
+        begin_enrollment(user=user, current_password="not-the-password")
+
+    assert raised.value.error_fields == {
+        "current_password": ["Current password is incorrect."]
+    }
 
 
 def test_local_development_skips_step_up() -> None:
