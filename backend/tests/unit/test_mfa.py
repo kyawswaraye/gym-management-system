@@ -51,9 +51,7 @@ def test_wrong_enrollment_password_is_a_field_error(monkeypatch: pytest.MonkeyPa
     with pytest.raises(RequestRejected) as raised:
         begin_enrollment(user=user, current_password="not-the-password")
 
-    assert raised.value.error_fields == {
-        "current_password": ["Current password is incorrect."]
-    }
+    assert raised.value.error_fields == {"current_password": ["Current password is incorrect."]}
 
 
 def test_local_development_skips_step_up() -> None:
