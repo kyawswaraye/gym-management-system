@@ -45,7 +45,10 @@ RUN set -eu; \
     chmod 0750 /var/spool/pgbackrest /var/log/pgbackrest /var/lib/pgbackrest; \
     chmod 0755 /var/lib/gym-backup-metrics; \
     # CVE-2026-109518: release gate fails on apt < 3.0.4 (fixed 2026-11-04).
-    apt-get install -y --no-install-recommends --only-upgrade apt libapt-pkg7.0; \
+    # CVE-2026-107364 and the related krb5 highs: gate fails on 1.21.3-5+deb13u1.
+    apt-get install -y --no-install-recommends --only-upgrade \
+      apt libapt-pkg7.0 \
+      libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0; \
     apt-get purge -y \
       curl \
       gcc \
