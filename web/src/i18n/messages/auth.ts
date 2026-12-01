@@ -21,7 +21,8 @@ export const authEn = {
     "Create or confirm your login to join this gym as an equal-authority Owner.",
   "Current password": "Current password",
   "Current password is incorrect.": "Current password is incorrect.",
-  "Enter the password for this account.": "Enter the password for this account.",
+  "Enter the password for this account.":
+    "Enter the password for this account.",
   "Enter a different password.": "Enter a different password.",
   "Enter both your email and password.": "Enter both your email and password.",
   "Enter the email for your account.": "Enter the email for your account.",
