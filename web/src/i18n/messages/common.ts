@@ -662,8 +662,8 @@ export const commonEn = {
   "Occurrence cancelled.": "Occurrence cancelled.",
   "Open sessions could not be loaded.": "Open sessions could not be loaded.",
   "Outside your delegation boundary.": "Outside your delegation boundary.",
-  "Owner invitation request accepted. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.":
-    "Owner invitation request accepted. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.",
+  "Another owner invitation was sent. The current owner stays. The same pending invitation is not sent again.":
+    "Another owner invitation was sent. The current owner stays. The same pending invitation is not sent again.",
   "Owns the gym. Settings and final control stay here.":
     "Owns the gym. Settings and final control stay here.",
   "Packages are still loading.": "Packages are still loading.",
@@ -1558,8 +1558,8 @@ export const commonMm = {
   "Open sessions could not be loaded.":
     "ဖွင့်ထားသော ဆက်ရှင်များကို ဖွင့်၍မရပါ။",
   "Outside your delegation boundary.": "သင်၏ လွှဲအပ်ခွင့်အပြင်ဘက် ဖြစ်သည်။",
-  "Owner invitation request accepted. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.":
-    "ပိုင်ရှင်ဖိတ်ခေါ်ချက်ကို လက်ခံပြီးပါပြီ။ ဆိုင်းငံ့နေသော ဖိတ်ခေါ်ချက်ကို ထပ်မပို့ပါ။ စကားဝှက်မရှိသေးသော ပိုင်ရှင်အတွက် သက်တမ်းကုန်မှ လင့်ခ်အသစ် ရနိုင်သည်။",
+  "Another owner invitation was sent. The current owner stays. The same pending invitation is not sent again.":
+    "နောက်ထပ် ပိုင်ရှင်ဖိတ်ခေါ်ချက်ကို ပို့ပြီးပါပြီ။ လက်ရှိ ပိုင်ရှင် ဆက်ရှိနေပါသည်။ တူညီသော ဆိုင်းငံ့ဖိတ်ကြားချက်ကို ထပ်မပို့ပါ။",
   "Owns the gym. Settings and final control stay here.":
     "Gym ကို ပိုင်သည်။ ဆက်တင်နှင့် နောက်ဆုံးထိန်းချုပ်မှု ဤနေရာတွင် ရှိသည်။",
   "Packages are still loading.": "ပက်ကေ့ချ်များကို ဖွင့်နေဆဲ ဖြစ်သည်။",

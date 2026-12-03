@@ -6,7 +6,11 @@ export const platformEn = {
   "Activate gym": "Activate gym",
   "Active and pending owners for this gym.":
     "Active and pending owners for this gym.",
-  "Add Owner": "Add Owner",
+  "Invite another owner": "Invite another owner",
+  "Invite another owner for this gym. The current owner stays. The setup link goes to the new email.":
+    "Invite another owner for this gym. The current owner stays. The setup link goes to the new email.",
+  "Invite another owner for this gym. The current owner stays. The setup link goes to the new email. The same pending invitation is not sent again.":
+    "Invite another owner for this gym. The current owner stays. The setup link goes to the new email. The same pending invitation is not sent again.",
   "Gym contact email": "Gym contact email",
   "Login emails": "Login emails",
   "No login emails are listed.": "No login emails are listed.",
@@ -26,8 +30,6 @@ export const platformEn = {
   "Creates the gym, initial Owner, roles, and required defaults atomically. An Owner setup email is sent to the address below. No password or invitation link is shown here.":
     "Creates the gym, initial Owner, roles, and required defaults atomically. An Owner setup email is sent to the address below. No password or invitation link is shown here.",
   "Edit gym settings": "Edit gym settings",
-  "Email delivery is required. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.":
-    "Email delivery is required. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.",
   "Enter a 2-letter country code such as MM.":
     "Enter a 2-letter country code such as MM.",
   "Enter a gym name.": "Enter a gym name.",
@@ -161,7 +163,11 @@ export const platformMm = {
   "Activate gym": "Gym ကို အသက်သွင်းရန်",
   "Active and pending owners for this gym.":
     "ဤ Gym အတွက် အသုံးပြုနေသောနှင့် ဆိုင်းငံ့ထားသော ပိုင်ရှင်များ။",
-  "Add Owner": "ပိုင်ရှင် ထည့်ရန်",
+  "Invite another owner": "နောက်ထပ် ပိုင်ရှင် ဖိတ်ရန်",
+  "Invite another owner for this gym. The current owner stays. The setup link goes to the new email.":
+    "ဤ Gym အတွက် နောက်ထပ် ပိုင်ရှင်တစ်ဦးကို ဖိတ်ပါ။ လက်ရှိ ပိုင်ရှင် ဆက်ရှိနေပါသည်။ စတင်သတ်မှတ်ရန် လင့်ခ်ကို အီးမေးလ်အသစ်သို့ ပို့ပါသည်။",
+  "Invite another owner for this gym. The current owner stays. The setup link goes to the new email. The same pending invitation is not sent again.":
+    "ဤ Gym အတွက် နောက်ထပ် ပိုင်ရှင်တစ်ဦးကို ဖိတ်ပါ။ လက်ရှိ ပိုင်ရှင် ဆက်ရှိနေပါသည်။ စတင်သတ်မှတ်ရန် လင့်ခ်ကို အီးမေးလ်အသစ်သို့ ပို့ပါသည်။ တူညီသော ဆိုင်းငံ့ဖိတ်ကြားချက်ကို ထပ်မပို့ပါ။",
   "Gym contact email": "Gym ဆက်သွယ်ရန် အီးမေးလ်",
   "Login emails": "Login အီးမေးလ်များ",
   "No login emails are listed.": "Login အီးမေးလ် မဖော်ပြထားပါ။",
@@ -181,8 +187,6 @@ export const platformMm = {
   "Creates the gym, initial Owner, roles, and required defaults atomically. An Owner setup email is sent to the address below. No password or invitation link is shown here.":
     "Gym ၊ ပထမဆုံး ပိုင်ရှင်၊ အခန်းကဏ္ဍများနှင့် လိုအပ်သော မူလသတ်မှတ်ချက်များကို တစ်ပြိုင်နက်တည်း ဖန်တီးပါသည်။ ပိုင်ရှင် စတင်သတ်မှတ်ရန် အီးမေးလ်ကို အောက်ပါလိပ်စာသို့ ပို့ပါသည်။ စကားဝှက် သို့မဟုတ် ဖိတ်ကြားလင့်ခ်ကို ဤနေရာတွင် မပြပါ။",
   "Edit gym settings": "Gym သတ်မှတ်ချက်များ ပြင်ရန်",
-  "Email delivery is required. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.":
-    "အီးမေးလ် ပို့ဆောင်မှု လိုအပ်ပါသည်။ မကုန်ဆုံးသေးသော ဆိုင်းငံ့ဖိတ်ကြားချက်ကို ပြန်မပို့ပါ။ စကားဝှက်မရှိသေးသော အသုံးပြုနေသော ပိုင်ရှင်အတွက် သက်တမ်းကုန်ပြီးနောက် လင့်ခ်အသစ် ထုတ်နိုင်ပါသည်။",
   "Enter a 2-letter country code such as MM.":
     "နိုင်ငံကုဒ်ကို MM ကဲ့သို့ စာလုံး ၂ လုံး ထည့်ပါ။",
   "Enter a gym name.": "Gym အမည် ထည့်ပါ။",

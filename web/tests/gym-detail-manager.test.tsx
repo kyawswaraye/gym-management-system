@@ -142,6 +142,9 @@ describe("Super Admin gym detail manager", () => {
     expect(screen.getByText("owner@example.test")).toBeInTheDocument();
     expect(screen.getByText("trainer@example.test")).toBeInTheDocument();
     expect(screen.getByText("Login emails")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Invite another owner" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("GYM_UPDATED")).toBeInTheDocument();
     expect(screen.queryByText("Gym settings")).not.toBeInTheDocument();
     expect(screen.queryByText("Lifecycle")).not.toBeInTheDocument();
@@ -256,10 +259,12 @@ describe("Super Admin gym detail manager", () => {
 
     expect(
       screen.getByText(
-        /A live pending invitation is not resent\. A new link is possible after expiry for a passwordless active Owner\./,
+        /Invite another owner for this gym\. The current owner stays\./,
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add Owner" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Invite another owner" }),
+    );
     expect(
       screen.getByText("Required. The setup link is emailed to this address."),
     ).toBeInTheDocument();
@@ -292,7 +297,7 @@ describe("Super Admin gym detail manager", () => {
       ),
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Owner invitation request accepted. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.",
+      "Another owner invitation was sent. The current owner stays. The same pending invitation is not sent again.",
     );
     expect(document.body.innerHTML).not.toContain("invitation_token");
     expect(JSON.stringify(mutate.mock.calls)).not.toContain(

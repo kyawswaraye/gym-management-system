@@ -267,7 +267,7 @@ export function GymDetailManager({
       });
       setInvitingOwner(false);
       setSuccess(
-        "Owner invitation request accepted. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.",
+        "Another owner invitation was sent. The current owner stays. The same pending invitation is not sent again.",
       );
       form.reset();
       const data = await fetchData();
@@ -375,14 +375,43 @@ export function GymDetailManager({
             className={panelClass}
             aria-labelledby="gym-login-accounts-title"
           >
-            <h2 id="gym-login-accounts-title" className="text-xl font-bold">
-              {tx("Login emails")}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="gym-login-accounts-title" className="text-xl font-bold">
+                {tx("Login emails")}
+              </h2>
+              {capabilities.canCreateOwner && capabilities.mfaRecent ? (
+                <button
+                  className="button button-create"
+                  onClick={() => setInvitingOwner(true)}
+                  type="button"
+                >
+                  {tx("Invite another owner")}
+                </button>
+              ) : null}
+            </div>
             <p className="muted mt-2 text-sm">
               {tx(
                 "Owner and staff login emails for this gym. Passwords are never shown.",
               )}
             </p>
+            {capabilities.canCreateOwner ? (
+              <p className="muted mt-2 text-sm">
+                {tx(
+                  "Invite another owner for this gym. The current owner stays. The setup link goes to the new email. The same pending invitation is not sent again.",
+                )}
+              </p>
+            ) : null}
+            {capabilities.canCreateOwner && !capabilities.mfaRecent ? (
+              <p className="mt-3 text-sm">
+                {tx("Recent MFA verification is required.")}{" "}
+                <Link
+                  className="text-blue-700 hover:underline"
+                  href="/mfa-setup"
+                >
+                  {tx("Set up or verify MFA")}
+                </Link>
+              </p>
+            ) : null}
             {accounts.length === 0 ? (
               <p className="mt-4 text-sm text-slate-600">
                 {tx("No login emails are listed.")}
@@ -718,119 +747,79 @@ export function GymDetailManager({
             </>
           )}
 
-          {capabilities.canCreateOwner && (
-            <section className={panelClass} aria-labelledby="add-owner-title">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 id="add-owner-title" className="text-xl font-bold">
-                  {" "}
-                  {tx("Add Owner")}{" "}
-                </h2>
-                {capabilities.mfaRecent ? (
-                  <button
-                    className="button button-create"
-                    onClick={() => setInvitingOwner(true)}
-                    type="button"
-                  >
-                    {" "}
-                    {tx("Add Owner")}{" "}
-                  </button>
-                ) : null}
-              </div>
-              <p className="muted mt-2 text-sm">
-                {" "}
-                {tx(
-                  "Email delivery is required. A live pending invitation is not resent. A new link is possible after expiry for a passwordless active Owner.",
-                )}{" "}
-              </p>
-              {!capabilities.mfaRecent ? (
-                <p className="mt-3 text-sm">
-                  {" "}
-                  {tx("Recent MFA verification is required.")}{" "}
-                  <Link
-                    className="text-blue-700 hover:underline"
-                    href="/mfa-setup"
-                  >
-                    {" "}
-                    {tx("Set up or verify MFA")}{" "}
-                  </Link>
+          {capabilities.canCreateOwner && invitingOwner ? (
+            <FormDialog
+              description="Invite another owner for this gym. The current owner stays. The setup link goes to the new email."
+              onClose={() => {
+                if (pending) return;
+                setInvitingOwner(false);
+                setError(null);
+              }}
+              onSubmit={inviteOwner}
+              pending={pending}
+              title={tx("Invite another owner")}
+            >
+              {error ? (
+                <p className="error" role="alert">
+                  {tx(error)}
                 </p>
-              ) : invitingOwner ? (
-                <FormDialog
-                  onClose={() => {
-                    if (pending) return;
-                    setInvitingOwner(false);
-                    setError(null);
-                  }}
-                  onSubmit={inviteOwner}
-                  pending={pending}
-                  title={tx("Add Owner")}
-                >
-                  {error ? (
-                    <p className="error" role="alert">
-                      {tx(error)}
-                    </p>
-                  ) : null}
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="field">
-                      <label>
-                        <span>{tx("Email")}</span>
-                        <input
-                          className="input"
-                          name="owner_email"
-                          type="email"
-                          required
-                          disabled={pending}
-                          aria-describedby="platform-owner-email-delivery"
-                        />
-                      </label>
-                      <p
-                        id="platform-owner-email-delivery"
-                        className="muted text-sm"
-                      >
-                        {" "}
-                        {tx(
-                          "Required. The setup link is emailed to this address.",
-                        )}{" "}
-                      </p>
-                    </div>
-                    <label className="field">
-                      <span>{tx("Phone")}</span>
-                      <input
-                        className="input"
-                        name="owner_phone"
-                        disabled={pending}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>{tx("First name")}</span>
-                      <input
-                        className="input"
-                        name="owner_first_name"
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <label className="field">
-                      <span>{tx("Last name")}</span>
-                      <input
-                        className="input"
-                        name="owner_last_name"
-                        required
-                        disabled={pending}
-                      />
-                    </label>
-                    <button
-                      className="button md:col-span-2"
-                      type="submit"
-                      disabled={pending}
-                    >
-                      {pending ? tx("Sending…") : tx("Send Owner invitation")}
-                    </button>
-                  </div>
-                </FormDialog>
               ) : null}
-            </section>
-          )}
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="field">
+                  <label>
+                    <span>{tx("Email")}</span>
+                    <input
+                      className="input"
+                      name="owner_email"
+                      type="email"
+                      required
+                      disabled={pending}
+                      aria-describedby="platform-owner-email-delivery"
+                    />
+                  </label>
+                  <p
+                    id="platform-owner-email-delivery"
+                    className="muted text-sm"
+                  >
+                    {tx("Required. The setup link is emailed to this address.")}
+                  </p>
+                </div>
+                <label className="field">
+                  <span>{tx("Phone")}</span>
+                  <input
+                    className="input"
+                    name="owner_phone"
+                    disabled={pending}
+                  />
+                </label>
+                <label className="field">
+                  <span>{tx("First name")}</span>
+                  <input
+                    className="input"
+                    name="owner_first_name"
+                    required
+                    disabled={pending}
+                  />
+                </label>
+                <label className="field">
+                  <span>{tx("Last name")}</span>
+                  <input
+                    className="input"
+                    name="owner_last_name"
+                    required
+                    disabled={pending}
+                  />
+                </label>
+                <button
+                  className="button md:col-span-2"
+                  type="submit"
+                  disabled={pending}
+                >
+                  {pending ? tx("Sending…") : tx("Send Owner invitation")}
+                </button>
+              </div>
+            </FormDialog>
+          ) : null}
 
           {capabilities.canViewAudit && (
             <section className={panelClass} aria-labelledby="audit-title">
