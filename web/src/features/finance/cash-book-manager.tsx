@@ -296,14 +296,18 @@ export function CashBookManager({
       <div
         className={
           selectedId
-            ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,0.82fr)]"
+            ? "grid items-start gap-6 xl:grid-cols-[26rem_minmax(0,1fr)]"
             : "grid gap-6"
         }
       >
         <section
           aria-busy={sessions.pending}
           aria-labelledby="cash-sessions-title"
-          className={cardClass}
+          className={`${cardClass} ${
+            selectedId
+              ? "xl:sticky xl:top-4 xl:flex xl:max-h-[calc(100dvh-7rem)] xl:flex-col xl:overflow-hidden"
+              : ""
+          }`}
         >
           <div className="flex flex-col gap-4 border-b border-slate-100 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -432,10 +436,18 @@ export function CashBookManager({
             </div>
           ) : null}
           {sessions.rows.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[36rem] text-left text-sm">
+            <div
+              className={`overflow-x-auto ${
+                selectedId
+                  ? "max-h-80 overflow-y-auto xl:max-h-none xl:min-h-0 xl:flex-1"
+                  : ""
+              }`}
+            >
+              <table
+                className={`w-full text-left text-sm ${selectedId ? "" : "min-w-[36rem]"}`}
+              >
                 <caption className="sr-only">{tx("Cash sessions")}</caption>
-                <thead className="border-b border-slate-200 text-slate-500">
+                <thead className="sticky top-0 z-10 border-b border-slate-200 bg-white text-slate-500">
                   <tr>
                     <th
                       className="px-5 py-2.5 text-xs font-semibold"
@@ -528,6 +540,7 @@ export function CashBookManager({
         </section>
 
         {selectedId ? (
+          <div className="grid content-start gap-6">
           <section
             aria-labelledby="session-detail-title"
             className={`${cardClass} border-t-[3px] border-t-amber-500`}
@@ -592,7 +605,7 @@ export function CashBookManager({
                     </p>
                   </div>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-4 xl:grid-cols-2">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-4">
                   <MoneyFigure
                     label="Opening cash"
                     tone="neutral"
@@ -854,13 +867,10 @@ export function CashBookManager({
               </>
             ) : null}
           </section>
-        ) : null}
-
-        {selectedId ? (
           <section
             aria-busy={movements.pending}
             aria-labelledby="movement-history-title"
-            className={`${cardClass} xl:col-span-2`}
+            className={cardClass}
           >
             <div className="border-b border-slate-100 px-5 py-4">
               <h2
@@ -1007,6 +1017,7 @@ export function CashBookManager({
               </div>
             ) : null}
           </section>
+          </div>
         ) : null}
       </div>
 
