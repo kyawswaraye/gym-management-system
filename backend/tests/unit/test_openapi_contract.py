@@ -57,12 +57,14 @@ PUBLISHED_PATHS = {
     "/api/v1/gym/",
     "/api/v1/gym/logo/",
     "/api/v1/gym-memberships/{id}/roles/",
+    "/api/v1/member-auth/apple/",
     "/api/v1/member-auth/google/",
     "/api/v1/member-auth/login/",
     "/api/v1/member-auth/logout/",
     "/api/v1/member-auth/refresh/",
     "/api/v1/member/check-ins/scan/",
     "/api/v1/member/me/",
+    "/api/v1/member/login/",
     "/api/v1/member/dashboard/",
     "/api/v1/member/gym/logo/",
     "/api/v1/member/membership/",
@@ -892,6 +894,7 @@ def test_openapi_documents_memberships() -> None:
     assert set(cancel_body) == {"reason"}
     assert set(membership) == writable | {
         "id",
+        "member_name",
         "plan_code",
         "plan_name",
         "duration_value",
@@ -1262,6 +1265,7 @@ def test_openapi_documents_member_auth_without_a_selector_or_bff_gate() -> None:
     document = generated_schema()
     login = document["paths"]["/api/v1/member-auth/login/"]["post"]
     google = document["paths"]["/api/v1/member-auth/google/"]["post"]
+    apple = document["paths"]["/api/v1/member-auth/apple/"]["post"]
     refresh = document["paths"]["/api/v1/member-auth/refresh/"]["post"]
     logout = document["paths"]["/api/v1/member-auth/logout/"]["post"]
     parameters = login.get("parameters", [])
@@ -1288,6 +1292,16 @@ def test_openapi_documents_member_auth_without_a_selector_or_bff_gate() -> None:
     assert "gym_id" not in google_body["properties"]
     assert "200" in google["responses"]
     assert "403" in google["responses"]
+    apple_parameters = apple.get("parameters", [])
+    assert not any(parameter["name"] == "X-Gym-BFF-Secret" for parameter in apple_parameters)
+    assert apple.get("security", []) == []
+    apple_body = apple["requestBody"]["content"]["application/json"]["schema"]
+    if "$ref" in apple_body:
+        apple_body = document["components"]["schemas"][apple_body["$ref"].rsplit("/", 1)[-1]]
+    assert set(apple_body["properties"]) == {"id_token", "device_name"}
+    assert "email" not in apple_body["properties"]
+    assert "200" in apple["responses"]
+    assert "403" in apple["responses"]
     assert "200" in login["responses"]
     assert "200" in refresh["responses"]
     assert "204" in logout["responses"]

@@ -7,7 +7,7 @@ export type SessionStatus = "loading" | "anonymous" | "signed-in" | "offline";
 
 export type Session = {
   bootstrap(): Promise<SessionStatus>;
-  login(idToken: string): Promise<void>;
+  login(idToken: string, provider?: "google" | "apple"): Promise<void>;
   logout(): Promise<{ serverConfirmed: boolean }>;
   wipe(): Promise<void>;
 };
@@ -100,8 +100,8 @@ export function createSession(deps: {
         return "offline";
       }
     },
-    async login(idToken) {
-      const tokens = await deps.api.login({ idToken });
+    async login(idToken, provider = "google") {
+      const tokens = await deps.api.login({ idToken, provider });
       try {
         await deps.store.setRefreshToken(tokens.refresh_token);
       } catch (error) {

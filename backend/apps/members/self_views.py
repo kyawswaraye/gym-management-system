@@ -10,7 +10,7 @@ from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.utils.decorators import method_decorator
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -66,6 +66,7 @@ from apps.members.serializers import (
 from apps.tenants.logo import logo_bytes_are_safe
 from apps.tenants.models import GymLogo
 from apps.users.authentication import MemberJWTAuthentication
+from apps.users.member_login_deletion import delete_member_login
 from apps.users.permissions import RequiresEntitlements
 from apps.users.throttling import MemberSelfReadThrottle, MemberSelfWriteThrottle
 
@@ -145,6 +146,35 @@ class MemberMeView(MemberSelfView):
             user_agent=_user_agent(request),
         )
         return success_response(MemberSelfProfileSerializer(member).data)
+
+
+class MemberLoginDeleteView(MemberSelfView):
+    def get_throttles(self) -> list[Any]:
+        return [MemberSelfWriteThrottle()]
+
+    @extend_schema(
+        operation_id="member_login_delete",
+        parameters=[],
+        request=None,
+        responses={
+            204: OpenApiResponse(response=None, description="Member login removed."),
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request) -> Response:
+        MemberSelfEmptyQuerySerializer(data=request.query_params).is_valid(raise_exception=True)
+        if request.data:
+            raise ValidationError({"non_field_errors": ["This field is not allowed."]})
+        delete_member_login(
+            gym=request.gym,
+            member_id=request.member.id,
+            request_id=_request_id(request),
+            ip_address=_client_address(request),
+            user_agent=_user_agent(request),
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MemberDashboardView(MemberSelfView):

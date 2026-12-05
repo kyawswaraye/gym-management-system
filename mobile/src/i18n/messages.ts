@@ -38,6 +38,12 @@ export const messages: Record<string, string> = {
   "Country code": "နိုင်ငံကုဒ်",
   Dashboard: "ပင်မစာမျက်နှာ",
   "Date of birth": "မွေးသက္ကရာဇ်",
+  "Delete login": "ဝင်ရောက်မှုကို ဖျက်ရန်",
+  "Delete this login?": "ဤဝင်ရောက်မှုကို ဖျက်မလား။",
+  "Login deleted.": "ဝင်ရောက်မှုကို ဖျက်ပြီးပါပြီ။",
+  "This login could not be deleted.": "ဤဝင်ရောက်မှုကို ဖျက်၍မရပါ။",
+  "This removes the sign-in on this phone. The gym keeps your membership, payments, and check-ins.":
+    "ဤဖုန်းပေါ်ရှိ ဝင်ရောက်မှုကို ဖယ်ရှားသည်။ Gym သည် အသင်းဝင်မှု၊ ငွေပေးချေမှုများနှင့် ဝင်ရောက်မှတ်တမ်းများကို ဆက်လက်သိမ်းသည်။",
   "Days remaining:": "ကျန်ရှိသောရက်:",
   "Deletes your profile photo": "သင်၏ ကိုယ်ရေးဓာတ်ပုံကို ဖျက်သည်",
   "Edits contact details and your photo":
@@ -46,6 +52,10 @@ export const messages: Record<string, string> = {
   "Emergency contact name": "အရေးပေါ်ဆက်သွယ်ရမည့်သူ အမည်",
   "Emergency contact phone": "အရေးပေါ်ဆက်သွယ်ရန် ဖုန်းနံပါတ်",
   Gender: "လိင်",
+  "Apple did not return a sign-in token.": "Apple က ဝင်ရောက်ရန် တိုကင် မပေးပါ။",
+  "Apple sign-in is not configured.": "Apple ဝင်ရောက်မှုကို မပြင်ဆင်ရသေးပါ။",
+  "Apple sign-in was cancelled.": "Apple ဝင်ရောက်မှုကို ပယ်ဖျက်လိုက်သည်။",
+  "Continue with Apple": "Apple ဖြင့် ဝင်ရောက်ရန်",
   "Google did not return a sign-in token.":
     "Google က ဝင်ရောက်ရန် တိုကင် မပေးပါ။",
   "Google sign-in is not configured.": "Google ဝင်ရောက်မှုကို မပြင်ဆင်ရသေးပါ။",
@@ -178,8 +188,18 @@ export const messages: Record<string, string> = {
   "Shows payment history": "ငွေပေးချေမှု မှတ်တမ်းကို ပြသည်",
   "Shows service packages": "ဝန်ဆောင်မှုပက်ကေ့ဂျ်များကို ပြသည်",
   "Shows the current membership": "လက်ရှိ အသင်းဝင်မှုကို ပြသည်",
+  "No member account uses this email.":
+    "ဤအီးမေးလ်ဖြင့် အဖွဲ့ဝင်အကောင့် မရှိပါ။",
   "Sign in with the Google account that uses your member email.":
     "အဖွဲ့ဝင်အီးမေးလ်သုံးထားသော Google အကောင့်ဖြင့် ဝင်ရောက်ပါ။",
+  "Sign in with the Google or Apple account that uses your member email.":
+    "အဖွဲ့ဝင်အီးမေးလ်သုံးထားသော Google သို့မဟုတ် Apple အကောင့်ဖြင့် ဝင်ရောက်ပါ။",
+  "This account cannot sign in to the member app.":
+    "ဤအကောင့်ဖြင့် အဖွဲ့ဝင်အက်ပ်ထဲ ဝင်၍မရပါ။",
+  "This Apple account is already linked to another member.":
+    "ဤ Apple အကောင့်ကို အခြားအဖွဲ့ဝင်နှင့် ချိတ်ထားပြီးဖြစ်သည်။",
+  "This email matches more than one active member.":
+    "ဤအီးမေးလ်သည် အသုံးပြုနေသော အဖွဲ့ဝင်တစ်ဦးထက်ပိုနှင့် ကိုက်ညီသည်။",
   "Sign in": "ဝင်ရောက်ရန်",
   "Sign in again to continue.": "ဆက်လုပ်ရန် ထပ်မံ ဝင်ရောက်ပါ။",
   "Sign in failed.": "အကောင့်ဝင်မှု မအောင်မြင်ပါ။",
@@ -327,6 +347,8 @@ export const messages: Record<string, string> = {
   "Your membership is not eligible for check-in.":
     "သင်၏ အသင်းဝင်မှုသည် ဝင်ရောက်ရန် အရည်အချင်း မပြည့်ပါ။",
   Language: "ဘာသာစကား",
+  "Deletes this phone's login. The gym keeps membership, payment, and check-in records.":
+    "ဤဖုန်း၏ ဝင်ရောက်မှုကို ဖျက်သည်။ Gym သည် အသင်းဝင်မှု၊ ငွေပေးချေမှုနှင့် ဝင်ရောက်မှတ်တမ်းများကို ဆက်လက်သိမ်းသည်။",
   "Language, sign out, and preferences":
     "ဘာသာစကား၊ အကောင့်ထွက်ခြင်းနှင့် ရွေးချယ်မှုများ",
   "Allow photo access in system settings, then try again.":

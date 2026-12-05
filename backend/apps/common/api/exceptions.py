@@ -74,6 +74,36 @@ class MemberSignInUnavailable(MemberGoogleLoginRejected):
     default_detail = "This Google account cannot sign in to the member app."
 
 
+class AppleSignInNotConfigured(MemberGoogleLoginRejected):
+    default_code = "APPLE_SIGN_IN_NOT_CONFIGURED"
+    default_detail = "Apple sign-in is not configured."
+
+
+class AppleMemberAccountMissing(MemberAccountMissing):
+    default_detail = "No member account uses this Apple email."
+
+
+class AppleMemberAccountInactive(MemberAccountInactive):
+    default_detail = "This member account is not active."
+
+
+class AppleMemberAccountAmbiguous(MemberAccountAmbiguous):
+    default_detail = "This Apple email matches more than one active member."
+
+
+class AppleMemberAccountLinkedElsewhere(MemberAccountLinkedElsewhere):
+    default_detail = "This member account is already linked to a different login."
+
+
+class AppleAccountAlreadyLinked(GoogleAccountAlreadyLinked):
+    default_code = "APPLE_ACCOUNT_ALREADY_LINKED"
+    default_detail = "This Apple account is already linked to another member."
+
+
+class AppleMemberSignInUnavailable(MemberSignInUnavailable):
+    default_detail = "This Apple account cannot sign in to the member app."
+
+
 class RequestRejected(CodedAPIException):
     """Stable 400 for a serializer or query allowlist failure."""
 

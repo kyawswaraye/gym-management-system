@@ -78,6 +78,8 @@ GOOGLE_OAUTH_CLIENT_IDS = tuple(
     for item in os.environ.get("GOOGLE_OAUTH_CLIENT_IDS", "").split(",")
     if item.strip()
 )
+# Audience accepted on Sign in with Apple identity tokens. Empty disables that sign-in.
+APPLE_SIGN_IN_AUDIENCE = os.environ.get("APPLE_SIGN_IN_AUDIENCE", "com.gymplatform.member").strip()
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True

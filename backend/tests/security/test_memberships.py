@@ -38,6 +38,7 @@ pytestmark = [
 READ_FIELDS = {
     "id",
     "member_id",
+    "member_name",
     "plan_id",
     "plan_code",
     "plan_name",
@@ -260,6 +261,7 @@ def test_membership_sale_is_scoped_immutable_and_paged() -> None:
     assert created.status_code == 201, created.json()
     payload = created.json()["data"]
     assert set(payload) == READ_FIELDS
+    assert payload["member_name"] == "Ada Member"
     assert payload["plan_code"] == "MONTH"
     assert payload["plan_name"] == "MONTH"
     assert payload["duration_value"] == 1

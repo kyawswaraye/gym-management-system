@@ -36,6 +36,7 @@ local.properties
 android/keystore.properties
 *.p8
 *.mobileprovision
+ios/Config/Signing.local.xcconfig
 google-services.json
 GoogleService-Info.plist
 .env

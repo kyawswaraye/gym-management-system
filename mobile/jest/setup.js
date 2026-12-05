@@ -76,8 +76,8 @@ jest.mock("react-native-vision-camera", () => {
 });
 
 jest.mock("@react-native-firebase/app", () => ({}));
-jest.mock("@react-native-firebase/messaging", () => {
-  const messaging = () => ({
+jest.mock("@react-native-firebase/messaging", () => ({
+  getMessaging: () => ({
     requestPermission: jest.fn(async () => 1),
     getToken: jest.fn(async () => "test-push-token"),
     setBackgroundMessageHandler: jest.fn(),
@@ -85,10 +85,9 @@ jest.mock("@react-native-firebase/messaging", () => {
     onNotificationOpenedApp: jest.fn(() => jest.fn()),
     getInitialNotification: jest.fn(async () => null),
     onTokenRefresh: jest.fn(() => jest.fn()),
-  });
-  messaging.AuthorizationStatus = { AUTHORIZED: 1, PROVISIONAL: 2 };
-  return messaging;
-});
+  }),
+  AuthorizationStatus: { AUTHORIZED: 1, PROVISIONAL: 2 },
+}));
 
 jest.mock("react-native-image-picker", () => ({
   launchImageLibrary: jest.fn(async () => ({ assets: [] })),

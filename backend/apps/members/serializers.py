@@ -433,6 +433,7 @@ class ExactMoneyField(serializers.DecimalField):
 class MembershipSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     member_id = serializers.UUIDField()
+    member_name = serializers.SerializerMethodField()
     plan_id = serializers.UUIDField()
     plan_code = serializers.CharField()
     plan_name = serializers.CharField()
@@ -453,6 +454,10 @@ class MembershipSerializer(serializers.Serializer):
     created_by_membership_id = serializers.UUIDField()
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
+
+    def get_member_name(self, membership: Membership) -> str:
+        member = membership.member
+        return f"{member.first_name} {member.last_name}".strip()
 
 
 class MembershipCreateSerializer(StrictSerializer):

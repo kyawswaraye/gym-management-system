@@ -100,12 +100,11 @@ function memberOptionLabel(member: {
   return `${member.member_number} — ${name}`;
 }
 
-function memberTableLabel(
-  member: Member | undefined,
-  memberId: string,
-): string {
-  if (!member) return memberId;
-  return `${member.first_name} ${member.last_name}`.trim() || memberId;
+function memberTableLabel(membership: {
+  member_name: string;
+  member_id: string;
+}): string {
+  return membership.member_name.trim() || membership.member_id;
 }
 
 const DURATION_UNIT_LABELS: Record<MembershipPlan["duration_unit"], string> = {
@@ -316,19 +315,6 @@ function requestMembershipPage(
   return listMemberships(query);
 }
 
-function rememberMembers(
-  current: ReadonlyMap<string, Member>,
-  rows: readonly Member[],
-): ReadonlyMap<string, Member> {
-  let changed = false;
-  const next = new Map(current);
-  for (const member of rows) {
-    next.set(member.id, member);
-    changed = true;
-  }
-  return changed ? next : current;
-}
-
 export function MembershipsManager({
   canCreate,
   canUpdate,
@@ -377,9 +363,6 @@ export function MembershipsManager({
   const [status, setStatus] = useState<"" | MembershipStatus>("");
   const [paymentStatus, setPaymentStatus] = useState<"" | PaymentStatus>("");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
-  const [knownMembers, setKnownMembers] = useState<ReadonlyMap<string, Member>>(
-    () => new Map(),
-  );
   const requestVersion = useRef(0);
   const appliedCursors = useRef(new Set<string>());
   const planRequest = useRef(0);
@@ -681,7 +664,6 @@ export function MembershipsManager({
   function selectMember(member: Member) {
     if (selectedMember?.id !== member.id) memberEpoch.current += 1;
     setSelectedMember(member);
-    setKnownMembers((current) => rememberMembers(current, [member]));
     setMembershipFormError("");
   }
 
@@ -768,10 +750,7 @@ export function MembershipsManager({
     }
     setNoteEditor({
       membershipId: membership.id,
-      memberLabel: memberTableLabel(
-        knownMembers.get(membership.member_id),
-        membership.member_id,
-      ),
+      memberLabel: memberTableLabel(membership),
       planName: membership.plan_name,
       draft: membership.note,
     });
@@ -1356,12 +1335,7 @@ export function MembershipsManager({
               {memberships.map((membership) => (
                 <tr className="hover:bg-slate-50" key={membership.id}>
                   <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">
-                    <IdentifierValue
-                      value={memberTableLabel(
-                        knownMembers.get(membership.member_id),
-                        membership.member_id,
-                      )}
-                    />
+                    <IdentifierValue value={memberTableLabel(membership)} />
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-slate-700">
                     {membership.plan_name}
@@ -1391,10 +1365,7 @@ export function MembershipsManager({
                         <button
                           aria-label={membershipNoteActionName(
                             membership,
-                            memberTableLabel(
-                              knownMembers.get(membership.member_id),
-                              membership.member_id,
-                            ),
+                            memberTableLabel(membership),
                             tx,
                           )}
                           className={rowActionClass("edit")}
@@ -1498,10 +1469,7 @@ export function MembershipsManager({
       ) : null}
       {cancelTarget ? (
         <CancelMembershipDialog
-          memberLabel={memberTableLabel(
-            knownMembers.get(cancelTarget.member_id),
-            cancelTarget.member_id,
-          )}
+          memberLabel={memberTableLabel(cancelTarget)}
           planName={cancelTarget.plan_name}
           onCancel={() => setCancelTarget(null)}
           onConfirm={(reason) => {

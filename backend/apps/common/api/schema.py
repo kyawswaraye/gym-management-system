@@ -69,6 +69,7 @@ def phase_1a_endpoints(endpoints: list[Endpoint]) -> list[Endpoint]:
             "/api/v1/device/check-ins/",
             "/api/v1/member/check-ins/scan/",
             "/api/v1/member/me/",
+            "/api/v1/member/login/",
             "/api/v1/member/dashboard/",
             "/api/v1/member/gym/logo/",
             "/api/v1/member/membership/",

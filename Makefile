@@ -1,4 +1,4 @@
-.PHONY: check-python check-node db-up db-down db-logs files-up files-down e2e-files-up e2e-files-down migrate backend-install backend-check backend-test backend-test-pg web-install web-check web-test mobile-install mobile-check mobile-test mobile-android mobile-android-release mobile-ios e2e openapi-export openapi-generate openapi-check check validate-production production-images
+.PHONY: check-python check-node db-up db-down db-logs files-up files-down e2e-files-up e2e-files-down migrate backend-install backend-check backend-test backend-test-pg web-install web-check web-test mobile-install mobile-check mobile-test mobile-android mobile-android-release mobile-ios mobile-ios-release e2e openapi-export openapi-generate openapi-check check validate-production production-images
 
 ifneq ($(wildcard .env),)
 include .env
@@ -94,6 +94,9 @@ mobile-android: check-node
 
 mobile-android-release: check-node
 	cd mobile && npm run android:release
+
+mobile-ios-release: check-node
+	cd mobile && npm run ios:release
 
 mobile-ios: check-node
 	cd mobile && bundle install

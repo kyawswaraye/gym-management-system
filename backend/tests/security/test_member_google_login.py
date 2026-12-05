@@ -128,3 +128,73 @@ def test_google_sign_in_rejects_a_member_linked_to_another_login(
     response = _post(monkeypatch, email)
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "MEMBER_ALREADY_LINKED"
+
+
+@override_settings(**jwt_settings())
+def test_apple_sign_in_links_an_active_member_with_apple_wording(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    email = "ada-apple@example.test"
+    gym, member_id = _emailed_member("APPL-OK", email)
+    monkeypatch.setattr("apps.users.member_views.verify_apple_id_token", lambda token: email)
+    logged_in = APIClient().post(
+        "/api/v1/member-auth/apple/",
+        {"id_token": "signed-apple-token-ok", "device_name": "iphone"},
+        format="json",
+    )
+    assert logged_in.status_code == 200, logged_in.content
+    assert logged_in.json()["data"]["member_id"] == member_id
+    assert logged_in.json()["data"]["gym_id"] == str(gym.id)
+    user = User.objects.get(normalized_email=email)
+    assert user.has_usable_password() is False
+    monkeypatch.setattr(
+        "apps.users.member_views.verify_apple_id_token",
+        lambda token: "missing-apple@example.test",
+    )
+    missing = APIClient().post(
+        "/api/v1/member-auth/apple/",
+        {"id_token": "signed-apple-token-missing", "device_name": "iphone"},
+        format="json",
+    )
+    assert missing.status_code == 403
+    assert missing.json()["error"]["code"] == "MEMBER_NOT_FOUND"
+    assert missing.json()["error"]["message"] == "No member account uses this Apple email."
+
+
+@override_settings(**jwt_settings())
+def test_member_can_delete_the_passwordless_login_without_removing_the_member(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    email = "ada-delete@example.test"
+    _gym, member_id = _emailed_member("APPL-DEL", email)
+    monkeypatch.setattr("apps.users.member_views.verify_google_id_token", lambda token: email)
+    logged_in = APIClient().post(
+        "/api/v1/member-auth/google/",
+        {"id_token": "signed-google-token-delete", "device_name": "iphone"},
+        format="json",
+    )
+    assert logged_in.status_code == 200, logged_in.content
+    user_id = User.objects.get(normalized_email=email).id
+    token = logged_in.json()["data"]["access_token"]
+    refresh = logged_in.json()["data"]["refresh_token"]
+    deleted = APIClient().delete(
+        "/api/v1/member/login/",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert deleted.status_code == 204, deleted.content
+    with transaction.atomic():
+        set_gym_context(gym_id=_gym.id)
+        member = Member.objects.get(id=member_id)
+    assert member.email == email
+    assert member.linked_user_id is None
+    retired = User.objects.get(pk=user_id)
+    assert retired.is_active is False
+    assert retired.normalized_email.startswith("retired-")
+    assert retired.normalized_email.endswith("@member-login.invalid")
+    assert not User.objects.filter(normalized_email=email).exists()
+    replay = APIClient().post(
+        "/api/v1/member-auth/refresh/",
+        {"refresh_token": refresh},
+        format="json",
+    )
+    assert replay.status_code == 401

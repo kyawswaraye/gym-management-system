@@ -2,9 +2,9 @@ import { LanguageSwitch } from "../i18n/LanguageSwitch";
 import { useTx } from "../i18n/useTx";
 import { useEffect, useState } from "react";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { View } from "react-native";
+import { Alert, View } from "react-native";
 
-import { useAuth, useSetLocale } from "../app/providers";
+import { useAuth, useMemberApi, useSetLocale } from "../app/providers";
 import { createSecureStore } from "../auth/secureStore";
 import type { AccountStackParamList } from "../navigation/types";
 import { Button } from "../ui/Button";
@@ -22,6 +22,7 @@ export function SettingsScreen({ navigation }: Props) {
   const tx = useTx();
   const setLocale = useSetLocale();
   const auth = useAuth();
+  const api = useMemberApi();
   const [message, setMessage] = useState<string | null>(null);
   const [biometric, setBiometric] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,6 +96,46 @@ export function SettingsScreen({ navigation }: Props) {
           />
         </View>
       </Card>
+      <Button
+        disabled={busy}
+        hint="Deletes this phone's login. The gym keeps membership, payment, and check-in records."
+        label="Delete login"
+        variant="danger"
+        onPress={() => {
+          Alert.alert(
+            tx("Delete this login?"),
+            tx(
+              "This removes the sign-in on this phone. The gym keeps your membership, payments, and check-ins.",
+            ),
+            [
+              { text: tx("Back"), style: "cancel" },
+              {
+                text: tx("Delete login"),
+                style: "destructive",
+                onPress: () => {
+                  void (async () => {
+                    setBusy(true);
+                    setMessage(null);
+                    try {
+                      await api.deleteLogin();
+                      await auth.logout();
+                      setMessage(tx("Login deleted."));
+                    } catch (error) {
+                      setMessage(
+                        error instanceof Error
+                          ? error.message
+                          : tx("This login could not be deleted."),
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  })();
+                },
+              },
+            ],
+          );
+        }}
+      />
       <Button
         disabled={busy}
         hint="Revokes this session and removes it from the phone"

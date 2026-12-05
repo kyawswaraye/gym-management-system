@@ -144,7 +144,8 @@ def current_membership_for_summary(*, gym: Gym, member: Member, today: date) -> 
     """
 
     return (
-        Membership.objects.filter(
+        Membership.objects.select_related("member")
+        .filter(
             gym=gym,
             member=member,
             status__in=(
@@ -168,9 +169,9 @@ def membership_history_for_summary(*, gym: Gym, member: Member) -> tuple[list[Me
     """
 
     rows = list(
-        Membership.objects.filter(gym=gym, member=member).order_by(*MEMBERSHIP_SUMMARY_ORDER)[
-            :_MEMBERSHIP_SUMMARY_FETCH_LIMIT
-        ]
+        Membership.objects.select_related("member")
+        .filter(gym=gym, member=member)
+        .order_by(*MEMBERSHIP_SUMMARY_ORDER)[:_MEMBERSHIP_SUMMARY_FETCH_LIMIT]
     )
     return rows[:MEMBERSHIP_SUMMARY_HISTORY_LIMIT], len(rows) > MEMBERSHIP_SUMMARY_HISTORY_LIMIT
 
@@ -1056,7 +1057,7 @@ def page_memberships(
         member_id=member_id,
         payment_status=payment_status,
     )
-    queryset = queryset.order_by("-start_date", "-id")
+    queryset = queryset.select_related("member").order_by("-start_date", "-id")
     if status:
         queryset = queryset.filter(status=status)
     if member_id is not None:
@@ -1156,8 +1157,10 @@ def page_membership_expiry(
     after: str,
 ) -> tuple[list[Membership], dict[str, Any]]:
     scope = _expiry_scope(gym_id=gym_id, bucket=bucket)
-    queryset = queryset.filter(membership_expiry_filter(bucket=bucket, today=today)).order_by(
-        "expiry_date", "id"
+    queryset = (
+        queryset.select_related("member")
+        .filter(membership_expiry_filter(bucket=bucket, today=today))
+        .order_by("expiry_date", "id")
     )
     if after:
         cursor_expiry, cursor_id = decode_expiry_cursor(after, scope=scope)

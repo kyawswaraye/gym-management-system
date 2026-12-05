@@ -8869,6 +8869,86 @@
                 }
             }
         },
+        "/api/v1/member-auth/apple/": {
+            "post": {
+                "operationId": "member_auth_apple",
+                "tags": [
+                    "member-auth"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberGoogleLoginInputRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberGoogleLoginInputRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MemberGoogleLoginInputRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberTokenEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/member-auth/google/": {
             "post": {
                 "operationId": "member_auth_google",
@@ -10840,6 +10920,54 @@
                                     "$ref": "#/components/schemas/ErrorEnvelope"
                                 }
                             },
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/member/login/": {
+            "delete": {
+                "operationId": "member_login_delete",
+                "tags": [
+                    "member"
+                ],
+                "security": [
+                    {
+                        "memberBearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Member login removed."
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorEnvelope"
@@ -33040,6 +33168,10 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "member_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "plan_id": {
                         "type": "string",
                         "format": "uuid"
@@ -33132,6 +33264,7 @@
                     "id",
                     "list_price",
                     "member_id",
+                    "member_name",
                     "note",
                     "payment_status",
                     "plan_code",

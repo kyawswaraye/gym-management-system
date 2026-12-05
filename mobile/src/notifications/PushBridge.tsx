@@ -22,24 +22,24 @@ type MessagingInstance = {
   onTokenRefresh?(listener: (token: string) => void): () => void;
 };
 
-type MessagingModule = {
-  (): MessagingInstance;
-};
-
 export function PushBridge() {
   const api = useMemberApi();
   const seen = useRef(new Set<string>());
   const [banner, setBanner] = useState<RemoteNotice | null>(null);
 
   useEffect(() => {
-    let messaging: MessagingModule;
+    let instance: MessagingInstance;
     try {
-      messaging = require("@react-native-firebase/messaging")
-        .default as MessagingModule;
+      const loaded = require("@react-native-firebase/messaging") as {
+        getMessaging?: () => MessagingInstance;
+      };
+      if (typeof loaded.getMessaging !== "function") {
+        return undefined;
+      }
+      instance = loaded.getMessaging();
     } catch {
       return undefined;
     }
-    const instance = messaging();
     let active = true;
 
     function openNotice(message: unknown): void {

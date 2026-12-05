@@ -78,6 +78,7 @@ IDENTITY_FUNCTIONS = (
     "public.app_accept_invitation_password(text,text,timestamptz)",
     "public.app_confirm_invited_profile(text,text,text,text,timestamptz)",
     "public.app_accept_password_reset(text,text,timestamptz)",
+    "public.app_retire_passwordless_member_login(uuid)",
 )
 IDENTITY_TRIGGER_FUNCTIONS = (
     "public.app_guard_runtime_user_insert()",

@@ -1,0 +1,3 @@
+// Copy this file to Signing.local.xcconfig and set the Apple Developer team id.
+// Signing.local.xcconfig is gitignored.
+DEVELOPMENT_TEAM =

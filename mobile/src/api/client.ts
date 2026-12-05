@@ -38,7 +38,10 @@ export type ApiClient = {
       idempotencyKey?: string;
     },
   ): Promise<SuccessEnvelope<T> | undefined>;
-  login(body: { idToken: string }): Promise<TokenData>;
+  login(body: {
+    idToken: string;
+    provider?: "google" | "apple";
+  }): Promise<TokenData>;
   refresh(): Promise<TokenData>;
   logout(refreshToken: string): Promise<void>;
   requestMedia(
@@ -286,7 +289,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   return {
     request,
     async login(body) {
-      const envelope = await request<TokenData>("/api/v1/member-auth/google/", {
+      const path =
+        body.provider === "apple"
+          ? "/api/v1/member-auth/apple/"
+          : "/api/v1/member-auth/google/";
+      const envelope = await request<TokenData>(path, {
         method: "POST",
         auth: false,
         body: { id_token: body.idToken },

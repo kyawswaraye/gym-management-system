@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 export type PushPermission = "granted" | "denied" | "unavailable";
 
 type MessagingModule = {
-  (): {
+  getMessaging(): {
     requestPermission(): Promise<number>;
     getToken(): Promise<string>;
   };
@@ -20,14 +20,15 @@ export async function readPushToken(
     return { permission: "unavailable", token: null };
   }
   try {
-    const status = await messaging().requestPermission();
+    const instance = messaging.getMessaging();
+    const status = await instance.requestPermission();
     const granted =
       status === messaging.AuthorizationStatus.AUTHORIZED ||
       status === messaging.AuthorizationStatus.PROVISIONAL;
     if (!granted) {
       return { permission: "denied", token: null };
     }
-    const token = await messaging().getToken();
+    const token = await instance.getToken();
     if (!token) {
       return { permission: "denied", token: null };
     }
@@ -42,5 +43,9 @@ export function currentPlatform(): "ANDROID" | "IOS" {
 }
 
 function loadFirebaseMessaging(): MessagingModule {
-  return require("@react-native-firebase/messaging").default as MessagingModule;
+  const loaded = require("@react-native-firebase/messaging") as MessagingModule;
+  if (typeof loaded.getMessaging !== "function") {
+    throw new Error("Firebase messaging is unavailable.");
+  }
+  return loaded;
 }

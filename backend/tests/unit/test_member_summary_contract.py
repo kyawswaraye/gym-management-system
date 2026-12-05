@@ -138,6 +138,7 @@ def _membership() -> SimpleNamespace:
     return SimpleNamespace(
         id=MEMBERSHIP_ID,
         member_id=MEMBER_ID,
+        member=SimpleNamespace(first_name="Ada", last_name="Lovelace"),
         plan_id=PLAN_ID,
         plan_code="MONTH",
         plan_name="Monthly",
@@ -194,6 +195,7 @@ def test_member_summary_serializer_uses_the_explicit_contract() -> None:
     assert rendered["member"]["id"] == str(MEMBER_ID)
     assert "gym_id" not in rendered["member"]
     assert rendered["current_membership"]["id"] == str(MEMBERSHIP_ID)
+    assert rendered["current_membership"]["member_name"] == "Ada Lovelace"
     assert rendered["days_remaining"] == 1
     assert rendered["membership_history_has_more"] is False
     assert len(rendered["membership_history"]) == 1

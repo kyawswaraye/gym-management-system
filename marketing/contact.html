@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contact | GymPilot MM</title>
+    <meta name="description" content="Ask GymPilot for a walkthrough and a quote for the monthly, yearly, or lifetime fee." />
+    <link rel="icon" href="media/gympilot-mark.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-locale="en" data-page="contact">
+    <header class="site-header" id="chrome-header"></header>
+    <main id="main">
+      <section class="banner">
+        <div class="wrap">
+          <p class="crumbs"><a href="index.html" data-en="Home" data-my="ပင်မ">Home</a> · <span data-en="Contact" data-my="ဆက်သွယ်ရန်">Contact</span></p>
+          <h1 data-en="Contact" data-my="ဆက်သွယ်ရန်">Contact</h1>
+          <p class="lead" data-en="Gym name, phone, and the plan you want." data-my="ဆိုင်အမည်၊ ဖုန်း၊ လိုသော ပလန်။">
+            Gym name, phone, and the plan you want.
+          </p>
+        </div>
+      </section>
+      <section class="wrap contact-grid">
+        <div>
+          <div class="office">
+            <article><span data-en="Address" data-my="လိပ်စာ">Address</span><strong data-en="Myanmar" data-my="မြန်မာနိုင်ငံ">Myanmar</strong></article>
+            <article><span data-en="Email" data-my="အီးမေးလ်">Email</span><a href="mailto:hello@gympilotmm.com">hello@gympilotmm.com</a></article>
+            <article><span data-en="Website" data-my="ဝက်ဘ်ဆိုက်">Website</span><a href="https://gympilotmm.com/">gympilotmm.com</a></article>
+            <article><span data-en="Staff system" data-my="ဝန်ထမ်းစနစ်">Staff system</span><a href="https://app.gympilotmm.com">app.gympilotmm.com</a></article>
+          </div>
+        </div>
+        <form class="form" data-form>
+          <label>
+            <span data-en="Your name" data-my="အမည်">Your name</span>
+            <input name="name" required autocomplete="name" />
+          </label>
+          <label>
+            <span data-en="Gym" data-my="အားကစားခန်းမ">Gym</span>
+            <input name="gym" required data-ph-en="Gym name" data-ph-my="ခန်းမအမည်" placeholder="Gym name" />
+          </label>
+          <label>
+            <span data-en="Phone" data-my="ဖုန်း">Phone</span>
+            <input name="phone" required autocomplete="tel" inputmode="tel" placeholder="09" />
+          </label>
+          <label>
+            <span data-en="Plan" data-my="ပလန်">Plan</span>
+            <select name="plan" data-plan required>
+              <option value="monthly" data-en="Monthly software" data-my="လစဉ် ဆော့ဖ်ဝဲ">Monthly software</option>
+              <option value="yearly" data-en="Yearly software" data-my="နှစ်စဉ် ဆော့ဖ်ဝဲ">Yearly software</option>
+              <option value="lifetime" data-en="Lifetime" data-my="တစ်သက်">Lifetime</option>
+            </select>
+          </label>
+          <label>
+            <span data-en="Assistant" data-my="လက်ထောက်">Assistant</span>
+            <select name="assistant" data-assistant>
+              <option value="no" data-en="No — software price" data-my="မယူ — ဆော့ဖ်ဝဲစျေး">No — software price</option>
+              <option value="yes" data-en="Yes — assistant price" data-my="ယူမည် — လက်ထောက်စျေး">Yes — assistant price</option>
+            </select>
+          </label>
+          <label>
+            <span data-en="Message" data-my="စာ">Message</span>
+            <textarea name="note" rows="4" data-ph-en="Club name and what you would like to see." data-ph-my="ဆိုင်အမည်နှင့် ကြည့်လိုသော အပိုင်း။" placeholder="Club name and what you would like to see."></textarea>
+          </label>
+          <button class="btn btn-teal btn-block" type="submit"><span data-en="Send" data-my="ပို့ရန်">Send</span></button>
+          <p class="form-note" data-form-note hidden data-en="Your email app will open." data-my="အီးမေးလ်အက်ပ် ပွင့်ပါမည်။">Your email app will open.</p>
+        </form>
+      </section>
+    </main>
+    <footer class="footer" id="chrome-footer"></footer>
+    <script src="site.js"></script>
+  </body>
+</html>

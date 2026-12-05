@@ -124,8 +124,8 @@ export function AppProviders({
 
   const authValue = auth ?? {
     status,
-    login: async (idToken: string) => {
-      await runtime.session.login(idToken);
+    login: async (idToken: string, provider: "google" | "apple" = "google") => {
+      await runtime.session.login(idToken, provider);
       setStatus("signed-in");
     },
     logout: async () => {

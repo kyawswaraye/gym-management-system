@@ -12,6 +12,8 @@ prepare_react_native_project!
 # and requires dynamic frameworks. Do not set $RNFirebaseDisableSPM.
 use_frameworks! :linkage => :dynamic
 
+# Release uses ios/Config/Release.xcconfig, which includes the Pods release
+# xcconfig. pod install should leave that custom base configuration in place.
 target 'GymMember' do
   config = use_native_modules!
 

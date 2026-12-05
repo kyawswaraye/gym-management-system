@@ -99,6 +99,7 @@ function membership(overrides: Partial<Membership> = {}): Membership {
   return {
     id: MEMBERSHIP_ID,
     member_id: MEMBER_ID,
+    member_name: "Ada Lovelace",
     plan_id: PLAN_ID,
     plan_code: "MONTH",
     plan_name: "Monthly",
@@ -181,7 +182,7 @@ describe("Memberships manager", () => {
     vi.mocked(operationMutation).mockResolvedValue({});
   });
 
-  it("renders published plan and membership fields and the member id until search", async () => {
+  it("renders published plan and membership fields with the member name", async () => {
     renderManager();
     openStartMembershipDialog();
 
@@ -212,10 +213,11 @@ describe("Memberships manager", () => {
       within(planCatalog).getByRole("cell", { name: "Active" }),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByRole("table", { name: "Memberships" })).getByTitle(
-        MEMBER_ID,
+      within(screen.getByRole("table", { name: "Memberships" })).getByRole(
+        "cell",
+        { name: "Ada Lovelace" },
       ),
-    ).toHaveTextContent("111111");
+    ).toBeInTheDocument();
     expect(screen.getByText("31-01-2026 – 27-02-2026")).toBeInTheDocument();
     expect(screen.getByText("1399.50 THB")).toBeInTheDocument();
     expect(screen.getByText("ACTIVE / UNPAID")).toBeInTheDocument();
@@ -766,7 +768,7 @@ describe("Memberships manager", () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", {
-        name: `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Edit note for Ada Lovelace · Monthly`,
       }),
     ).not.toBeInTheDocument();
     expect(listAllMembershipPlans).not.toHaveBeenCalled();
@@ -1542,7 +1544,7 @@ describe("Memberships manager", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Edit note for Ada Lovelace · Monthly`,
       }),
     );
     const dialog = screen.getByRole("dialog", {
@@ -1563,7 +1565,7 @@ describe("Memberships manager", () => {
     );
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: `Save note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Save note for Ada Lovelace · Monthly`,
       }),
     );
 
@@ -1597,7 +1599,7 @@ describe("Memberships manager", () => {
 
   it("trims a blank note, and cancel or failure keeps the loaded note", async () => {
     renderManager();
-    const editName = `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`;
+    const editName = `Edit note for Ada Lovelace · Monthly`;
     fireEvent.click(await screen.findByRole("button", { name: editName }));
     const dialog = screen.getByRole("dialog", {
       name: "Edit membership note",
@@ -1634,7 +1636,7 @@ describe("Memberships manager", () => {
     );
     fireEvent.click(
       within(reopened).getByRole("button", {
-        name: `Save note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Save note for Ada Lovelace · Monthly`,
       }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1657,7 +1659,7 @@ describe("Memberships manager", () => {
     vi.mocked(operationMutation).mockResolvedValue(membership({ note: "" }));
     fireEvent.click(
       within(reopened).getByRole("button", {
-        name: `Save note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Save note for Ada Lovelace · Monthly`,
       }),
     );
     await waitFor(() =>
@@ -1684,6 +1686,7 @@ describe("Memberships manager", () => {
           membership({
             id: LATER_MEMBERSHIP_ID,
             member_id: LATER_MEMBER_ID,
+            member_name: "Grace Hopper",
             plan_name: "Annual",
             note: "Second note",
           }),
@@ -1707,18 +1710,18 @@ describe("Memberships manager", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: `Edit note for ${LATER_MEMBER_ID.slice(-6)} · Annual`,
+        name: `Edit note for Grace Hopper · Annual`,
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Edit note for Ada Lovelace · Monthly`,
       }),
     ).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Edit note for Ada Lovelace · Monthly`,
       }),
     );
     const dialog = screen.getByRole("dialog", {
@@ -1728,7 +1731,7 @@ describe("Memberships manager", () => {
       target: { value: "Local draft" },
     });
     const save = within(dialog).getByRole("button", {
-      name: `Save note for ${MEMBER_ID.slice(-6)} · Monthly`,
+      name: `Save note for Ada Lovelace · Monthly`,
     });
     save.click();
     save.click();
@@ -1786,7 +1789,7 @@ describe("Memberships manager", () => {
       return Promise.resolve({});
     });
     renderManager();
-    const editName = `Edit note for ${MEMBER_ID.slice(-6)} · Monthly`;
+    const editName = `Edit note for Ada Lovelace · Monthly`;
     fireEvent.click(await screen.findByRole("button", { name: editName }));
     const dialog = screen.getByRole("dialog", {
       name: "Edit membership note",
@@ -1796,7 +1799,7 @@ describe("Memberships manager", () => {
     });
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: `Save note for ${MEMBER_ID.slice(-6)} · Monthly`,
+        name: `Save note for Ada Lovelace · Monthly`,
       }),
     );
     openStartMembershipDialog();

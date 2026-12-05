@@ -130,6 +130,16 @@ adb install -r android/app/build/outputs/apk/release/app-release.apk
 
 If a debug build of `com.gymplatform.member` is already on the phone, uninstall that package first. The release key is a different signature. From the repository root, `make mobile-android-release` runs the same script and needs `API_BASE_URL` in the environment.
 
+iOS App Store archive, from `mobile`. This does not upload the binary. Copy `ios/Config/Signing.local.xcconfig.example` to `ios/Config/Signing.local.xcconfig` and set `DEVELOPMENT_TEAM` to the 10-character Apple team id. That file is gitignored. Place `GoogleService-Info.plist` at `ios/GymMember/GoogleService-Info.plist` before archiving. The origin must be `https` and must not include a path. The script bundles that origin with `APP_ENV=release`, then restores `src/config/env.local.ts`.
+
+```bash
+API_BASE_URL=https://api.example.com npm run ios:release
+```
+
+The same command reads `API_BASE_URL` from `mobile/.env.release` when the shell variable and `--api` are absent. `IOS_BUILD_NUMBER` overrides `CURRENT_PROJECT_VERSION` for that archive. Each App Store upload needs a new build number. The marketing version stays `0.1.0` until it is changed in the Xcode project. The IPA is under `ios/build/export/`. From the repository root, `make mobile-ios-release` runs the same script.
+
+The Apple Developer account still has to create the App ID `com.gymplatform.member`, turn on Sign in with Apple and Push Notifications, and install an Apple Distribution certificate for that team. App Store Connect still needs the description, iPhone screenshots, age rating, support URL, a privacy policy URL, a review account, and the privacy answers. Those are not in this repository. The archive is iPhone-only. iPad opens it in compatibility mode.
+
 iOS simulator build, without signing:
 
 ```bash
@@ -154,7 +164,7 @@ Push is optional. The inbox works when notification permission is denied.
 
 1. Create a Firebase project and an Android app with package `com.gymplatform.member`.
 2. Download `google-services.json` and place it at `android/app/google-services.json`. Gradle applies the Google services plugin only when that file exists. `firebase/google-services.json.example` shows the shape with placeholder values.
-3. Create an iOS app with bundle id `com.gymplatform.member`. Download `GoogleService-Info.plist` and place it at `ios/GymMember/GoogleService-Info.plist`. Add that file to the GymMember target in Xcode. `firebase/GoogleService-Info.plist.example` is the placeholder.
+3. Create an iOS app with bundle id `com.gymplatform.member`. Download `GoogleService-Info.plist` and place it at `ios/GymMember/GoogleService-Info.plist`. The release build copies that file into the app when it is present. `firebase/GoogleService-Info.plist.example` is the placeholder. An App Store archive stops when the file is missing.
 4. In the Apple developer account, create an APNs authentication key (`.p8`). Upload that key, its key id, and the team id in the Firebase project. Do not commit the `.p8`, the key id, or the team id.
 5. The iOS target has the Push Notifications entitlement. Debug uses `aps-environment` `development`. Release uses `production`.
 6. Turn push on in the app's notification settings. The app registers the FCM token only after that consent. Turning it off clears the token on the server. Sign-out deletes this installation's device row.

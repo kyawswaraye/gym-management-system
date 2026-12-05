@@ -54,6 +54,7 @@ export type MemberApi = {
     body: Schemas["PatchedMemberDevicePatchRequest"],
   ): Promise<Schemas["MemberDevice"]>;
   deleteDevice(id: string): Promise<void>;
+  deleteLogin(): Promise<void>;
   createPhotoIntent(
     body: Schemas["MemberProfilePhotoIntentRequest"],
   ): Promise<Schemas["UploadIntentData"]>;
@@ -187,6 +188,9 @@ export function createMemberApi(client: ApiClient): MemberApi {
       await client.request(`/api/v1/member/devices/${id}/`, {
         method: "DELETE",
       });
+    },
+    async deleteLogin() {
+      await client.request("/api/v1/member/login/", { method: "DELETE" });
     },
     async createPhotoIntent(body) {
       const envelope = await client.request<Schemas["UploadIntentData"]>(

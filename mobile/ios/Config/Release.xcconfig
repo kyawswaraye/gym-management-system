@@ -1,0 +1,2 @@
+#include? "../Pods/Target Support Files/Pods-GymMember/Pods-GymMember.release.xcconfig"
+#include? "Signing.local.xcconfig"
