@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from django.db import connection, transaction
 from django.db.models import QuerySet
 from django.http import Http404
 
@@ -86,20 +87,23 @@ def close_conversation(
     conversation = get_conversation(gym=gym, actor=actor, conversation_id=conversation_id)
     if conversation.created_by_membership_id != actor.id:
         raise Http404
-    _scoped(gym)
-    goal_ids = list(
-        Goal.objects.filter(gym=gym, conversation=conversation).values_list("id", flat=True)
-    )
-    if goal_ids:
-        LogicalClaim.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
-        ToolExecution.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
-        WorkflowStep.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
-        Workflow.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
-        AttachmentReference.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
-    Message.objects.filter(gym=gym, conversation=conversation).delete()
-    if goal_ids:
-        Goal.objects.filter(gym=gym, id__in=goal_ids).delete()
-    conversation.delete()
+    with transaction.atomic():
+        _scoped(gym)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('app.assistant_delete', 'on', true)")
+        goal_ids = list(
+            Goal.objects.filter(gym=gym, conversation=conversation).values_list("id", flat=True)
+        )
+        if goal_ids:
+            LogicalClaim.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+            ToolExecution.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+            WorkflowStep.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+            Workflow.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+            AttachmentReference.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+        Message.objects.filter(gym=gym, conversation=conversation).delete()
+        if goal_ids:
+            Goal.objects.filter(gym=gym, id__in=goal_ids).delete()
+        conversation.delete()
 
 
 def list_messages(*, gym: Gym, conversation: Conversation) -> QuerySet[Message]:
