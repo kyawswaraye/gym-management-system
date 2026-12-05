@@ -441,6 +441,7 @@ _FIELD_QUESTIONS = {
     "lines": ("Which products?", "ဘယ်ပစ္စည်းတွေလဲ။"),
     "purpose": ("What is the payment for?", "ငွေပေးချေမှုက ဘာအတွက်လဲ။"),
     "quantity": ("What quantity?", "အရေအတွက် ဘယ်လောက်လဲ။"),
+    "movement_type": ("Opening or purchase?", "Opening လား၊ Purchase လား။"),
 }
 _GATE_SENTENCES = {
     "rejected": (
@@ -834,6 +835,8 @@ def _benefit_or_next(text: str) -> bool:
     return (
         "အကျိုး" in text
         or "ဆက်လုပ်" in text
+        or "သိမ်းချင်နေ" in text
+        or "ဘာတွေပြော" in text
         or any(phrase in folded for phrase in ("benefit", "what next", "what's next"))
     )
 
@@ -1171,8 +1174,10 @@ def visible_reply(
         if _leaks(sentence):
             dropped_leak = True
             continue
-        sentence = _readable_field_labels(_without_tool_names(sentence))
-        if not sentence or _leaks(sentence):
+        sentence = _without_record_ids(_readable_field_labels(_without_tool_names(sentence)))
+        if not sentence:
+            continue
+        if _leaks(sentence):
             dropped_leak = True
             continue
         unconfirmed = (not confirmed) and (
@@ -2470,6 +2475,18 @@ def _append_bits(row: Mapping[str, object], bits: list[str], *, depth: int) -> N
         folded = text.casefold()
         if text and len(text) <= 80 and "traceback" not in folded and "select *" not in folded:
             bits.append(text)
+
+
+_RECORD_ID = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+    re.IGNORECASE,
+)
+
+
+def _without_record_ids(text: str) -> str:
+    """A staff reply names the plan and dates. It does not name the row id."""
+
+    return " ".join(_RECORD_ID.sub("", text).split())
 
 
 def _leaks(reply: str) -> bool:

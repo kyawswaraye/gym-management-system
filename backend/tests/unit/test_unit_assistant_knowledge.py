@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from apps.assistant.execution import ExecutionRejected
 from apps.assistant.knowledge import (
     DOMAIN_MAP,
+    _benefit_or_next,
     assistant_context,
     continuation_sentence,
     exact_code,
@@ -957,6 +958,25 @@ def test_a_payment_summary_states_the_action_and_amount() -> None:
     assert record not in burmese
     assert "uses" not in burmese
     assert "refund_payment" not in burmese
+
+
+def test_a_reply_does_not_speak_a_record_id() -> None:
+    record = "de6cb84a-c667-45db-af96-1c99eb2557e2"
+    spoken = visible_reply(
+        f"Membership ID `{record}` နဲ့ စာရင်းသွင်းပြီးသား ဖြစ်နေပါတယ်။",
+        confirmed=True,
+        proposed=False,
+        staff_text="ဘာလို့ ထပ်နေတာလဲ",
+    )
+
+    assert record not in spoken
+    assert "စာရင်းသွင်းပြီးသား" in spoken
+
+
+def test_a_question_about_the_unsaved_change_is_not_a_new_request() -> None:
+    assert _benefit_or_next("ဒါကဘာကိုသိမ်းချင်နေတာလဲ")
+    assert _benefit_or_next("ဘာဆက်လုပ်ရမလဲ")
+    assert not _benefit_or_next("cash")
 
 
 def test_an_open_register_is_not_a_finance_approval_step() -> None:

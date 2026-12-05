@@ -9,6 +9,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
@@ -18,6 +19,7 @@ from rest_framework.views import APIView
 from apps.assistant.configuration import assistant_configuration
 from apps.assistant.entitlement import gym_ai_entitled, require_gym_ai
 from apps.assistant.queries import (
+    close_conversation,
     get_conversation,
     get_goal,
     list_conversations,
@@ -159,6 +161,24 @@ class ConversationDetailView(APIView):
             else None
         )
         return success_response(payload)
+
+    @extend_schema(
+        operation_id="assistant_conversations_close",
+        responses={
+            204: None,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, id: UUID) -> Response:
+        _reject_idempotency(request)
+        gym = _gym(request)
+        require_gym_ai(gym)
+        actor = _actor(request)
+        close_conversation(gym=gym, actor=actor, conversation_id=id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class GoalDetailView(APIView):

@@ -1909,6 +1909,7 @@ def proposal_block(
     tool_name: str,
     payload: dict[str, object],
     staff_text: str,
+    workflow: Mapping[str, str] | None = None,
 ) -> dict[str, object] | None:
     """Stop a proposal the current gym rows already show is invalid."""
 
@@ -1916,6 +1917,10 @@ def proposal_block(
         return None
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
+        if tool_name == "create_payment":
+            return _payment_create_gate(gym, payload, staff_text, workflow)
+        if tool_name == "update_payment":
+            return _payment_update_gate(gym, payload, staff_text, workflow)
         if tool_name == "create_membership":
             return _membership_sale_gate(gym, actor, payload, staff_text)
         if tool_name == "create_class_booking":
@@ -1929,10 +1934,6 @@ def proposal_block(
             if not lines:
                 return None
             return _retail_gate(gym, payload, staff_text)
-        if tool_name == "create_payment":
-            return _payment_create_gate(gym, payload, staff_text)
-        if tool_name == "update_payment":
-            return _payment_update_gate(gym, payload, staff_text)
         if tool_name == "refund_payment":
             return _refund_gate(gym, payload, staff_text)
         if tool_name == "return_retail_sale":
@@ -2667,12 +2668,20 @@ def _payment_create_gate(
     gym: Gym,
     payload: dict[str, object],
     staff_text: str,
+    workflow: Mapping[str, str] | None = None,
 ) -> dict[str, object] | None:
+    memory = workflow or {}
+    _fill_payment_fields(payload, staff_text, memory, _local_today(gym))
     _canonicalize_payment(payload, gym)
     if str(payload.get("currency", "")).upper() != gym.currency:
         return {"error": "currency_mismatch"}
     purpose = str(payload.get("purpose", "")).strip().upper()
-    amount_error = _require_stated_amount(payload, staff_text, required=True)
+    amount_error = _require_stated_amount(
+        payload,
+        staff_text,
+        required=True,
+        remembered=str(memory.get("payment_amount") or ""),
+    )
     if amount_error is not None:
         return amount_error
     day = _service_day(payload.get("business_date"), gym)
@@ -2691,6 +2700,7 @@ def _payment_update_gate(
     gym: Gym,
     payload: dict[str, object],
     staff_text: str,
+    workflow: Mapping[str, str] | None = None,
 ) -> dict[str, object] | None:
     payment, failure = _resolve_payment(
         gym,
@@ -2709,7 +2719,12 @@ def _payment_update_gate(
     payload["payment_id"] = str(payment.id)
     _canonicalize_payment(payload, gym)
     if "amount" in payload:
-        amount_error = _require_stated_amount(payload, staff_text, required=True)
+        amount_error = _require_stated_amount(
+            payload,
+            staff_text,
+            required=True,
+            remembered=str((workflow or {}).get("payment_amount") or ""),
+        )
         if amount_error is not None:
             if amount_error.get("error") == "amount_mismatch":
                 return amount_error
@@ -3196,16 +3211,89 @@ def _require_stated_amount(
     staff_text: str,
     *,
     required: bool,
+    remembered: str = "",
 ) -> dict[str, object] | None:
     if "amount" not in payload and not required:
         return None
     amount = _decimal_amount(payload.get("amount"))
     stated = _payment_amounts(_stated_decimals(staff_text))
-    if amount is None or not stated:
+    if amount is None:
         return {"error": "amount_unconfirmed"}
-    if amount not in stated:
-        return {"error": "amount_mismatch"}
-    return None
+    if stated:
+        if amount not in stated:
+            return {"error": "amount_mismatch"}
+        return None
+    remembered_amount = _decimal_amount(remembered)
+    if remembered_amount is not None and amount == remembered_amount:
+        return None
+    return {"error": "amount_unconfirmed"}
+
+
+_PAYMENT_METHODS = (
+    (re.compile(r"\bmobile[\s_]?payment\b", re.IGNORECASE), "MOBILE_PAYMENT"),
+    (re.compile(r"\bbank[\s_]?transfer\b", re.IGNORECASE), "BANK_TRANSFER"),
+    (re.compile(r"\bcash\b", re.IGNORECASE), "CASH"),
+    (re.compile(r"\bcard\b", re.IGNORECASE), "CARD"),
+    (re.compile(r"\bother\b", re.IGNORECASE), "OTHER"),
+)
+_BURMESE_METHODS = (
+    ("မိုဘိုင်း", "MOBILE_PAYMENT"),
+    ("ဘဏ်", "BANK_TRANSFER"),
+    ("ကတ်", "CARD"),
+    ("ငွေသား", "CASH"),
+    ("လက်ငင်း", "CASH"),
+)
+
+
+def _stated_methods(text: str) -> tuple[str, ...]:
+    found: list[str] = []
+    for pattern, method in _PAYMENT_METHODS:
+        if pattern.search(text) and method not in found:
+            found.append(method)
+    for token, method in _BURMESE_METHODS:
+        if token in text and method not in found:
+            found.append(method)
+    return tuple(found)
+
+
+def _fill_payment_fields(
+    payload: dict[str, object],
+    staff_text: str,
+    memory: Mapping[str, str],
+    today: date,
+) -> None:
+    """Use an amount, method, date, or member this conversation already stated."""
+
+    stated = _payment_amounts(_stated_decimals(staff_text))
+    if _decimal_amount(payload.get("amount")) is None:
+        if len(stated) == 1:
+            payload["amount"] = format(stated[0].quantize(_MONEY), "f")
+        elif not stated:
+            remembered = _decimal_amount(memory.get("payment_amount"))
+            if remembered is not None:
+                payload["amount"] = format(remembered, "f")
+    methods = _stated_methods(staff_text)
+    if len(methods) == 1:
+        payload["method"] = methods[0]
+    elif not str(payload.get("method") or "").strip() and not methods:
+        remembered_method = str(memory.get("payment_method") or "").strip().upper()
+        if remembered_method:
+            payload["method"] = remembered_method
+    named = _stated_day(staff_text, today)
+    if isinstance(named, date):
+        payload["business_date"] = named.isoformat()
+    elif named is None and not payload.get("business_date"):
+        remembered_day = str(memory.get("payment_date") or "").strip()
+        if len(remembered_day) >= 10:
+            payload["business_date"] = remembered_day[:10]
+    if _uuid_text(payload.get("member_id")) is None:
+        member_id = _uuid_text(memory.get("member_id"))
+        if member_id is not None:
+            payload["member_id"] = member_id
+    if _uuid_text(payload.get("membership_id")) is None:
+        membership_id = _uuid_text(memory.get("membership_id"))
+        if membership_id is not None:
+            payload["membership_id"] = membership_id
 
 
 def _stated_discount(
@@ -3304,6 +3392,8 @@ def _whole_quantity(value: object) -> int | None:
 def _decimal_amount(value: object) -> Decimal | None:
     if isinstance(value, bool) or value is None:
         return None
+    if isinstance(value, str):
+        value = value.translate(_MYANMAR_DIGITS).replace(",", "").replace("၊", "").replace(" ", "")
     try:
         amount = Decimal(str(value).replace(",", ""))
     except ArithmeticError:

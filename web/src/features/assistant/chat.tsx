@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
+  closeConversation,
   confirmationAmount,
   confirmStep,
   loadConversation,
@@ -134,6 +135,26 @@ function HistoryIcon() {
   );
 }
 
+function TrashIcon() {
+  return (
+    <svg aria-hidden="true" className="size-4" fill="none" viewBox="0 0 24 24">
+      <path
+        d="M5 7h14"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeWidth="1.8"
+      />
+      <path
+        d="M10 7V5.5h4V7M8 7l.8 12h6.4L16 7"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+      />
+    </svg>
+  );
+}
+
 function ComposeIcon() {
   return (
     <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
@@ -174,7 +195,10 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const returnCaret = useRef(false);
   const skipRestore = useRef(false);
 
   useEffect(() => {
@@ -225,6 +249,14 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
     log.scrollTop = log.scrollHeight;
   }, [messages, busy, pending, error, activity]);
 
+  useLayoutEffect(() => {
+    if (busy || !returnCaret.current || available === false || notEntitled) {
+      return;
+    }
+    returnCaret.current = false;
+    composerRef.current?.focus();
+  }, [available, busy, notEntitled]);
+
   function applyTurn(result: TurnResult, prior: ChatMessage[]) {
     setConversationId(result.conversation_id);
     setMessages([...prior, result.message]);
@@ -257,6 +289,7 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
   }
 
   async function openConversation(id: string) {
+    returnCaret.current = true;
     setBusy(true);
     setError("");
     setHistoryOpen(false);
@@ -281,6 +314,7 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
     event.preventDefault();
     const message = draft.trim();
     if (!message || busy || available === false) return;
+    returnCaret.current = true;
     skipRestore.current = true;
     const prior = [
       ...messages,
@@ -303,8 +337,34 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
     }
   }
 
+  async function removeConversation(id: string) {
+    if (removingId) return;
+    setRemovingId(id);
+    setError("");
+    try {
+      await closeConversation(id);
+      setConversations((current) => current.filter((row) => row.id !== id));
+      if (conversationId === id) {
+        skipRestore.current = true;
+        setConversationId(null);
+        setMessages([]);
+        setPending(null);
+        setActivity([]);
+      }
+    } catch (caught) {
+      setError(
+        caught instanceof OperationError
+          ? caught.message
+          : tx("The assistant is unavailable."),
+      );
+    } finally {
+      setRemovingId(null);
+    }
+  }
+
   async function decide(kind: "confirm" | "reject") {
     if (!pending || busy) return;
+    returnCaret.current = true;
     setBusy(true);
     setError("");
     try {
@@ -334,7 +394,7 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
   const iconButton =
     "grid size-9 place-items-center rounded-lg text-[#0d0d0d] hover:bg-[#f4f4f4]";
   const rowButton =
-    "block w-full min-w-0 truncate rounded-lg px-3 py-2 text-left text-sm text-[#0d0d0d] hover:bg-[#ececec]";
+    "block min-w-0 truncate rounded-lg px-3 py-2 text-left text-sm text-[#0d0d0d] hover:bg-[#ececec]";
 
   const dock = (
     <div className="grid gap-3">
@@ -444,13 +504,14 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
           {tx("Assistant")}
         </label>
         <textarea
+          ref={composerRef}
           id="assistant-message"
           className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-1 py-2.5 text-[16px] leading-6 text-[#0d0d0d] outline-none placeholder:text-[#8e8ea0]"
           value={draft}
           rows={1}
           maxLength={4000}
           placeholder={tx("Ask anything")}
-          disabled={busy || available === false || notEntitled}
+          disabled={available === false || notEntitled}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -516,7 +577,7 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
           </p>
           <button
             type="button"
-            className={`${rowButton} font-medium`}
+            className={`${rowButton} w-full font-medium`}
             onClick={startConversation}
           >
             {tx("New conversation")}
@@ -533,13 +594,16 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
                 </p>
                 <ul className="grid min-w-0 gap-0.5">
                   {bucket.rows.map((row) => (
-                    <li key={row.id} className="min-w-0">
+                    <li
+                      key={row.id}
+                      className="flex min-w-0 items-center gap-0.5"
+                    >
                       <button
                         type="button"
                         className={
                           row.id === conversationId
-                            ? `${rowButton} bg-[#e5e5e5]`
-                            : rowButton
+                            ? `${rowButton} min-w-0 flex-1 bg-[#e5e5e5]`
+                            : `${rowButton} min-w-0 flex-1`
                         }
                         aria-current={
                           row.id === conversationId ? "true" : undefined
@@ -547,6 +611,15 @@ export function AssistantChat({ membershipId }: { membershipId: string }) {
                         onClick={() => void openConversation(row.id)}
                       >
                         {row.title || tx("Assistant")}
+                      </button>
+                      <button
+                        type="button"
+                        className="grid size-8 shrink-0 place-items-center rounded-lg text-[#6e6e80] hover:bg-[#ececec] hover:text-[#b4232c] disabled:opacity-40"
+                        aria-label={tx("Delete conversation")}
+                        disabled={removingId === row.id}
+                        onClick={() => void removeConversation(row.id)}
+                      >
+                        <TrashIcon />
                       </button>
                     </li>
                   ))}

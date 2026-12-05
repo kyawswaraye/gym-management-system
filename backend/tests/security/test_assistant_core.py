@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.assistant.execution import ExecutionRejected, ExecutionResult, commit_database_effect
-from apps.assistant.models import Goal, Message, ToolExecution
+from apps.assistant.models import Conversation, Goal, Message, ToolExecution
 from apps.assistant.records import open_staff_goal
 from apps.common.db.tenant_context import set_gym_context
 from apps.tenants.models import Gym, GymMembership
@@ -471,6 +471,52 @@ def test_get_reads_state_without_continuing_the_goal() -> None:
     assert missing.status_code == 405
     assert goal.version == 1
     assert ToolExecution.objects.filter(goal=goal).count() == 0
+
+
+@override_settings(**JWT_SETTINGS)
+def test_the_author_can_delete_a_conversation_and_its_rows() -> None:
+    _gym, actor, goal = _goal("asst-close")
+    conversation_id = goal.conversation_id
+    pair = create_staff_session(user=actor.user, membership=actor)
+    client = APIClient()
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {pair.access_token}"}
+    deleted = client.delete(f"/api/v1/assistant/conversations/{conversation_id}/", **headers)
+    listed = client.get("/api/v1/assistant/conversations/", **headers)
+    detail = client.get(f"/api/v1/assistant/conversations/{conversation_id}/", **headers)
+    assert deleted.status_code == 204
+    assert not Conversation.objects.filter(id=conversation_id).exists()
+    assert not Goal.objects.filter(id=goal.id).exists()
+    assert listed.status_code == 200
+    assert listed.json()["data"] == []
+    assert detail.status_code == 404
+
+
+@override_settings(**JWT_SETTINGS)
+def test_another_owner_cannot_close_someone_elses_conversation() -> None:
+    gym, _author, goal = _goal("asst-close-deny")
+    other_user = User.objects.create_user(
+        "asst-close-deny-2@example.test",
+        "correct horse battery staple",
+    )
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        other = GymMembership.objects.create(
+            gym=gym,
+            user=other_user,
+            status=GymMembership.Status.ACTIVE,
+            is_owner=True,
+            joined_date=date.today(),
+            activated_at=timezone.now(),
+        )
+    pair = create_staff_session(user=other.user, membership=other)
+    client = APIClient()
+    denied = client.delete(
+        f"/api/v1/assistant/conversations/{goal.conversation_id}/",
+        HTTP_AUTHORIZATION=f"Bearer {pair.access_token}",
+    )
+    goal.conversation.refresh_from_db()
+    assert denied.status_code == 404
+    assert goal.conversation.status == "open"
 
 
 @override_settings(**JWT_SETTINGS, ASSISTANT_ENABLED="false", GEMINI_API_KEY="", GEMINI_MODEL="")

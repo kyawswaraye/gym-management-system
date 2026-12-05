@@ -40,6 +40,7 @@ from apps.assistant.executor import ToolContract
 from apps.assistant.inventory_tools import catalog_already_stored
 from apps.assistant.knowledge import (
     DOMAIN_MAP,
+    _benefit_or_next,
     assistant_context,
     continuation_sentence,
     gate_sentence,
@@ -294,9 +295,11 @@ def _continue_task(
         )
     if saved[0] == "create_product":
         cue += (
-            " The product is saved. Do not create it again. If the staff asked "
-            "for an opening count, propose adjust_stock with movement_type "
-            "OPENING, that quantity, and a short reason."
+            " The product is saved. Do not create it again. If the staff named "
+            "a quantity and PURCHASE or OPENING, propose adjust_stock with that "
+            "movement. If they named a quantity but not the movement, ask whether "
+            "it is a purchase or an opening count. Do not choose OPENING when "
+            "they said PURCHASE."
         )
     if status == "DRAFT":
         cue += " Submit this draft. It is not posted until that submit is approved."
@@ -584,7 +587,7 @@ def _reply(
         if isinstance(summary, str) and summary:
             reply = summary
         elif last_error is not None:
-            reply = staff_notice(last_error, staff_text) or _LIMIT
+            reply = staff_notice(last_error, _spoken_text(history, staff_text)) or _LIMIT
         else:
             reply = _LIMIT
     if not explained and not provider_down and reply not in {_LIMIT, _BLOCKED}:
@@ -608,7 +611,7 @@ def _reply(
         reply = (
             corrected
             or continuation_sentence(staff_text)
-            or staff_notice({"error": "not_found"}, staff_text)
+            or staff_notice({"error": "not_found"}, _spoken_text(history, staff_text))
             or ("No stored record matches that.")
         )
     burmese = _conversation_burmese(history, staff_text, reply)
@@ -639,7 +642,12 @@ def _reply(
         notice = staff_notice(last_error, language)
         if notice and notice not in reply:
             reply = f"{notice} {reply}".strip()
-    elif not provider_down and proposal is not None and saved is None:
+    elif (
+        not provider_down
+        and proposal is not None
+        and saved is None
+        and not _benefit_or_next(staff_text)
+    ):
         notice = unconfirmed_notice(language)
         english_notice = "That change is not saved until you confirm."
         if burmese and english_notice in reply:
@@ -698,7 +706,7 @@ def confirm_step(*, request: Request, view: APIView, step_id: UUID) -> dict[str,
                 "confirmation": [
                     gate_sentence(
                         "package_unavailable",
-                        _latest_staff(gym, goal.conversation),
+                        _spoken_staff(gym, goal.conversation),
                     )
                 ]
             }
@@ -875,7 +883,7 @@ def confirm_step(*, request: Request, view: APIView, step_id: UUID) -> dict[str,
                     "confirmation": [
                         gate_sentence(
                             "package_unavailable",
-                            _latest_staff(gym, goal.conversation),
+                            _spoken_staff(gym, goal.conversation),
                         )
                     ]
                 }
@@ -975,13 +983,13 @@ def confirm_step(*, request: Request, view: APIView, step_id: UUID) -> dict[str,
         if followed is not None:
             followed["outcome"] = result.outcome
             return followed
-        staff_text = _staff_text(_history(gym, goal.conversation))
+        history = _history(gym, goal.conversation)
         return _confirmation_result(
             gym,
             goal,
             step,
             result.outcome,
-            completion_sentence(workflow, staff_text),
+            completion_sentence(workflow, _spoken_text(history, _staff_text(history))),
         )
     if result.outcome == "in_progress":
         text = "That change is already in progress."
@@ -1201,6 +1209,15 @@ def _handle_call(
         return None, body
     if tool.operation != "write":
         return None, {"error": "unknown_tool"}
+    if proposal is None and _benefit_or_next(staff_text):
+        return None, {
+            "status": "read_only",
+            "saved": False,
+            "message": (
+                "The staff asked what is next or what is still unsaved. "
+                "Do not propose a change. Answer the question."
+            ),
+        }
     if proposal is not None:
         return None, {
             "status": "waiting",
@@ -1245,9 +1262,12 @@ def _handle_call(
         package = booking_package_gap(gym, name, payload)
         if package is not None:
             return None, package
-        blocked = proposal_block(gym, actor, name, payload, staff_text)
+        blocked = proposal_block(gym, actor, name, payload, staff_text, workflow)
         if blocked is not None:
             return None, blocked
+        movement = _align_stock_movement(name, payload, staff_text)
+        if movement is not None:
+            return None, movement
         stock = _stock_cost(name, payload)
         if stock is not None:
             return None, stock
@@ -1649,18 +1669,6 @@ def _cancel_operation(gym: Gym, conversation: Conversation, stage: str) -> None:
     state["pending_tool"] = ""
     state["last_outcome"] = stage
     save_state(gym, conversation, state)
-
-
-def _latest_staff(gym: Gym, conversation: Conversation) -> str:
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        row = (
-            Message.objects.filter(gym=gym, conversation=conversation, role=Message.Role.STAFF)
-            .order_by("-created_at", "-id")
-            .only("body")
-            .first()
-        )
-    return row.body if row is not None else ""
 
 
 def _conversation(
@@ -2338,17 +2346,18 @@ def _explain_failure(
         if card is not None:
             proposal = card
             opened = True
+    spoken = _spoken_staff(gym, conversation)
     status = body.get("status")
     if (
         body.get("error") in {"finance_state", "not_pending", "payment_state"}
         and isinstance(status, str)
         and status
     ):
-        text = recovery_sentence(body, staff_text, can_continue=can_continue)
+        text = recovery_sentence(body, spoken, can_continue=can_continue)
     else:
-        text = staff_notice(body, staff_text) or recovery_sentence(
+        text = staff_notice(body, spoken) or recovery_sentence(
             body,
-            staff_text,
+            spoken,
             can_continue=can_continue,
         )
     return text, proposal, opened
@@ -2422,8 +2431,57 @@ def _confirmation_text(
     kind: str,
     detail: Mapping[str, object] | None = None,
 ) -> str:
-    staff_text = _staff_text(_history(gym, conversation))
-    return gate_sentence(kind, staff_text, detail)
+    return gate_sentence(kind, _spoken_staff(gym, conversation), detail)
+
+
+def _spoken_staff(gym: Gym, conversation: Conversation) -> str:
+    history = _history(gym, conversation)
+    return _spoken_text(history, _staff_text(history))
+
+
+def _spoken_text(history: list[Message], staff_text: str) -> str:
+    """The conversation language. A short Latin reply does not switch it."""
+
+    if _conversation_burmese(history, staff_text, ""):
+        return "မြန်မာ"
+    return staff_text
+
+
+def _stated_stock_movement(staff_text: str) -> str:
+    """The movement the staff named. A rejected opening does not count."""
+
+    folded = staff_text.casefold()
+    rejects_opening = (
+        "opening နဲ့မ" in folded or "not opening" in folded or "don't use opening" in folded
+    )
+    purchase = "purchase" in folded or "အဝယ်" in staff_text
+    opening = ("opening" in folded or "အဖွင့်" in staff_text) and not rejects_opening
+    if purchase and not opening:
+        return "PURCHASE"
+    if opening and not purchase:
+        return "OPENING"
+    if purchase and rejects_opening:
+        return "PURCHASE"
+    return ""
+
+
+def _align_stock_movement(
+    name: str,
+    payload: dict[str, object],
+    staff_text: str,
+) -> dict[str, object] | None:
+    """Use the movement the staff named. Ask when a count has no movement."""
+
+    if name != "adjust_stock":
+        return None
+    stated = _stated_stock_movement(staff_text)
+    current = str(payload.get("movement_type") or "").strip().upper()
+    if stated:
+        payload["movement_type"] = stated
+        return None
+    if current in {"OPENING", "PURCHASE"}:
+        return {"error": "missing_fields", "fields": ["movement_type"]}
+    return None
 
 
 def _stock_cost(name: str, payload: dict[str, object]) -> dict[str, object] | None:

@@ -378,7 +378,7 @@ class LogicalClaim(TenantModel):
 
     The fence token moves only when a reclaim commits. A completed row keeps
     the resource id so a later actor can bookkeep without running the service.
-    Rows are not deleted.
+    Deleting the conversation removes the claim. A completed claim is not edited.
     """
 
     class State(models.TextChoices):

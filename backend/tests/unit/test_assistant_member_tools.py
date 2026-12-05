@@ -128,6 +128,19 @@ def test_saved_plan_is_not_proposed_again() -> None:
     )
 
 
+def test_purchase_is_not_rewritten_as_an_opening_count() -> None:
+    from apps.assistant.turns import _align_stock_movement
+
+    purchase = {"movement_type": "OPENING", "quantity": "50"}
+    assert _align_stock_movement("adjust_stock", purchase, "opening နဲ့မလုပ်နဲ့။ purchase နဲ့လုပ်") is None
+    assert purchase["movement_type"] == "PURCHASE"
+    unstated = {"movement_type": "OPENING", "quantity": "50"}
+    assert _align_stock_movement("adjust_stock", unstated, "၅၀") == {
+        "error": "missing_fields",
+        "fields": ["movement_type"],
+    }
+
+
 def test_a_purchase_without_a_cost_is_not_proposed() -> None:
     from apps.assistant.turns import _stock_cost
 

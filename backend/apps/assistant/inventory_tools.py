@@ -499,7 +499,7 @@ def catalog_already_stored(
             "status": "already_saved",
             "message": (
                 "That category is already stored. Do not create it again. "
-                "Continue with the product or the opening count."
+                "Continue with the product."
             ),
         }
     if tool_name != "create_product":
@@ -516,7 +516,7 @@ def catalog_already_stored(
         "status": "already_saved",
         "product_id": str(product.id),
         "message": (
-            "That product is already stored. Record the opening count with "
-            "adjust_stock and movement_type OPENING. Do not create it again."
+            "That product is already stored. Ask whether the quantity is a "
+            "purchase or an opening count. Do not create it again."
         ),
     }

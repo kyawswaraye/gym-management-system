@@ -110,6 +110,7 @@ def search_products(call: ReadCall) -> dict[str, object]:
         limit=int(query["limit"]),
         after=str(query.get("after") or ""),
     )
+    rows = sorted(rows, key=lambda row: (row.name.casefold(), row.sku.casefold(), str(row.id)))
     return _page(rows, meta, _product_row)
 
 

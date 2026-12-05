@@ -9,6 +9,7 @@ from django.conf import settings
 
 from apps.assistant.knowledge import short_reply_kind
 from apps.assistant.lookups import _keep_stated_dates, relative_day, relative_window
+from apps.assistant.models import Message
 from apps.assistant.queries import may_read_conversation
 from apps.assistant.registry import closed_production_names
 from apps.assistant.throttling import (
@@ -16,7 +17,9 @@ from apps.assistant.throttling import (
     AssistantReadThrottle,
     AssistantTurnThrottle,
 )
+from apps.assistant.turns import _spoken_text
 from apps.assistant.workflow_state import (
+    absorb_proposal,
     absorb_read,
     completion_sentence,
     provider_notice,
@@ -24,6 +27,26 @@ from apps.assistant.workflow_state import (
 from apps.tenants.models import GymMembership
 
 _TODAY = date(2026, 11, 12)
+
+
+def test_a_cash_reply_keeps_the_burmese_conversation() -> None:
+    history = [SimpleNamespace(role=Message.Role.STAFF, body="ငွေသွင်းမယ်")]
+
+    assert _spoken_text(history, "cash") == "မြန်မာ"  # type: ignore[arg-type]
+
+
+def test_a_payment_proposal_remembers_the_amount_and_method() -> None:
+    state: dict[str, str] = {}
+
+    absorb_proposal(
+        state,
+        "create_payment",
+        {"amount": "200000.00", "method": "cash", "business_date": "2026-12-06"},
+    )
+
+    assert state["payment_amount"] == "200000.00"
+    assert state["payment_method"] == "CASH"
+    assert state["payment_date"] == "2026-12-06"
 
 
 def test_one_unambiguous_read_keeps_that_record_id() -> None:

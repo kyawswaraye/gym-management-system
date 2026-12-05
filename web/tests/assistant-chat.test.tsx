@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AssistantChat } from "@/features/assistant/chat";
 import {
+  closeConversation,
   confirmStep,
   loadConversation,
   loadConversations,
@@ -15,6 +16,7 @@ vi.mock("@/features/assistant/client", () => ({
   loadStatus: vi.fn(),
   loadConversations: vi.fn(),
   loadConversation: vi.fn(),
+  closeConversation: vi.fn(),
   sendTurn: vi.fn(),
   confirmStep: vi.fn(),
   rejectStep: vi.fn(),
@@ -30,6 +32,7 @@ vi.mock("@/features/assistant/client", () => ({
 const status = vi.mocked(loadStatus);
 const conversations = vi.mocked(loadConversations);
 const conversation = vi.mocked(loadConversation);
+const close = vi.mocked(closeConversation);
 const turn = vi.mocked(sendTurn);
 const confirm = vi.mocked(confirmStep);
 const reject = vi.mocked(rejectStep);
@@ -39,6 +42,7 @@ describe("assistant chat", () => {
     status.mockReset();
     conversations.mockReset();
     conversation.mockReset();
+    close.mockReset();
     turn.mockReset();
     confirm.mockReset();
     reject.mockReset();
@@ -373,6 +377,74 @@ describe("assistant chat", () => {
     expect(
       screen.queryByRole("button", { name: "Older chat" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps the message field enabled while a reply is in flight", async () => {
+    let finish: (
+      value: Awaited<ReturnType<typeof sendTurn>>,
+    ) => void = () => {};
+    turn.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<AssistantChat membershipId="membership-1" />);
+    const field = screen.getByPlaceholderText("Ask anything");
+    fireEvent.change(field, { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(field).toBeEnabled();
+    finish({
+      conversation_id: "conversation-1",
+      message: {
+        id: "message-1",
+        role: "assistant",
+        body: "Reply",
+        created_at: "2026-11-11T00:00:00Z",
+      },
+      pending_confirmation: null,
+      tool_activity: [],
+    });
+    expect(await screen.findByText("Reply")).toBeVisible();
+    expect(field).toBeEnabled();
+    expect(field).toHaveFocus();
+  });
+
+  it("removes a past chat from history", async () => {
+    close.mockResolvedValue(undefined);
+    conversations.mockResolvedValue([
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        status: "open",
+        title: "Older chat",
+        created_by_membership_id: "membership-1",
+        created_at: "2026-11-11T00:01:00Z",
+      },
+    ]);
+    conversation.mockResolvedValue({
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "open",
+      title: "Older chat",
+      created_by_membership_id: "membership-1",
+      created_at: "2026-11-11T00:01:00Z",
+      messages: [
+        {
+          id: "message-1",
+          role: "assistant",
+          body: "Saved reply",
+          created_at: "2026-11-11T00:01:01Z",
+        },
+      ],
+      pending_confirmation: null,
+    });
+    render(<AssistantChat membershipId="membership-1" />);
+    expect(await screen.findByText("Saved reply")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete conversation" }),
+    );
+    expect(await screen.findByText("No conversation yet.")).toBeVisible();
+    expect(screen.queryByText("Saved reply")).not.toBeInTheDocument();
+    expect(close).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
   });
 
   it("does not show a raw tool error", async () => {

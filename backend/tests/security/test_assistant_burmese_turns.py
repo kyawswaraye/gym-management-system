@@ -664,7 +664,7 @@ def test_burmese_announcements_reports_and_retail_stock(
         mock,
         client,
         headers,
-        "ဒီနေ့ ကုန်လက်ကျန် 5 လုံး မှတ်ပေး",
+        "ဒီနေ့ opening လက်ကျန် 5 လုံး မှတ်ပေး",
         "adjust_stock",
         {
             "product_id": str(product.id),

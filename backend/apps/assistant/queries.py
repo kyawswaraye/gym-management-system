@@ -5,7 +5,16 @@ from uuid import UUID
 from django.db.models import QuerySet
 from django.http import Http404
 
-from apps.assistant.models import Conversation, Goal, Message, ToolExecution, WorkflowStep
+from apps.assistant.models import (
+    AttachmentReference,
+    Conversation,
+    Goal,
+    LogicalClaim,
+    Message,
+    ToolExecution,
+    Workflow,
+    WorkflowStep,
+)
 from apps.common.db.tenant_context import set_gym_context
 from apps.tenants.models import Gym, GymMembership
 
@@ -38,7 +47,7 @@ def list_conversations(
     limit: int,
 ) -> QuerySet[Conversation]:
     _scoped(gym)
-    rows = Conversation.objects.filter(gym=gym)
+    rows = Conversation.objects.filter(gym=gym, status=Conversation.Status.OPEN)
     if not (
         actor.is_owner and actor.status == GymMembership.Status.ACTIVE and actor.gym_id == gym.id
     ):
@@ -60,6 +69,37 @@ def get_conversation(
     if not may_read_conversation(actor=actor, conversation=conversation):
         raise Http404
     return conversation
+
+
+def close_conversation(
+    *,
+    gym: Gym,
+    actor: GymMembership,
+    conversation_id: UUID,
+) -> None:
+    """Remove one chat and its assistant rows. The author is the only deleter.
+
+    Members, memberships, payments, and stock stay. An owner who can read
+    another staff member's chat cannot delete it.
+    """
+
+    conversation = get_conversation(gym=gym, actor=actor, conversation_id=conversation_id)
+    if conversation.created_by_membership_id != actor.id:
+        raise Http404
+    _scoped(gym)
+    goal_ids = list(
+        Goal.objects.filter(gym=gym, conversation=conversation).values_list("id", flat=True)
+    )
+    if goal_ids:
+        LogicalClaim.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+        ToolExecution.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+        WorkflowStep.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+        Workflow.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+        AttachmentReference.objects.filter(gym=gym, goal_id__in=goal_ids).delete()
+    Message.objects.filter(gym=gym, conversation=conversation).delete()
+    if goal_ids:
+        Goal.objects.filter(gym=gym, id__in=goal_ids).delete()
+    conversation.delete()
 
 
 def list_messages(*, gym: Gym, conversation: Conversation) -> QuerySet[Message]:

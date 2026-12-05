@@ -10,11 +10,14 @@ from zoneinfo import ZoneInfo
 
 from apps.assistant.lookups import (
     NamedRecord,
+    _decimal_amount,
+    _fill_payment_fields,
     _keep_stated_dates,
     _local_today,
     _normalize_line_numbers,
     _normalize_numbers,
     _payment_update_gate,
+    _require_stated_amount,
     _service_day,
     assignment_gap,
     bind_latest_ledger_entry,
@@ -855,6 +858,35 @@ def test_a_stopped_run_does_not_replace_a_richer_coverage_report(tmp_path) -> No
     aborted = json.loads((tmp_path / "coverage.json.aborted").read_text(encoding="utf-8"))
     assert aborted["stopped"] == "provider unavailable"
     assert aborted["covered"] == []
+
+
+def test_myanmar_digits_are_a_payment_amount() -> None:
+    assert _decimal_amount("၂၀၀၀၀၀") == Decimal("200000.00")
+
+
+def test_a_remembered_amount_is_kept_when_the_reply_only_names_cash() -> None:
+    payload: dict[str, object] = {"purpose": "MEMBERSHIP"}
+    memory = {
+        "payment_amount": "200000.00",
+        "payment_method": "CASH",
+        "payment_date": "2026-12-05",
+        "member_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    }
+
+    _fill_payment_fields(payload, "cash", memory, date(2026, 12, 6))
+
+    assert payload["amount"] == "200000.00"
+    assert payload["method"] == "CASH"
+    assert payload["member_id"] == memory["member_id"]
+    assert _require_stated_amount(payload, "cash", required=True, remembered="200000.00") is None
+
+
+def test_today_replaces_a_remembered_payment_date() -> None:
+    payload: dict[str, object] = {"amount": "200000.00", "business_date": "2026-12-05"}
+
+    _fill_payment_fields(payload, "ဒီနေ့", {"payment_date": "2026-12-05"}, date(2026, 12, 6))
+
+    assert payload["business_date"] == "2026-12-06"
 
 
 def test_a_sale_without_a_trainer_id_is_not_an_assignment_gap() -> None:

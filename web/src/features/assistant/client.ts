@@ -1,4 +1,6 @@
+import { getCsrfToken } from "@/features/auth/client";
 import {
+  OperationError,
   operationGet,
   operationList,
   operationMutation,
@@ -66,8 +68,30 @@ export function loadConversations(): Promise<ConversationSummary[]> {
   );
 }
 
+const CONVERSATION_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function loadConversation(id: string): Promise<ConversationDetail> {
   return operationGet<ConversationDetail>(`assistant/conversations/${id}/`);
+}
+
+export async function closeConversation(id: string): Promise<void> {
+  const conversationId = id.toLowerCase();
+  if (!CONVERSATION_ID.test(conversationId)) {
+    throw new OperationError("The assistant is unavailable.");
+  }
+  const csrf = await getCsrfToken();
+  const response = await fetch(
+    `/api/operations/assistant/conversations/${conversationId}/`,
+    {
+      method: "DELETE",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "X-CSRF-Token": csrf },
+    },
+  );
+  if (response.ok) return;
+  throw new OperationError("The assistant is unavailable.");
 }
 
 export function sendTurn(

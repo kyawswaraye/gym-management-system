@@ -195,6 +195,7 @@ def absorb_proposal(
     state["last_tool"] = tool
     state["last_outcome"] = "waiting_confirmation"
     _copy_payload(state, payload)
+    _copy_payment(tool, state, payload)
     state["next"] = ""
 
 
@@ -243,6 +244,7 @@ def remember_commit(
     state["last_outcome"] = "saved"
     state["last_reference"] = reference or ""
     _copy_payload(state, payload)
+    _copy_payment(tool, state, payload)
     status = _stored_status(gym, tool)
     if status:
         state["record_status"] = status
@@ -516,6 +518,24 @@ def _remember_plan_row(state: dict[str, str], row: Mapping[str, Any]) -> None:
     state["plan_name"] = _text(row.get("name"))
 
 
+def _copy_payment(tool: str, state: dict[str, str], payload: Mapping[str, object]) -> None:
+    """Keep a payment's stated amount, method, and date for the next step."""
+
+    if tool not in {"create_payment", "update_payment"}:
+        return
+    amount = payload.get("amount")
+    if isinstance(amount, str) and amount.strip():
+        state["payment_amount"] = amount.strip()
+    elif isinstance(amount, int | float) and not isinstance(amount, bool):
+        state["payment_amount"] = str(amount)
+    method = payload.get("method")
+    if isinstance(method, str) and method.strip():
+        state["payment_method"] = method.strip().upper()
+    day = payload.get("business_date")
+    if isinstance(day, str) and len(day.strip()) >= 10:
+        state["payment_date"] = day.strip()[:10]
+
+
 def _copy_payload(state: dict[str, str], payload: Mapping[str, object]) -> None:
     member_id = _uuid(payload.get("member_id"))
     plan_id = _uuid(payload.get("plan_id"))
@@ -538,6 +558,7 @@ def _copy_payload(state: dict[str, str], payload: Mapping[str, object]) -> None:
         "expense_id",
         "announcement_id",
         "payment_id",
+        "membership_id",
     ):
         value = _uuid(payload.get(key))
         if value:
