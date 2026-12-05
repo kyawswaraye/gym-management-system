@@ -820,17 +820,17 @@ def _how_to(text: str) -> bool:
     """How to do a step. This is not a request to read stored rows."""
 
     folded = text.casefold()
-    return "ဘယ်လို" in text or any(
-        phrase in folded for phrase in ("how do", "how to", "how can")
-    )
+    return "ဘယ်လို" in text or any(phrase in folded for phrase in ("how do", "how to", "how can"))
 
 
 def _benefit_or_next(text: str) -> bool:
     """What a step is for, or what to do next. Not a record lookup."""
 
     folded = text.casefold()
-    return "အကျိုး" in text or "ဆက်လုပ်" in text or any(
-        phrase in folded for phrase in ("benefit", "what next", "what's next")
+    return (
+        "အကျိုး" in text
+        or "ဆက်လုပ်" in text
+        or any(phrase in folded for phrase in ("benefit", "what next", "what's next"))
     )
 
 
@@ -1110,20 +1110,14 @@ def continuation_sentence(staff_text: str) -> str:
     burmese = speaks_burmese(staff_text)
     if _benefit_or_next(staff_text) and not _registration_request(staff_text):
         if burmese:
-            return (
-                "အဖွဲ့ဝင်စာရင်းသွင်းပြီးရင် အသင်းဝင် plan တစ်ခု ရွေးပါ။ "
-                "ဈေးသိချင်တဲ့ plan ကို ပြောပေးပါ။"
-            )
+            return "အဖွဲ့ဝင်စာရင်းသွင်းပြီးရင် အသင်းဝင် plan တစ်ခု ရွေးပါ။ ဈေးသိချင်တဲ့ plan ကို ပြောပေးပါ။"
         return (
             "After the member is registered, choose a membership plan. "
             "Which plan's price should I look up?"
         )
     if _registration_request(staff_text) or _how_to(staff_text):
         if burmese:
-            return (
-                "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ "
-                "ဖုန်း၊ အီးမေးလ်၊ လိပ်စာက မဖြစ်မနေ မဟုတ်ပါ။ နာမည်ကို ပြောပေးပါ။"
-            )
+            return "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ ဖုန်း၊ အီးမေးလ်၊ လိပ်စာက မဖြစ်မနေ မဟုတ်ပါ။ နာမည်ကို ပြောပေးပါ။"
         return (
             "A new member needs a name. Phone, email, and address are optional. "
             "What name should I use?"
