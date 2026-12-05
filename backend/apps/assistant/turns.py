@@ -43,7 +43,6 @@ from apps.assistant.knowledge import (
     assistant_context,
     continuation_sentence,
     gate_sentence,
-    say_what_is_needed,
     grounded_information_reply,
     grounded_read_reply,
     localized_summary,
@@ -171,10 +170,8 @@ _SYSTEM = (
     "Never ask for or send a gym id. Never send confirmed. Never repeat a tool "
     "name, exception, database error, or stack trace. Never tell the staff "
     "which screen to open. "
-    "Read tools look up records. Send the name or number the staff used. If the "
-    "staff has not given a name or number, ask for that name or number. Do not "
-    "say a record was not found until they named one and the read returned nothing. "
-    "If a tool returns ambiguous, list the choices and ask which one. Do not choose. "
+    "Read tools look up records. Send the name or number the staff used. If a "
+    "tool returns ambiguous, list the choices and ask which one. Do not choose. "
     "A tool error is a fact: ask for what is missing or continue from that "
     "result. Do not invent the missing fact. For an approval or rejection, send "
     "the record's own id. The server supplies the stored amount. The record "
@@ -607,12 +604,11 @@ def _reply(
         # Every factual sentence was unsupported. A record question shows the
         # stored rows or the not-found notice. A registration or a side question
         # stays on that step. The model's invented text stays off the reply.
-        reply = say_what_is_needed(
+        reply = (
             corrected
             or continuation_sentence(staff_text)
             or staff_notice({"error": "not_found"}, staff_text)
-            or ("No stored record matches that."),
-            staff_text,
+            or ("No stored record matches that.")
         )
     burmese = _conversation_burmese(history, staff_text, reply)
     language = "မြန်မာ" if burmese else staff_text
