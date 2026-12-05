@@ -214,7 +214,13 @@ def _package(gym: Gym, actor: GymMembership, class_type_id: UUID, code: str):
     )
 
 
-def _grant(gym: Gym, actor: GymMembership, member_id: UUID, package_id: UUID):
+def _grant(
+    gym: Gym,
+    actor: GymMembership,
+    member_id: UUID,
+    package_id: UUID,
+    business_date: date | None = None,
+):
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         grant, _entry = grant_package_admin(
@@ -222,7 +228,7 @@ def _grant(gym: Gym, actor: GymMembership, member_id: UUID, package_id: UUID):
             actor=actor,
             member_id=member_id,
             service_package_id=package_id,
-            business_date=date(2026, 10, 1),
+            business_date=business_date or date(2026, 10, 1),
             complimentary=True,
             reason="Booking coverage",
             request_id="req_grant",

@@ -1894,6 +1894,8 @@ def _drop_unsupported_claims(text: str, allowed_text: str) -> str:
             spans.append(match.span())
     for match in _CLAIM_NUMBER.finditer(translated):
         percent = _percent_end(translated, match.end()) != match.end()
+        if _kept_date_component(translated, match.start(), allowed_text):
+            continue
         if _number_supported(match.group(0), allowed_text, percent=percent):
             continue
         start = _leading_percent_start(translated, match.start())
@@ -2139,7 +2141,8 @@ def _scaled_numbers_supported(text: str, allowed_text: str) -> bool:
 
     translated = exact_code(text)
     return all(
-        _number_supported(
+        _kept_date_component(translated, match.start(), allowed_text)
+        or _number_supported(
             match.group(0),
             allowed_text,
             percent=_percent_end(translated, match.end()) != match.end(),
@@ -2226,8 +2229,28 @@ def _percent_matches(token: str, ratio: Decimal) -> bool:
     return ratio.quantize(quantum, rounding=ROUND_HALF_UP) == claimed
 
 
+_WRITTEN_DAY = re.compile(r"\b\d{1,2} (?:" + "|".join(_MONTH_NAMES) + r") \d{4}\b")
+
+
 def _inside_date(text: str, index: int) -> bool:
     return any(match.start() <= index < match.end() for match in _CLAIM_DATE.finditer(text))
+
+
+def _date_span_at(text: str, index: int) -> str | None:
+    """The ISO or written calendar day that contains this character."""
+
+    for pattern in (_CLAIM_DATE, _WRITTEN_DAY):
+        for match in pattern.finditer(text):
+            if match.start() <= index < match.end():
+                return match.group(0)
+    return None
+
+
+def _kept_date_component(text: str, index: int, allowed_text: str) -> bool:
+    """A digit inside 2026-12-05 stays when that day itself is stored."""
+
+    phrase = _date_span_at(text, index)
+    return phrase is not None and phrase in exact_code(allowed_text)
 
 
 def _percent_end(text: str, end: int) -> int:
@@ -2261,7 +2284,10 @@ def _leading_percent_start(text: str, start: int) -> int:
 def _scaled_number_supported(token: str, allowed_text: str) -> bool:
     canon = _canon_number(token)
     scaled = "." in token or "," in token
-    for match in _CLAIM_NUMBER.finditer(exact_code(allowed_text)):
+    allowed = exact_code(allowed_text)
+    for match in _CLAIM_NUMBER.finditer(allowed):
+        if _date_span_at(allowed, match.start()) is not None:
+            continue
         source = match.group(0)
         if _canon_number(source) != canon:
             continue
@@ -2289,7 +2315,11 @@ def _claim_tokens(*parts: str) -> set[str]:
         normalized = exact_code(part).replace("၊", "")
         flattened = normalized.replace(",", "")
         tokens.update(match.group(0) for match in _CLAIM_DATE.finditer(flattened))
-        tokens.update(_canon_number(match.group(0)) for match in _CLAIM_NUMBER.finditer(normalized))
+        tokens.update(
+            _canon_number(match.group(0))
+            for match in _CLAIM_NUMBER.finditer(normalized)
+            if _date_span_at(normalized, match.start()) is None
+        )
         tokens.update(match.group(0) for match in _CLAIM_CODE.finditer(normalized))
         tokens.update(match.group(0) for match in _STATUS_RE.finditer(normalized))
     return tokens

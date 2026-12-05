@@ -672,8 +672,9 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
     member = _member(gym, owner, "Aung")
     trainer = add_staff(gym, email="p6p1-trainer@example.test", role_key="TRAINER")
     profile = _profile(gym, trainer, code="PT1", name="Maya")
-    start = datetime(2026, 11, 18, 9, 0, tzinfo=_ZONE)
-    end = datetime(2026, 11, 18, 10, 0, tzinfo=_ZONE)
+    day = datetime.now(_ZONE).date()
+    start = datetime.combine(day, time(9, 0), tzinfo=_ZONE)
+    end = datetime.combine(day, time(10, 0), tzinfo=_ZONE)
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         create_assignment(
@@ -681,7 +682,7 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
             actor=owner,
             trainer_staff_profile_id=profile.id,
             member_id=member.id,
-            effective_from=date(2026, 11, 1),
+            effective_from=day - timedelta(days=7),
             effective_until=None,
             reason="Private sessions",
             request_id=f"req_{uuid4()}",
@@ -702,7 +703,7 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
             ip_address=None,
             user_agent="",
         )
-    grant = _grant(gym, owner, member.id, catalog.id)
+    grant = _grant(gym, owner, member.id, catalog.id, business_date=day - timedelta(days=1))
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         create_pt_booking(
@@ -728,7 +729,7 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
         owner,
         "create_pt_booking",
         {**base, "starts_at": end.isoformat(), "ends_at": start.isoformat()},
-        "2026-11-18 10:00 to 9:00",
+        f"{day.isoformat()} 10:00 to 9:00",
     )
     overlap = proposal_block(
         gym,
@@ -736,10 +737,10 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
         "create_pt_booking",
         {
             **base,
-            "starts_at": datetime(2026, 11, 18, 9, 30, tzinfo=_ZONE).isoformat(),
-            "ends_at": datetime(2026, 11, 18, 10, 30, tzinfo=_ZONE).isoformat(),
+            "starts_at": datetime.combine(day, time(9, 30), tzinfo=_ZONE).isoformat(),
+            "ends_at": datetime.combine(day, time(10, 30), tzinfo=_ZONE).isoformat(),
         },
-        "2026-11-18 9:30 to 10:30",
+        f"{day.isoformat()} 9:30 to 10:30",
     )
     later = proposal_block(
         gym,
@@ -747,13 +748,13 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
         "create_pt_booking",
         {
             **base,
-            "starts_at": datetime(2026, 11, 18, 11, 0, tzinfo=_ZONE).isoformat(),
-            "ends_at": datetime(2026, 11, 18, 12, 0, tzinfo=_ZONE).isoformat(),
+            "starts_at": datetime.combine(day, time(11, 0), tzinfo=_ZONE).isoformat(),
+            "ends_at": datetime.combine(day, time(12, 0), tzinfo=_ZONE).isoformat(),
         },
-        "2026-11-18 11:00 to 12:00",
+        f"{day.isoformat()} 11:00 to 12:00",
     )
     invented = {"unmetered": True, "unmetered_reason": "model"}
-    unmetered_gate(gym, owner, "create_pt_booking", invented, "2026-11-18 11:00 to 12:00")
+    unmetered_gate(gym, owner, "create_pt_booking", invented, f"{day.isoformat()} 11:00 to 12:00")
 
     assert inverted == {"error": "time_order"}
     assert overlap == {"error": "trainer_unavailable"}

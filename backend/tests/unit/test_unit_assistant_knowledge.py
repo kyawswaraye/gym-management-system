@@ -547,6 +547,33 @@ def test_invented_person_with_no_rows_is_not_shown() -> None:
         assert hidden not in burmese
 
 
+def test_a_calendar_day_does_not_prove_a_tool_argument() -> None:
+    leaked = grounded_read_reply(
+        '{"limit": 5}.',
+        results=[{"results": []}],
+        brief="Live gym brief. Today is 2026-12-05.",
+        staff_text="List payments",
+    )
+    kept = grounded_read_reply(
+        "The amount is 5.00.",
+        results=[{"amount": "5.00"}],
+        brief="Live gym brief. Today is 2026-12-05.",
+        staff_text="Show payments",
+    )
+    dated = grounded_read_reply(
+        "The day is 13 November 2026.",
+        results=[],
+        brief="Today is 2026-11-13.",
+        staff_text="Which date?",
+        fallback=False,
+    )
+
+    assert leaked == "No stored record matches that."
+    assert "limit" not in leaked
+    assert "5.00" in kept
+    assert "13" in dated
+
+
 def test_a_registration_side_question_does_not_dump_member_rows() -> None:
     members = [
         {
