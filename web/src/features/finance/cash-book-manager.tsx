@@ -541,482 +541,493 @@ export function CashBookManager({
 
         {selectedId ? (
           <div className="grid content-start gap-6">
-          <section
-            aria-labelledby="session-detail-title"
-            className={`${cardClass} border-t-[3px] border-t-amber-500`}
-          >
-            {session ? null : (
-              <h2 className="sr-only" id="session-detail-title">
-                {" "}
-                {tx("Session detail")}{" "}
-              </h2>
-            )}
-            {!session && !detailError ? (
-              <div className="grid gap-3 p-5" role="status">
-                <p className="text-sm font-medium text-slate-600">
+            <section
+              aria-labelledby="session-detail-title"
+              className={`${cardClass} border-t-[3px] border-t-amber-500`}
+            >
+              {session ? null : (
+                <h2 className="sr-only" id="session-detail-title">
                   {" "}
-                  {tx("Loading the session.")}{" "}
-                </p>
-                <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                  <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                </div>
-              </div>
-            ) : null}
-            {detailError ? (
-              <div className="p-5">
-                <Alert message={detailError} />
-              </div>
-            ) : null}
-            {session ? (
-              <>
-                <div className="px-5 pt-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2
-                        className="text-xs font-semibold tracking-[0.16em] text-slate-400 uppercase"
-                        id="session-detail-title"
-                      >
-                        {" "}
-                        {tx("Session detail")}{" "}
-                      </h2>
-                      <p className="mt-1 text-2xl font-black tracking-tight text-slate-900">
-                        {session.register_code}
-                      </p>
-                      <p className="mt-0.5 text-sm text-slate-500">
-                        {formatAppDate(session.business_date)}
-                      </p>
-                    </div>
-                    <StatusPill status={session.status} />
-                  </div>
-                  <div className="mt-4 flex items-end justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80">
-                    <div>
-                      <p className="text-xs font-medium text-slate-500">
-                        {" "}
-                        {tx("Expected closing")}{" "}
-                      </p>
-                      <p className="mt-1 text-2xl font-black tracking-tight text-slate-900 tabular-nums">
-                        {session.expected_closing}
-                      </p>
-                    </div>
-                    <p className="pb-1 text-sm font-semibold text-slate-500">
-                      {tx(session.currency)}
-                    </p>
-                  </div>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-4">
-                  <MoneyFigure
-                    label="Opening cash"
-                    tone="neutral"
-                    value={session.opening_cash}
-                  />
-                  <MoneyFigure
-                    label="Cash sales"
-                    tone="in"
-                    value={session.cash_sales}
-                  />
-                  <MoneyFigure
-                    label="Cash expenses"
-                    tone="out"
-                    value={session.cash_expenses}
-                  />
-                  <MoneyFigure label="Manual net" value={session.manual_net} />
-                </dl>
-                {closed ? (
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-slate-100 px-5 py-4">
-                    <MoneyFigure
-                      label="Actual closing"
-                      value={session.actual_closing ?? "Not closed"}
-                    />
-                    <MoneyFigure
-                      label="Difference"
-                      tone="difference"
-                      value={session.difference ?? "Not closed"}
-                    />
-                    <div className="col-span-2">
-                      <dt className="text-xs text-slate-500">
-                        {" "}
-                        {tx("Difference reason")}{" "}
-                      </dt>
-                      <dd className="mt-0.5 text-sm font-medium break-words text-slate-800">
-                        {session.difference_reason || "None"}
-                      </dd>
-                    </div>
-                  </dl>
-                ) : null}
-                {session.status === "OPEN" && (canAdjust || canReconcile) ? (
-                  <div className="grid gap-3 border-t border-slate-100 px-5 py-4">
-                    <div className="flex flex-wrap gap-2">
-                      {canAdjust && mode !== "adjust" ? (
-                        <button
-                          className="button button-edit"
-                          onClick={() => begin("adjust")}
-                          type="button"
-                        >
-                          {" "}
-                          {tx("Manual adjustment")}{" "}
-                        </button>
-                      ) : null}
-                      {canReconcile && mode !== "reconcile" ? (
-                        <button
-                          className="button button-success"
-                          onClick={() => begin("reconcile")}
-                          type="button"
-                        >
-                          {" "}
-                          {tx("Reconcile and close")}{" "}
-                        </button>
-                      ) : null}
-                    </div>
-                    {mode === "adjust" && canAdjust ? (
-                      <ActionPanel
-                        confirmClass="button"
-                        confirmLabel="Confirm adjustment"
-                        error={formError}
-                        hint="The amount is recorded on this open session. The server updates the totals."
-                        onCancel={() => setMode(null)}
-                        onSubmit={(form) => {
-                          const amount = canonicalMoney(text(form, "amount"));
-                          const direction = text(form, "direction");
-                          if (
-                            !amount ||
-                            (direction !== "IN" && direction !== "OUT")
-                          ) {
-                            setFields({
-                              amount: "Enter an exact amount such as 1.00.",
-                            });
-                            return;
-                          }
-                          const body = {
-                            direction: direction as Direction,
-                            amount,
-                            currency: text(form, "currency").toUpperCase(),
-                            business_date: text(form, "business_date"),
-                            description: text(form, "description"),
-                            reason: text(form, "reason"),
-                          };
-                          setPending(true);
-                          void adjustCashSession(session.id, body)
-                            .then(async () => {
-                              setMode(null);
-                              setFormError("");
-                              setFields({});
-                              await refreshSelected(session.id);
-                            })
-                            .catch((caught: unknown) => {
-                              setFields(fieldMap(caught));
-                              setFormError(
-                                financeError(
-                                  caught,
-                                  tx("The adjustment could not be recorded."),
-                                ),
-                              );
-                            })
-                            .finally(() => setPending(false));
-                        }}
-                        pending={pending}
-                        title={tx("Manual adjustment")}
-                      >
-                        <Field error={fields.direction} label="Direction">
-                          <SelectInput name="direction" required>
-                            <option value="">{tx("Select direction")}</option>
-                            <option value="IN">{tx("In")}</option>
-                            <option value="OUT">{tx("Out")}</option>
-                          </SelectInput>
-                        </Field>
-                        <Field error={fields.amount} label="Amount">
-                          <TextInput
-                            inputMode="decimal"
-                            name="amount"
-                            required
-                          />
-                        </Field>
-                        <Field error={fields.currency} label="Currency">
-                          <TextInput
-                            defaultValue={session.currency}
-                            name="currency"
-                            required
-                          />
-                        </Field>
-                        <Field
-                          error={fields.business_date}
-                          label="Business date"
-                        >
-                          <TextInput
-                            defaultValue={session.business_date}
-                            name="business_date"
-                            required
-                            type="date"
-                          />
-                        </Field>
-                        <Field error={fields.description} label="Description">
-                          <TextInput name="description" />
-                        </Field>
-                        <ReasonField error={fields.reason} label="Reason" />
-                      </ActionPanel>
-                    ) : null}
-                    {mode === "reconcile" && canReconcile ? (
-                      <ActionPanel
-                        confirmClass="button button-success"
-                        confirmLabel="Confirm close"
-                        error={formError}
-                        hint={tx(
-                          "Server expected closing: {amount} {currency}.",
-                          {
-                            amount: session.expected_closing,
-                            currency: tx(session.currency),
-                          },
-                        )}
-                        onCancel={() => {
-                          setMode(null);
-                          setActualClosing("");
-                        }}
-                        onSubmit={(form) => {
-                          const actual = canonicalMoney(
-                            text(form, "actual_closing"),
-                            { allowZero: true },
-                          );
-                          if (!actual) {
-                            setFields({
-                              actual_closing:
-                                "Enter an exact amount such as 0.00.",
-                            });
-                            return;
-                          }
-                          const difference = subtractMoney(
-                            actual,
-                            session.expected_closing,
-                          );
-                          const reason = text(form, "difference_reason");
-                          if (difference && difference !== "0.00" && !reason) {
-                            setFields({
-                              difference_reason:
-                                "Enter the reason for the difference.",
-                            });
-                            return;
-                          }
-                          setPending(true);
-                          void reconcileCashSession(session.id, {
-                            actual_closing: actual,
-                            difference_reason: reason,
-                          })
-                            .then(async (result) => {
-                              setMode(null);
-                              setFormError("");
-                              setFields({});
-                              setActualClosing("");
-                              setSession(result.session);
-                              sessions.reload();
-                            })
-                            .catch((caught: unknown) => {
-                              setFields(fieldMap(caught));
-                              setFormError(
-                                financeError(
-                                  caught,
-                                  tx("The session could not be closed."),
-                                ),
-                              );
-                            })
-                            .finally(() => setPending(false));
-                        }}
-                        pending={pending}
-                        title={tx("Reconcile and close")}
-                      >
-                        <Field
-                          error={fields.actual_closing}
-                          label="Actual closing"
-                        >
-                          <TextInput
-                            inputMode="decimal"
-                            name="actual_closing"
-                            onChange={(event) =>
-                              setActualClosing(event.target.value)
-                            }
-                            required
-                            value={actualClosing}
-                          />
-                        </Field>
-                        {preview ? (
-                          <p className="rounded-xl bg-white px-3 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200">
-                            {" "}
-                            {tx("Preview difference:")}{" "}
-                            <span
-                              className={`font-semibold tabular-nums ${figureClass(preview, "difference")}`}
-                            >
-                              {preview}
-                            </span>{" "}
-                            {tx(
-                              ". The server calculates the difference when the session closes.",
-                            )}{" "}
-                          </p>
-                        ) : null}
-                        <Field
-                          error={fields.difference_reason}
-                          label="Difference reason"
-                        >
-                          <textarea
-                            className="input min-h-24"
-                            name="difference_reason"
-                          />
-                        </Field>
-                      </ActionPanel>
-                    ) : null}
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-          </section>
-          <section
-            aria-busy={movements.pending}
-            aria-labelledby="movement-history-title"
-            className={cardClass}
-          >
-            <div className="border-b border-slate-100 px-5 py-4">
-              <h2
-                className="text-base font-bold text-slate-900"
-                id="movement-history-title"
-              >
-                {" "}
-                {tx("Movement history")}{" "}
-              </h2>
-              {session ? (
-                <p className="mt-1 text-sm text-slate-500">
-                  {session.register_code} ·{" "}
-                  {formatAppDate(session.business_date)}
-                </p>
-              ) : (
-                <p className="mt-1 text-sm text-slate-500">
-                  {" "}
-                  {tx(
-                    "Sales, expenses, and manual adjustments for this session.",
-                  )}{" "}
-                </p>
+                  {tx("Session detail")}{" "}
+                </h2>
               )}
-            </div>
-            {movements.pending && movements.rows.length === 0 ? (
-              <div className="grid gap-3 p-4 sm:p-5" role="status">
-                <p className="text-sm font-medium text-slate-600">
+              {!session && !detailError ? (
+                <div className="grid gap-3 p-5" role="status">
+                  <p className="text-sm font-medium text-slate-600">
+                    {" "}
+                    {tx("Loading the session.")}{" "}
+                  </p>
+                  <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                    <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                  </div>
+                </div>
+              ) : null}
+              {detailError ? (
+                <div className="p-5">
+                  <Alert message={detailError} />
+                </div>
+              ) : null}
+              {session ? (
+                <>
+                  <div className="px-5 pt-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2
+                          className="text-xs font-semibold tracking-[0.16em] text-slate-400 uppercase"
+                          id="session-detail-title"
+                        >
+                          {" "}
+                          {tx("Session detail")}{" "}
+                        </h2>
+                        <p className="mt-1 text-2xl font-black tracking-tight text-slate-900">
+                          {session.register_code}
+                        </p>
+                        <p className="mt-0.5 text-sm text-slate-500">
+                          {formatAppDate(session.business_date)}
+                        </p>
+                      </div>
+                      <StatusPill status={session.status} />
+                    </div>
+                    <div className="mt-4 flex items-end justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 ring-1 ring-slate-200/80">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">
+                          {" "}
+                          {tx("Expected closing")}{" "}
+                        </p>
+                        <p className="mt-1 text-2xl font-black tracking-tight text-slate-900 tabular-nums">
+                          {session.expected_closing}
+                        </p>
+                      </div>
+                      <p className="pb-1 text-sm font-semibold text-slate-500">
+                        {tx(session.currency)}
+                      </p>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-4">
+                    <MoneyFigure
+                      label="Opening cash"
+                      tone="neutral"
+                      value={session.opening_cash}
+                    />
+                    <MoneyFigure
+                      label="Cash sales"
+                      tone="in"
+                      value={session.cash_sales}
+                    />
+                    <MoneyFigure
+                      label="Cash expenses"
+                      tone="out"
+                      value={session.cash_expenses}
+                    />
+                    <MoneyFigure
+                      label="Manual net"
+                      value={session.manual_net}
+                    />
+                  </dl>
+                  {closed ? (
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t border-slate-100 px-5 py-4">
+                      <MoneyFigure
+                        label="Actual closing"
+                        value={session.actual_closing ?? "Not closed"}
+                      />
+                      <MoneyFigure
+                        label="Difference"
+                        tone="difference"
+                        value={session.difference ?? "Not closed"}
+                      />
+                      <div className="col-span-2">
+                        <dt className="text-xs text-slate-500">
+                          {" "}
+                          {tx("Difference reason")}{" "}
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-medium break-words text-slate-800">
+                          {session.difference_reason || "None"}
+                        </dd>
+                      </div>
+                    </dl>
+                  ) : null}
+                  {session.status === "OPEN" && (canAdjust || canReconcile) ? (
+                    <div className="grid gap-3 border-t border-slate-100 px-5 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        {canAdjust && mode !== "adjust" ? (
+                          <button
+                            className="button button-edit"
+                            onClick={() => begin("adjust")}
+                            type="button"
+                          >
+                            {" "}
+                            {tx("Manual adjustment")}{" "}
+                          </button>
+                        ) : null}
+                        {canReconcile && mode !== "reconcile" ? (
+                          <button
+                            className="button button-success"
+                            onClick={() => begin("reconcile")}
+                            type="button"
+                          >
+                            {" "}
+                            {tx("Reconcile and close")}{" "}
+                          </button>
+                        ) : null}
+                      </div>
+                      {mode === "adjust" && canAdjust ? (
+                        <ActionPanel
+                          confirmClass="button"
+                          confirmLabel="Confirm adjustment"
+                          error={formError}
+                          hint="The amount is recorded on this open session. The server updates the totals."
+                          onCancel={() => setMode(null)}
+                          onSubmit={(form) => {
+                            const amount = canonicalMoney(text(form, "amount"));
+                            const direction = text(form, "direction");
+                            if (
+                              !amount ||
+                              (direction !== "IN" && direction !== "OUT")
+                            ) {
+                              setFields({
+                                amount: "Enter an exact amount such as 1.00.",
+                              });
+                              return;
+                            }
+                            const body = {
+                              direction: direction as Direction,
+                              amount,
+                              currency: text(form, "currency").toUpperCase(),
+                              business_date: text(form, "business_date"),
+                              description: text(form, "description"),
+                              reason: text(form, "reason"),
+                            };
+                            setPending(true);
+                            void adjustCashSession(session.id, body)
+                              .then(async () => {
+                                setMode(null);
+                                setFormError("");
+                                setFields({});
+                                await refreshSelected(session.id);
+                              })
+                              .catch((caught: unknown) => {
+                                setFields(fieldMap(caught));
+                                setFormError(
+                                  financeError(
+                                    caught,
+                                    tx("The adjustment could not be recorded."),
+                                  ),
+                                );
+                              })
+                              .finally(() => setPending(false));
+                          }}
+                          pending={pending}
+                          title={tx("Manual adjustment")}
+                        >
+                          <Field error={fields.direction} label="Direction">
+                            <SelectInput name="direction" required>
+                              <option value="">{tx("Select direction")}</option>
+                              <option value="IN">{tx("In")}</option>
+                              <option value="OUT">{tx("Out")}</option>
+                            </SelectInput>
+                          </Field>
+                          <Field error={fields.amount} label="Amount">
+                            <TextInput
+                              inputMode="decimal"
+                              name="amount"
+                              required
+                            />
+                          </Field>
+                          <Field error={fields.currency} label="Currency">
+                            <TextInput
+                              defaultValue={session.currency}
+                              name="currency"
+                              required
+                            />
+                          </Field>
+                          <Field
+                            error={fields.business_date}
+                            label="Business date"
+                          >
+                            <TextInput
+                              defaultValue={session.business_date}
+                              name="business_date"
+                              required
+                              type="date"
+                            />
+                          </Field>
+                          <Field error={fields.description} label="Description">
+                            <TextInput name="description" />
+                          </Field>
+                          <ReasonField error={fields.reason} label="Reason" />
+                        </ActionPanel>
+                      ) : null}
+                      {mode === "reconcile" && canReconcile ? (
+                        <ActionPanel
+                          confirmClass="button button-success"
+                          confirmLabel="Confirm close"
+                          error={formError}
+                          hint={tx(
+                            "Server expected closing: {amount} {currency}.",
+                            {
+                              amount: session.expected_closing,
+                              currency: tx(session.currency),
+                            },
+                          )}
+                          onCancel={() => {
+                            setMode(null);
+                            setActualClosing("");
+                          }}
+                          onSubmit={(form) => {
+                            const actual = canonicalMoney(
+                              text(form, "actual_closing"),
+                              { allowZero: true },
+                            );
+                            if (!actual) {
+                              setFields({
+                                actual_closing:
+                                  "Enter an exact amount such as 0.00.",
+                              });
+                              return;
+                            }
+                            const difference = subtractMoney(
+                              actual,
+                              session.expected_closing,
+                            );
+                            const reason = text(form, "difference_reason");
+                            if (
+                              difference &&
+                              difference !== "0.00" &&
+                              !reason
+                            ) {
+                              setFields({
+                                difference_reason:
+                                  "Enter the reason for the difference.",
+                              });
+                              return;
+                            }
+                            setPending(true);
+                            void reconcileCashSession(session.id, {
+                              actual_closing: actual,
+                              difference_reason: reason,
+                            })
+                              .then(async (result) => {
+                                setMode(null);
+                                setFormError("");
+                                setFields({});
+                                setActualClosing("");
+                                setSession(result.session);
+                                sessions.reload();
+                              })
+                              .catch((caught: unknown) => {
+                                setFields(fieldMap(caught));
+                                setFormError(
+                                  financeError(
+                                    caught,
+                                    tx("The session could not be closed."),
+                                  ),
+                                );
+                              })
+                              .finally(() => setPending(false));
+                          }}
+                          pending={pending}
+                          title={tx("Reconcile and close")}
+                        >
+                          <Field
+                            error={fields.actual_closing}
+                            label="Actual closing"
+                          >
+                            <TextInput
+                              inputMode="decimal"
+                              name="actual_closing"
+                              onChange={(event) =>
+                                setActualClosing(event.target.value)
+                              }
+                              required
+                              value={actualClosing}
+                            />
+                          </Field>
+                          {preview ? (
+                            <p className="rounded-xl bg-white px-3 py-2.5 text-sm text-slate-600 ring-1 ring-slate-200">
+                              {" "}
+                              {tx("Preview difference:")}{" "}
+                              <span
+                                className={`font-semibold tabular-nums ${figureClass(preview, "difference")}`}
+                              >
+                                {preview}
+                              </span>{" "}
+                              {tx(
+                                ". The server calculates the difference when the session closes.",
+                              )}{" "}
+                            </p>
+                          ) : null}
+                          <Field
+                            error={fields.difference_reason}
+                            label="Difference reason"
+                          >
+                            <textarea
+                              className="input min-h-24"
+                              name="difference_reason"
+                            />
+                          </Field>
+                        </ActionPanel>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
+            </section>
+            <section
+              aria-busy={movements.pending}
+              aria-labelledby="movement-history-title"
+              className={cardClass}
+            >
+              <div className="border-b border-slate-100 px-5 py-4">
+                <h2
+                  className="text-base font-bold text-slate-900"
+                  id="movement-history-title"
+                >
+                  {" "}
+                  {tx("Movement history")}{" "}
+                </h2>
+                {session ? (
+                  <p className="mt-1 text-sm text-slate-500">
+                    {session.register_code} ·{" "}
+                    {formatAppDate(session.business_date)}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-sm text-slate-500">
+                    {" "}
+                    {tx(
+                      "Sales, expenses, and manual adjustments for this session.",
+                    )}{" "}
+                  </p>
+                )}
+              </div>
+              {movements.pending && movements.rows.length === 0 ? (
+                <div className="grid gap-3 p-4 sm:p-5" role="status">
+                  <p className="text-sm font-medium text-slate-600">
+                    {" "}
+                    {tx("Loading movements.")}{" "}
+                  </p>
+                  <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                </div>
+              ) : null}
+              {movements.pending && movements.rows.length > 0 ? (
+                <p
+                  className="px-5 pt-4 text-sm font-medium text-slate-600"
+                  role="status"
+                >
                   {" "}
                   {tx("Loading movements.")}{" "}
                 </p>
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-              </div>
-            ) : null}
-            {movements.pending && movements.rows.length > 0 ? (
-              <p
-                className="px-5 pt-4 text-sm font-medium text-slate-600"
-                role="status"
-              >
-                {" "}
-                {tx("Loading movements.")}{" "}
-              </p>
-            ) : null}
-            {!movements.pending && movements.error ? (
-              <div className="p-4 sm:p-5">
-                <Alert message={movements.error} />
-              </div>
-            ) : null}
-            {!movements.pending &&
-            !movements.error &&
-            movements.rows.length === 0 ? (
-              <div className="px-4 py-14 text-center sm:px-5">
-                <p className="font-semibold text-slate-800">
-                  {" "}
-                  {tx("No movements were returned for this session.")}{" "}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">
-                  {" "}
-                  {tx(
-                    "Sales, expenses, and manual adjustments will show up here.",
-                  )}{" "}
-                </p>
-              </div>
-            ) : null}
-            {movements.rows.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[40rem] text-left text-sm">
-                  <caption className="sr-only">{tx("Cash movements")}</caption>
-                  <thead className="border-b border-slate-200 text-slate-500">
-                    <tr>
-                      <th
-                        className="px-5 py-2.5 text-xs font-semibold"
-                        scope="col"
-                      >
-                        {" "}
-                        {tx("Movement")}{" "}
-                      </th>
-                      <th
-                        className="px-5 py-2.5 text-right text-xs font-semibold"
-                        scope="col"
-                      >
-                        {" "}
-                        {tx("Amount")}{" "}
-                      </th>
-                      <th
-                        className="px-5 py-2.5 text-xs font-semibold"
-                        scope="col"
-                      >
-                        {" "}
-                        {tx("Business date")}{" "}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {movements.rows.map((row) => {
-                      const note = row.description || row.reason;
-                      const outbound = row.direction === "OUT";
-                      return (
-                        <tr className="hover:bg-slate-50" key={row.id}>
-                          <td className="px-5 py-3">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <DirectionPill direction={row.direction} />
-                              <span className="font-medium text-slate-800">
-                                {tx(pretty(row.source_type))}
+              ) : null}
+              {!movements.pending && movements.error ? (
+                <div className="p-4 sm:p-5">
+                  <Alert message={movements.error} />
+                </div>
+              ) : null}
+              {!movements.pending &&
+              !movements.error &&
+              movements.rows.length === 0 ? (
+                <div className="px-4 py-14 text-center sm:px-5">
+                  <p className="font-semibold text-slate-800">
+                    {" "}
+                    {tx("No movements were returned for this session.")}{" "}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {" "}
+                    {tx(
+                      "Sales, expenses, and manual adjustments will show up here.",
+                    )}{" "}
+                  </p>
+                </div>
+              ) : null}
+              {movements.rows.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[40rem] text-left text-sm">
+                    <caption className="sr-only">
+                      {tx("Cash movements")}
+                    </caption>
+                    <thead className="border-b border-slate-200 text-slate-500">
+                      <tr>
+                        <th
+                          className="px-5 py-2.5 text-xs font-semibold"
+                          scope="col"
+                        >
+                          {" "}
+                          {tx("Movement")}{" "}
+                        </th>
+                        <th
+                          className="px-5 py-2.5 text-right text-xs font-semibold"
+                          scope="col"
+                        >
+                          {" "}
+                          {tx("Amount")}{" "}
+                        </th>
+                        <th
+                          className="px-5 py-2.5 text-xs font-semibold"
+                          scope="col"
+                        >
+                          {" "}
+                          {tx("Business date")}{" "}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {movements.rows.map((row) => {
+                        const note = row.description || row.reason;
+                        const outbound = row.direction === "OUT";
+                        return (
+                          <tr className="hover:bg-slate-50" key={row.id}>
+                            <td className="px-5 py-3">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <DirectionPill direction={row.direction} />
+                                <span className="font-medium text-slate-800">
+                                  {tx(pretty(row.source_type))}
+                                </span>
+                              </div>
+                              {note ? (
+                                <p className="mt-1 max-w-xl text-slate-500">
+                                  {note}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="px-5 py-3 text-right whitespace-nowrap">
+                              <span
+                                className={`font-semibold tabular-nums ${
+                                  outbound
+                                    ? "text-rose-700"
+                                    : "text-emerald-700"
+                                }`}
+                              >
+                                {outbound ? "−" : "+"}
+                                {row.amount}
                               </span>
-                            </div>
-                            {note ? (
-                              <p className="mt-1 max-w-xl text-slate-500">
-                                {note}
-                              </p>
-                            ) : null}
-                          </td>
-                          <td className="px-5 py-3 text-right whitespace-nowrap">
-                            <span
-                              className={`font-semibold tabular-nums ${
-                                outbound ? "text-rose-700" : "text-emerald-700"
-                              }`}
-                            >
-                              {outbound ? "−" : "+"}
-                              {row.amount}
-                            </span>
-                            <span className="ml-1.5 text-xs font-medium text-slate-400">
-                              {tx(row.currency)}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3 whitespace-nowrap text-slate-600">
-                            {formatAppDate(row.business_date)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-            {showMovementPaging ? (
-              <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
-                <CursorControls
-                  bounded={movements.bounded}
-                  hasMore={movements.hasMore}
-                  index={movements.index}
-                  onNext={() => void movements.goNext()}
-                  onPrevious={() => void movements.goPrevious()}
-                  pending={movements.pending}
-                />
-              </div>
-            ) : null}
-          </section>
+                              <span className="ml-1.5 text-xs font-medium text-slate-400">
+                                {tx(row.currency)}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3 whitespace-nowrap text-slate-600">
+                              {formatAppDate(row.business_date)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+              {showMovementPaging ? (
+                <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+                  <CursorControls
+                    bounded={movements.bounded}
+                    hasMore={movements.hasMore}
+                    index={movements.index}
+                    onNext={() => void movements.goNext()}
+                    onPrevious={() => void movements.goPrevious()}
+                    pending={movements.pending}
+                  />
+                </div>
+              ) : null}
+            </section>
           </div>
         ) : null}
       </div>
