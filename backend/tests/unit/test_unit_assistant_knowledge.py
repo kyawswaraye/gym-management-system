@@ -14,6 +14,7 @@ from apps.assistant.knowledge import (
     DOMAIN_MAP,
     assistant_context,
     continuation_sentence,
+    say_what_is_needed,
     exact_code,
     gate_sentence,
     grounded_read_reply,
@@ -624,6 +625,26 @@ def test_a_registration_side_question_does_not_dump_member_rows() -> None:
     assert "မတွေ့ပါ" not in continuation_sentence("အသစ်သွင်းပေး")
     assert "plan" in continuation_sentence("ဘာအကျိုးရလဲ?")
     assert continuation_sentence("ငွေပေးချေမှု ပြပါ") == ""
+
+
+def test_a_vague_member_question_says_which_name_or_number() -> None:
+    vague = say_what_is_needed("သိချင်တာကို မှတ်တမ်း မတွေ့ပါ။", "member အကြောင်းသိချင်")
+    details = say_what_is_needed(
+        "ဟုတ်ကဲ့၊ အသေးစိတ် စာရင်း စာမျက်နှာပေါ်မှာပါ။",
+        "member အသေးစိတ်မေး",
+    )
+    unnamed = say_what_is_needed("သိချင်တာကို မှတ်တမ်း မတွေ့ပါ။", "အသေးစိတ်မေးမယ်")
+    named = say_what_is_needed("သိချင်တာကို မှတ်တမ်း မတွေ့ပါ။", "အောင်အောင် အကြောင်းသိချင်")
+    listed = say_what_is_needed("သိမ်းထားတဲ့ မှတ်တမ်း မတွေ့ပါ။", "အဖွဲ့ဝင် စာရင်း ရှာ")
+    english = say_what_is_needed("No stored record matches that.", "Search members.")
+
+    assert vague == "ဘယ်အဖွဲ့ဝင်လဲ။ နာမည် သို့မဟုတ် အဖွဲ့ဝင်နံပါတ်ကို ပြောပါ။"
+    assert details == vague
+    assert unnamed == "ဘာကို သိချင်လဲ။ နာမည် သို့မဟုတ် နံပါတ်ကို ပြောပါ။"
+    assert named == "ဒီအားကစားခန်းမမှာ မှတ်တမ်း မတွေ့ပါ။ နာမည် သို့မဟုတ် နံပါတ်ကို ပြန်ပြောပါ။"
+    assert listed == "သိမ်းထားတဲ့ မှတ်တမ်း မတွေ့ပါ။"
+    assert english == "No stored record matches that."
+    assert "ask for that name or number" in " ".join(_SYSTEM.split()).casefold()
 
 
 _NOVEMBER = {
