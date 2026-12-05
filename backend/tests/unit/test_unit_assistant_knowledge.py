@@ -29,7 +29,8 @@ from apps.assistant.knowledge import (
     visible_reply,
 )
 from apps.assistant.lookups import _keep_stated_dates
-from apps.assistant.registry import production_registry
+from apps.assistant.proposals import summary_for
+from apps.assistant.registry import ToolDefinition, production_registry
 from apps.assistant.turns import _SYSTEM, _handle_call, _read
 from apps.assistant.workflows import guide_text
 
@@ -926,3 +927,41 @@ def test_burmese_proposal_summary_and_notice_follow_the_conversation() -> None:
         "A membership is a purchased term for one member.",
         brief,
     )
+
+
+def test_a_payment_summary_states_the_action_and_amount() -> None:
+    tool = ToolDefinition(
+        name="create_payment",
+        description=(
+            "Create a member payment draft. Staff wages belong on a salary period, "
+            "and a refund of a posted charge uses refund_payment."
+        ),
+        module="payments",
+        operation="write",
+        permissions=("payments.create",),
+    )
+    record = "9ce6a4d5-b1a1-4629-8593-cfc663c8e7b0"
+    spoken = summary_for(tool, {"amount": "100000"}, {"record_id": record, "amount": "100000.00"})
+    stored = (
+        "Create a member payment draft. Staff wages belong on a salary period, "
+        "and a refund of a posted charge uses refund_payment. "
+        f"Record {record}, amount 100000.00."
+    )
+    burmese = localized_summary(stored, burmese=True)
+
+    assert spoken == "Create a member payment draft. Amount 100000.00."
+    assert "Staff wages" not in spoken
+    assert "refund_payment" not in spoken
+    assert record not in spoken
+    assert burmese == "အဖွဲ့ဝင် ငွေပေးချေမှု မူကြမ်း ဖွင့်မယ်။ ပမာဏ 100000.00။"
+    assert record not in burmese
+    assert "uses" not in burmese
+    assert "refund_payment" not in burmese
+
+
+def test_an_open_register_is_not_a_finance_approval_step() -> None:
+    sentence = gate_sentence("register_open", "ငွေသွင်းမယ်")
+
+    assert sentence == "ငွေသားစာရင်း ဖွင့်ပြီးသားပါ။ နောက်ထပ် မဖွင့်ပါ။ ဒီငွေပေးချေမှုကို ဆက်လုပ်ပါ။"
+    assert "တင်သွင်း" not in sentence
+    assert "တင်သွင်း" in gate_sentence("finance_state", "ငွေသွင်းမယ်")

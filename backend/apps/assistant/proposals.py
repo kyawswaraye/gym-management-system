@@ -125,12 +125,18 @@ def summary_for(
     payload: Mapping[str, object],
     approval: Mapping[str, str] | None,
 ) -> str:
-    if approval is not None:
-        return f"{tool.description}. Record {approval['record_id']}, amount {approval['amount']}."
-    amount = payload.get("amount")
+    """The staff action only. Model instructions in the description stay off the card."""
+
+    lead = _summary_lead(tool.description)
+    amount = approval["amount"] if approval is not None else payload.get("amount")
     if isinstance(amount, str | int | float) and not isinstance(amount, bool) and amount != "":
-        return f"{tool.description}. Amount {amount}."
-    return f"{tool.description}."
+        return f"{lead}. Amount {amount}."
+    return f"{lead}."
+
+
+def _summary_lead(description: str) -> str:
+    text = " ".join(description.split())
+    return text.split(".", 1)[0].strip() or text
 
 
 def display_fields(

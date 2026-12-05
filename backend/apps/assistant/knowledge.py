@@ -615,6 +615,10 @@ _GATE_SENTENCES = {
         "A cash payment needs an open till. Open the till, then continue this step.",
         "ငွေသားပေးချေမှုအတွက် ငွေသားစာရင်း ဖွင့်ထားဖို့ လိုပါတယ်။ စာရင်းဖွင့်ပြီး ဒီအဆင့်ကို ဆက်လုပ်ပါ။",
     ),
+    "register_open": (
+        "A cash session is already open. Do not open another. Continue this payment.",
+        "ငွေသားစာရင်း ဖွင့်ပြီးသားပါ။ နောက်ထပ် မဖွင့်ပါ။ ဒီငွေပေးချေမှုကို ဆက်လုပ်ပါ။",
+    ),
 }
 _STATUS_NEXT = {
     "DRAFT": (
@@ -1437,7 +1441,7 @@ _SUMMARY_RECORD = re.compile(r"^(?P<body>.*?) Record (?P<record>\S+), amount (?P
 
 
 def localized_summary(summary: str, *, burmese: bool) -> str:
-    """Translate a proposal summary. Amounts and record ids stay as stored."""
+    """Translate a proposal summary. The amount stays. A record id is not spoken."""
 
     if not burmese:
         return summary
@@ -1448,7 +1452,7 @@ def localized_summary(summary: str, *, burmese: bool) -> str:
     amount = _SUMMARY_AMOUNT.match(text)
     if recorded:
         body = recorded.group("body").strip()
-        suffix = f" မှတ်တမ်း {recorded.group('record')}၊ ပမာဏ {recorded.group('amount')}။"
+        suffix = f" ပမာဏ {recorded.group('amount')}။"
     elif amount:
         body = amount.group("body").strip()
         suffix = f" ပမာဏ {amount.group('amount')}။"

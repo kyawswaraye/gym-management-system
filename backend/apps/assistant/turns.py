@@ -122,6 +122,7 @@ from apps.assistant.workflows import (
     workflow_ids,
     workflows_for_module,
 )
+from apps.cashbook.exceptions import RegisterAlreadyOpen
 from apps.classes.exceptions import ClassFull, ScheduleConflict
 from apps.common.api.exceptions import CodedAPIException, RequestRejected
 from apps.common.db.tenant_context import set_gym_context
@@ -612,6 +613,8 @@ def _reply(
         )
     burmese = _conversation_burmese(history, staff_text, reply)
     language = "မြန်မာ" if burmese else staff_text
+    if not provider_down and burmese and proposal is not None:
+        proposal, reply = _localize_pending(proposal, reply)
     if not explained and not provider_down:
         reply = visible_reply(
             reply,
@@ -643,8 +646,6 @@ def _reply(
             reply = reply.replace(english_notice, notice)
         if notice not in reply:
             reply = f"{reply} {notice}".strip()
-    if not provider_down and burmese and proposal is not None:
-        proposal, reply = _localize_pending(proposal, reply)
     reply = confirmation_reply(reply, proposal, language, workflow)
     recorded = append_message(
         gym=gym,
@@ -928,6 +929,9 @@ def confirm_step(*, request: Request, view: APIView, step_id: UUID) -> dict[str,
     except CheckInOpen:
         logger.info("assistant confirmation check-in already open")
         return _closed_confirmation(gym, goal, step, "check_in_open")
+    except RegisterAlreadyOpen:
+        logger.info("assistant confirmation register already open")
+        return _closed_confirmation(gym, goal, step, "register_open")
     except FinanceStateConflict:
         logger.info("assistant confirmation finance state")
         detail = {"error": "finance_state"}
