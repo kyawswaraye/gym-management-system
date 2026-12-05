@@ -83,6 +83,7 @@ function membership(overrides: Partial<Membership> = {}): Membership {
     id: MEMBERSHIP_ID,
     member_id: MEMBER_ID,
     member_name: "Ada Lovelace",
+    member_number: "MEM-000001",
     plan_id: "33333333-3333-4333-8333-333333333333",
     plan_code: "MONTH",
     plan_name: "Monthly",

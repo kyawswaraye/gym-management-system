@@ -100,6 +100,7 @@ function membership(overrides: Partial<Membership> = {}): Membership {
     id: MEMBERSHIP_ID,
     member_id: MEMBER_ID,
     member_name: "Ada Lovelace",
+    member_number: "MEM-000001",
     plan_id: PLAN_ID,
     plan_code: "MONTH",
     plan_name: "Monthly",
@@ -215,7 +216,7 @@ describe("Memberships manager", () => {
     expect(
       within(screen.getByRole("table", { name: "Memberships" })).getByRole(
         "cell",
-        { name: "Ada Lovelace" },
+        { name: "Ada Lovelace MEM-000001" },
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("31-01-2026 – 27-02-2026")).toBeInTheDocument();
@@ -1687,6 +1688,7 @@ describe("Memberships manager", () => {
             id: LATER_MEMBERSHIP_ID,
             member_id: LATER_MEMBER_ID,
             member_name: "Grace Hopper",
+            member_number: "MEM-000002",
             plan_name: "Annual",
             note: "Second note",
           }),

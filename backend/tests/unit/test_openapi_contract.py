@@ -895,6 +895,7 @@ def test_openapi_documents_memberships() -> None:
     assert set(membership) == writable | {
         "id",
         "member_name",
+        "member_number",
         "plan_code",
         "plan_name",
         "duration_value",

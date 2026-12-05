@@ -28,6 +28,7 @@ READ_FIELDS = {
     "id",
     "member_id",
     "member_name",
+    "member_number",
     "plan_id",
     "plan_code",
     "plan_name",
@@ -197,7 +198,11 @@ def test_membership_response_contract_is_explicit() -> None:
         SimpleNamespace(
             id=uuid4(),
             member_id=uuid4(),
-            member=SimpleNamespace(first_name="Ada", last_name="Lovelace"),
+            member=SimpleNamespace(
+                first_name="Ada",
+                last_name="Lovelace",
+                member_number="MEM-000001",
+            ),
             plan_id=uuid4(),
             plan_code="MONTH",
             plan_name="Monthly",
@@ -225,6 +230,7 @@ def test_membership_response_contract_is_explicit() -> None:
 
     assert set(payload) == READ_FIELDS
     assert payload["member_name"] == "Ada Lovelace"
+    assert payload["member_number"] == "MEM-000001"
     assert payload["list_price"] == "1500.00"
     assert payload["final_amount"] == "1400.00"
     assert payload["currency"] == "THB"

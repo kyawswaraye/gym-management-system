@@ -434,6 +434,7 @@ class MembershipSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     member_id = serializers.UUIDField()
     member_name = serializers.SerializerMethodField()
+    member_number = serializers.SerializerMethodField()
     plan_id = serializers.UUIDField()
     plan_code = serializers.CharField()
     plan_name = serializers.CharField()
@@ -458,6 +459,9 @@ class MembershipSerializer(serializers.Serializer):
     def get_member_name(self, membership: Membership) -> str:
         member = membership.member
         return f"{member.first_name} {member.last_name}".strip()
+
+    def get_member_number(self, membership: Membership) -> str:
+        return membership.member.member_number
 
 
 class MembershipCreateSerializer(StrictSerializer):

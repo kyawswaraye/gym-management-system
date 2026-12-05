@@ -5998,6 +5998,7 @@ export interface components {
       /** Format: uuid */
       member_id: string;
       readonly member_name: string;
+      readonly member_number: string;
       /** Format: uuid */
       plan_id: string;
       plan_code: string;

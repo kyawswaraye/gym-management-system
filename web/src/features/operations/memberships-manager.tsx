@@ -1334,8 +1334,16 @@ export function MembershipsManager({
             <tbody className="divide-y divide-slate-100">
               {memberships.map((membership) => (
                 <tr className="hover:bg-slate-50" key={membership.id}>
-                  <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">
-                    <IdentifierValue value={memberTableLabel(membership)} />
+                  <td
+                    aria-label={`${memberTableLabel(membership)} ${membership.member_number}`.trim()}
+                    className="px-5 py-4"
+                  >
+                    <span className="block font-semibold text-slate-900">
+                      <IdentifierValue value={memberTableLabel(membership)} />
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {membership.member_number}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-slate-700">
                     {membership.plan_name}

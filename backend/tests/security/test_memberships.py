@@ -39,6 +39,7 @@ READ_FIELDS = {
     "id",
     "member_id",
     "member_name",
+    "member_number",
     "plan_id",
     "plan_code",
     "plan_name",
@@ -262,6 +263,9 @@ def test_membership_sale_is_scoped_immutable_and_paged() -> None:
     payload = created.json()["data"]
     assert set(payload) == READ_FIELDS
     assert payload["member_name"] == "Ada Member"
+    stored_member = api.get(f"/api/v1/members/{member_id}/", **owner_headers)
+    assert stored_member.status_code == 200, stored_member.json()
+    assert payload["member_number"] == stored_member.json()["data"]["member_number"]
     assert payload["plan_code"] == "MONTH"
     assert payload["plan_name"] == "MONTH"
     assert payload["duration_value"] == 1

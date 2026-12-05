@@ -33172,6 +33172,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "member_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "plan_id": {
                         "type": "string",
                         "format": "uuid"
@@ -33265,6 +33269,7 @@
                     "list_price",
                     "member_id",
                     "member_name",
+                    "member_number",
                     "note",
                     "payment_status",
                     "plan_code",
