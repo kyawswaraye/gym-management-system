@@ -41,6 +41,7 @@ from apps.assistant.inventory_tools import catalog_already_stored
 from apps.assistant.knowledge import (
     DOMAIN_MAP,
     assistant_context,
+    continuation_sentence,
     gate_sentence,
     grounded_information_reply,
     grounded_read_reply,
@@ -600,10 +601,12 @@ def _reply(
                 brief=ground,
                 staff_text=staff_text,
             )
-        # Every factual sentence was unsupported. Show the stored rows, or the
-        # not-found notice. The model's invented text stays off the reply.
+        # Every factual sentence was unsupported. A record question shows the
+        # stored rows or the not-found notice. A registration or a side question
+        # stays on that step. The model's invented text stays off the reply.
         reply = (
             corrected
+            or continuation_sentence(staff_text)
             or staff_notice({"error": "not_found"}, staff_text)
             or ("No stored record matches that.")
         )

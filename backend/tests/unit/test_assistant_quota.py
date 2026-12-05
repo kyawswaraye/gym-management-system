@@ -386,6 +386,58 @@ def test_invented_person_with_no_matching_rows_is_not_shown(
     assert "1999-01-01" not in burmese
 
 
+def test_a_benefit_question_does_not_dump_the_member_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def generate(**kwargs: object) -> ModelTurn:
+        if _responses(kwargs["contents"]):
+            return _text("အကျိုးက 99999 ဖြစ်ပြီး 1999-01-01 က စတယ်။")
+        return _call("search_members", {})
+
+    def handle(**_kwargs: object) -> tuple[None, dict[str, object]]:
+        return None, {
+            "result": {
+                "results": [
+                    {
+                        "first_name": "Aung",
+                        "last_name": "Aung",
+                        "join_date": "2026-12-02",
+                        "member_number": "MEM-000008",
+                        "status": "ACTIVE",
+                    }
+                ]
+            }
+        }
+
+    _install(monkeypatch, staff_text="ဘာအကျိုးရလဲ?", generate=generate, handle=handle)
+    body = str(_run()["message"]["body"])
+
+    assert "သိမ်းထားတဲ့ မှတ်တမ်း" not in body
+    assert "MEM-000008" not in body
+    assert "99999" not in body
+    assert "plan" in body
+
+
+def test_a_registration_request_asks_for_the_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def generate(**kwargs: object) -> ModelTurn:
+        if _responses(kwargs["contents"]):
+            return _text("Hla Hla ကို 1999-01-01 မှာ သွင်းမယ်။")
+        return _call("search_members", {})
+
+    def handle(**_kwargs: object) -> tuple[None, dict[str, object]]:
+        return None, {"result": {"results": []}}
+
+    for staff_text in ("အသစ်သွင်းပေး", "member စာရင်းသွင်းပေး"):
+        _install(monkeypatch, staff_text=staff_text, generate=generate, handle=handle)
+        body = str(_run()["message"]["body"])
+        assert "မတွေ့ပါ" not in body
+        assert "နာမည်" in body
+        assert "Hla" not in body
+        assert "1999-01-01" not in body
+
+
 def test_a_provider_failure_does_not_run_a_keyword_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

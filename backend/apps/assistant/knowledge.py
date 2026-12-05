@@ -668,6 +668,8 @@ _WRITE_PHRASES = (
     "ပယ်ဖျက်",
     "ပြင်ပေး",
     "စာရင်းသွင်း",
+    "အသစ်သွင်း",
+    "သွင်းပေး",
     "ရောင်းပေး",
     "အတည်ပြု",
     "ဘိုကင်လုပ်",
@@ -814,10 +816,42 @@ def exact_code(text: str) -> str:
     return text.translate(_MYANMAR_DIGITS)
 
 
+def _how_to(text: str) -> bool:
+    """How to do a step. This is not a request to read stored rows."""
+
+    folded = text.casefold()
+    return "ဘယ်လို" in text or any(
+        phrase in folded for phrase in ("how do", "how to", "how can")
+    )
+
+
+def _benefit_or_next(text: str) -> bool:
+    """What a step is for, or what to do next. Not a record lookup."""
+
+    folded = text.casefold()
+    return "အကျိုး" in text or "ဆက်လုပ်" in text or any(
+        phrase in folded for phrase in ("benefit", "what next", "what's next")
+    )
+
+
+def _registration_request(text: str) -> bool:
+    folded = text.casefold()
+    return any(
+        phrase in text or phrase in folded
+        for phrase in ("စာရင်းသွင်း", "အသစ်သွင်း", "သွင်းပေး", "သွင်းရ", "register")
+    )
+
+
 def information_question(text: str) -> bool:
     """A question about stored records, not a request to change them."""
 
-    if _is_change_request(text) or short_reply_kind(text) or _states_intent(text):
+    if (
+        _is_change_request(text)
+        or short_reply_kind(text)
+        or _states_intent(text)
+        or _how_to(text)
+        or _benefit_or_next(text)
+    ):
         return False
     if _asks(text):
         folded = text.casefold()
@@ -1028,7 +1062,8 @@ def grounded_read_reply(
     """Drop unsupported amounts, dates, codes, statuses, and names.
 
     A sentence that still contains a supported fact is kept. The stored-record
-    rendering is used only when every sentence lost its facts.
+    rendering is used only for a record question whose sentences lost their facts.
+    A registration or a side question does not become that raw list.
     """
 
     stored = tuple(results)
@@ -1050,9 +1085,54 @@ def grounded_read_reply(
     body = _tidy_field_labels(_tidy_list(" ".join(pieces)))
     if body:
         return _with_financial_omission(body, stored, staff_text)
-    if not fallback:
+    if not fallback or not _shows_stored_rows(staff_text):
         return ""
     return _with_financial_omission(_render_reads(stored, staff_text), stored, staff_text)
+
+
+def _shows_stored_rows(staff_text: str) -> bool:
+    """A lookup may show stored rows. A registration or side question may not."""
+
+    if _how_to(staff_text) or _benefit_or_next(staff_text) or _registration_request(staff_text):
+        return False
+    return not _is_change_request(staff_text)
+
+
+def continuation_sentence(staff_text: str) -> str:
+    """The next step when a reply had no stored fact to show.
+
+    A registration or a side question stays on that task. A record lookup
+    stays empty so the caller can say that nothing matched.
+    """
+
+    if information_question(staff_text):
+        return ""
+    burmese = speaks_burmese(staff_text)
+    if _benefit_or_next(staff_text) and not _registration_request(staff_text):
+        if burmese:
+            return (
+                "အဖွဲ့ဝင်စာရင်းသွင်းပြီးရင် အသင်းဝင် plan တစ်ခု ရွေးပါ။ "
+                "ဈေးသိချင်တဲ့ plan ကို ပြောပေးပါ။"
+            )
+        return (
+            "After the member is registered, choose a membership plan. "
+            "Which plan's price should I look up?"
+        )
+    if _registration_request(staff_text) or _how_to(staff_text):
+        if burmese:
+            return (
+                "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ "
+                "ဖုန်း၊ အီးမေးလ်၊ လိပ်စာက မဖြစ်မနေ မဟုတ်ပါ။ နာမည်ကို ပြောပေးပါ။"
+            )
+        return (
+            "A new member needs a name. Phone, email, and address are optional. "
+            "What name should I use?"
+        )
+    if _is_change_request(staff_text):
+        if burmese:
+            return "လိုအပ်တဲ့ အချက်တစ်ခု ထပ်ပြောပေးပါ။"
+        return "I need one missing detail before I can continue."
+    return ""
 
 
 def _with_financial_omission(

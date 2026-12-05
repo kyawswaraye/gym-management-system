@@ -13,9 +13,11 @@ from apps.assistant.execution import ExecutionRejected
 from apps.assistant.knowledge import (
     DOMAIN_MAP,
     assistant_context,
+    continuation_sentence,
     exact_code,
     gate_sentence,
     grounded_read_reply,
+    information_question,
     included_sections,
     localized_summary,
     public_activity,
@@ -543,6 +545,58 @@ def test_invented_person_with_no_rows_is_not_shown() -> None:
     for hidden in ("Invented Person", "99999", "1999-01-01"):
         assert hidden not in english
         assert hidden not in burmese
+
+
+def test_a_registration_side_question_does_not_dump_member_rows() -> None:
+    members = [
+        {
+            "results": [
+                {
+                    "first_name": "Aung",
+                    "last_name": "Aung",
+                    "join_date": "2026-12-02",
+                    "member_number": "MEM-000008",
+                    "status": "ACTIVE",
+                }
+            ]
+        }
+    ]
+    benefit = grounded_read_reply(
+        "အကျိုးက 99999 ဖြစ်ပြီး 1999-01-01 က စတယ်။",
+        results=members,
+        brief="Live gym brief.",
+        staff_text="ဘာအကျိုးရလဲ?",
+    )
+    register = grounded_read_reply(
+        "Hla Hla ကို 1999-01-01 မှာ သွင်းမယ်။",
+        results=members,
+        brief="Live gym brief.",
+        staff_text="အသစ်သွင်းပေး",
+    )
+    kept = grounded_read_reply(
+        "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ ဖုန်းက မဖြစ်မနေ မဟုတ်ပါ။",
+        results=members,
+        brief="Live gym brief.",
+        staff_text="member စာရင်းသွင်းပေး",
+    )
+
+    assert benefit == ""
+    assert "99999" not in benefit
+    assert "1999-01-01" not in benefit
+    assert "MEM-000008" not in benefit
+    assert "သိမ်းထားတဲ့ မှတ်တမ်း" not in benefit
+    assert register == ""
+    assert "Hla" not in register
+    assert "1999-01-01" not in register
+    assert "နာမည်လိုပါတယ်" in kept
+    assert "MEM-000008" not in kept
+    assert information_question("ဘာအကျိုးရလဲ?") is False
+    assert information_question("member တစ်ယောက်ဘယ်လိုအသစ်သွင်းရမလဲ?") is False
+    assert information_question("How much is the Monthly Plan?") is True
+    assert "နာမည်" in continuation_sentence("member စာရင်းသွင်းပေး")
+    assert "မတွေ့ပါ" not in continuation_sentence("အသစ်သွင်းပေး")
+    assert "plan" in continuation_sentence("ဘာအကျိုးရလဲ?")
+    assert continuation_sentence("ငွေပေးချေမှု ပြပါ") == ""
 
 
 _NOVEMBER = {
