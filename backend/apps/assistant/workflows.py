@@ -72,7 +72,7 @@ WORKFLOWS: tuple[Workflow, ...] = (
         guide=(
             "1. Ask for the name and join date when either is missing. Myanmar names "
             "usually have no family name; put the whole name in first_name and leave "
-            'last_name empty. Do not split a name like "Hla Hla". Do not call '
+            'last_name empty. do not split a name like "Hla Hla". Do not call '
             "create_member until the staff states a join date or today. Do not fill "
             "today yourself. After the name, ask for an email. It is not required, but "
             "say the member should have one. Do not invent it. Phone and notes are "
