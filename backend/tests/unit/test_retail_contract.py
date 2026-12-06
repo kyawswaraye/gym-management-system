@@ -32,7 +32,8 @@ SALES_INITIAL = ("sales", "0001_retail_sale_foundation")
 SALES_RLS = ("sales", "0002_rls_integrity_and_grants")
 SALES_VOID = ("sales", "0003_retail_sale_void")
 SALES_RETURN = ("sales", "0004_retail_return_foundation")
-SALES_LEAF = ("sales", "0005_owner_or_desk_may_approve_own_retail_sale")
+SALES_OWNER = ("sales", "0005_owner_or_desk_may_approve_own_retail_sale")
+SALES_LEAF = ("sales", "0006_catalog_product_detach")
 
 
 def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
@@ -72,7 +73,7 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
     classes_guards = ("classes", "0004_class_schedule_guards")
     classes_booking = ("classes", "0006_class_booking_guards")
     classes_terminal = ("classes", "0008_member_self_actors")
-    assert loader.graph.leaf_nodes("inventory") == [("inventory", "0006_product_image")]
+    assert loader.graph.leaf_nodes("inventory") == [("inventory", "0007_catalog_delete")]
     assert loader.graph.leaf_nodes("members") == [members_desk_approval]
     assert loader.graph.leaf_nodes("trainers") == [trainers_payout_window]
     assert loader.graph.leaf_nodes("classes") == [classes_terminal]
@@ -114,7 +115,8 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
         SALES_VOID,
         ("tenants", "0025_finance_permission_catalog"),
     ]
-    assert loader.disk_migrations[SALES_LEAF].dependencies == [SALES_RETURN]
+    assert loader.disk_migrations[SALES_OWNER].dependencies == [SALES_RETURN]
+    assert loader.disk_migrations[SALES_LEAF].dependencies == [SALES_OWNER]
     assert loader.disk_migrations[inventory_return].dependencies == [
         inventory_runtime,
         SALES_RETURN,
