@@ -62,6 +62,11 @@ export const financeEn = {
   "Dates and the description stay on this draft.":
     "Dates and the description stay on this draft.",
   "Default unit cost": "Default unit cost",
+  "Delete category": "Delete category",
+  "Delete product": "Delete product",
+  "Delete this category?": "Delete this category?",
+  "Delete this product?": "Delete this product?",
+  "Deleting…": "Deleting…",
   "Destination open session": "Destination open session",
   "Difference reason": "Difference reason",
   Direction: "Direction",
@@ -175,6 +180,8 @@ export const financeEn = {
   "Page {page}": "Page {page}",
   Pagination: "Pagination",
   "Partial return": "Partial return",
+  "Past sales keep the name and the money.":
+    "Past sales keep the name and the money.",
   "Payment detail": "Payment detail",
   "Payment method": "Payment method",
   "Payment ledger": "Payment ledger",
@@ -306,6 +313,7 @@ export const financeEn = {
   "Test print": "Test print",
   "The adjustment could not be recorded.":
     "The adjustment could not be recorded.",
+  "The category could not be deleted.": "The category could not be deleted.",
   "The expense could not be loaded.": "The expense could not be loaded.",
   "The file service did not accept the receipt.":
     "The file service did not accept the receipt.",
@@ -318,6 +326,7 @@ export const financeEn = {
   "The print window was blocked.": "The print window was blocked.",
   "The printer setup could not be loaded.":
     "The printer setup could not be loaded.",
+  "The product could not be deleted.": "The product could not be deleted.",
   "The product could not be loaded.": "The product could not be loaded.",
   "The receipt could not be printed.": "The receipt could not be printed.",
   "The receipt upload origin is not allowed.":
@@ -335,6 +344,8 @@ export const financeEn = {
     "This is not a cash payment, so no cash session is sent.",
   "This records the payment now. You can print the receipt again if the paper does not come out.":
     "This records the payment now. You can print the receipt again if the paper does not come out.",
+  "This removes the category from the catalog.":
+    "This removes the category from the catalog.",
   "This register already has an open session. Close it before opening another.":
     "This register already has an open session. Close it before opening another.",
   "This posted cash payment has no linked movement, so the void does not name a destination session.":
@@ -439,6 +450,11 @@ export const financeMm = {
   "Dates and the description stay on this draft.":
     "ရက်စွဲများနှင့် ဖော်ပြချက်သည် ဤမူကြမ်းပေါ်တွင် ရှိပါသည်။",
   "Default unit cost": "ပုံသေ တစ်ခုလျှင် ကုန်ကျစရိတ်",
+  "Delete category": "အမျိုးအစား ဖျက်ရန်",
+  "Delete product": "ကုန်ပစ္စည်း ဖျက်ရန်",
+  "Delete this category?": "ဤအမျိုးအစားကို ဖျက်မလား။",
+  "Delete this product?": "ဤကုန်ပစ္စည်းကို ဖျက်မလား။",
+  "Deleting…": "ဖျက်နေသည်…",
   "Destination open session": "လက်ခံမည့် ဖွင့်ထားသော ကာလ",
   "Difference reason": "ကွာခြားရခြင်း အကြောင်းရင်း",
   Direction: "ဦးတည်ချက်",
@@ -555,6 +571,8 @@ export const financeMm = {
   "Page {page}": "စာမျက်နှာ {page}",
   Pagination: "စာမျက်နှာခွဲခြင်း",
   "Partial return": "တစ်စိတ်တစ်ပိုင်း ပြန်အပ်",
+  "Past sales keep the name and the money.":
+    "ယခင်အရောင်းတွင် အမည်နှင့် ငွေက ကျန်ပါသည်။",
   "Payment detail": "ငွေပေးချေမှု အသေးစိတ်",
   "Payment method": "ငွေပေးချေနည်း",
   "Payment ledger": "ငွေပေးချေမှုစာရင်း",
@@ -685,6 +703,7 @@ export const financeMm = {
   "TEST — not a receipt": "စမ်းသပ်ချက် — ပြေစာ မဟုတ်ပါ",
   "Test print": "စမ်းသပ် ပုံနှိပ်ရန်",
   "The adjustment could not be recorded.": "ပြင်ဆင်ချက်ကို မှတ်တမ်းတင်၍ မရပါ။",
+  "The category could not be deleted.": "အမျိုးအစားကို ဖျက်၍ မရပါ။",
   "The expense could not be loaded.": "ကုန်ကျစရိတ်ကို မရယူနိုင်ပါ။",
   "The file service did not accept the receipt.":
     "ဖိုင်ဝန်ဆောင်မှုက ပြေစာပုံကို လက်မခံပါ။",
@@ -695,6 +714,7 @@ export const financeMm = {
     "ဤမူကြမ်းရှိ အဖွဲ့ဝင်ကို မရယူနိုင်ပါ။",
   "The print window was blocked.": "ပုံနှိပ်ဝင်းဒိုးကို ပိတ်ထားပါသည်။",
   "The printer setup could not be loaded.": "ပရင်တာပြင်ဆင်ချက်ကို မရယူနိုင်ပါ။",
+  "The product could not be deleted.": "ကုန်ပစ္စည်းကို ဖျက်၍ မရပါ။",
   "The product could not be loaded.": "ကုန်ပစ္စည်းကို မရယူနိုင်ပါ။",
   "The receipt could not be printed.": "ပြေစာကို ပုံနှိပ်၍ မရပါ။",
   "The receipt upload origin is not allowed.":
@@ -711,6 +731,8 @@ export const financeMm = {
     "ဤသည် ငွေသားဖြင့် ငွေပေးချေမှု မဟုတ်သောကြောင့် ငွေသားကာလ မပို့ပါ။",
   "This records the payment now. You can print the receipt again if the paper does not come out.":
     "ဤခလုတ်က ငွေကို ချက်ချင်းမှတ်ပါတယ်။ စက္ကူမထွက်ရင် ပြေစာကို ပြန်ပုံနှိပ်နိုင်ပါတယ်။",
+  "This removes the category from the catalog.":
+    "ဤအမျိုးအစားကို ကုန်ပစ္စည်းစာရင်းမှ ဖယ်ပါသည်။",
   "This register already has an open session. Close it before opening another.":
     "ဤငွေသားစာရင်းတွင် ဖွင့်ထားသော ကာလ ရှိပြီးဖြစ်သည်။ အသစ်မဖွင့်မီ ထိုကာလကို ပိတ်ပါ။",
   "This posted cash payment has no linked movement, so the void does not name a destination session.":

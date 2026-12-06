@@ -248,7 +248,7 @@ class ProductSerializer(serializers.Serializer):
 
 class StockMovementSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    product_id = serializers.UUIDField()
+    product_id = serializers.UUIDField(allow_null=True)
     quantity = serializers.CharField()
     quantity_on_hand = serializers.CharField()
     movement_type = serializers.CharField()
@@ -262,6 +262,15 @@ class StockMovementSerializer(serializers.Serializer):
 class ListMetaSerializer(serializers.Serializer):
     has_more = serializers.BooleanField()
     next_after = serializers.CharField(allow_null=True)
+
+
+class CatalogDeleteSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+
+
+class CatalogDeleteEnvelopeSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    data = CatalogDeleteSerializer()
 
 
 class ProductCategoryEnvelopeSerializer(serializers.Serializer):
@@ -375,6 +384,8 @@ _ZERO_MONEY = Decimal("0.00")
 
 
 def _balance_through(movement: StockMovement) -> Decimal:
+    if movement.product_id is None:
+        return _ZERO_QTY
     total = (
         StockMovement.objects.filter(gym_id=movement.gym_id, product_id=movement.product_id)
         .filter(

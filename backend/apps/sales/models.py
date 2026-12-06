@@ -162,6 +162,8 @@ class RetailSaleLine(TenantModel):
         "inventory.Product",
         on_delete=models.RESTRICT,
         related_name="retail_lines",
+        null=True,
+        blank=True,
     )
     quantity = models.DecimalField(max_digits=18, decimal_places=3)
     discount = models.DecimalField(max_digits=18, decimal_places=2)

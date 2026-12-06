@@ -134,18 +134,24 @@ export async function operationList<T>(
 export async function operationMutation<T>(
   path: string,
   body: object,
-  method: "POST" | "PATCH" | "PUT" = "POST",
+  method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST",
   idempotencyKey?: string,
 ): Promise<T> {
   const csrf = await getCsrfToken();
   const response = await fetch(`/api/operations/${path}`, {
     method,
     credentials: "same-origin",
-    headers: {
-      ...mutationHeaders(csrf),
-      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-    },
-    body: JSON.stringify(body),
+    headers:
+      method === "DELETE"
+        ? {
+            "X-CSRF-Token": csrf,
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+          }
+        : {
+            ...mutationHeaders(csrf),
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+          },
+    ...(method === "DELETE" ? {} : { body: JSON.stringify(body) }),
   });
   const responseBody: unknown = await response.json();
   if (!response.ok) throw readOperationError(responseBody);

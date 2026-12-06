@@ -229,10 +229,13 @@ def approve_sale(
     products = _lock_products(gym_id=gym.id, lines=lines)
     _assert_current_prices(gym=gym, lines=lines, products=products)
     for line in lines:
+        product_id = line.product_id
+        if product_id is None:
+            raise ValidationError({"lines": ["Select a product of this gym."]})
         post_sale_movement(
             gym=gym,
             actor=actor,
-            product=products[line.product_id],
+            product=products[product_id],
             line=line,
             business_date=sale.business_date,
         )
@@ -378,7 +381,7 @@ def void_sale(
             post_sale_return(
                 gym=gym,
                 actor=actor,
-                product=products[line.product_id],
+                product=None if line.product_id is None else products[line.product_id],
                 line=line,
                 original=by_line[line.id],
                 business_date=chosen_date,
@@ -596,7 +599,9 @@ def return_sale(
                 post_sale_return(
                     gym=gym,
                     actor=actor,
-                    product=products[row["line"].product_id],
+                    product=(
+                        None if row["line"].product_id is None else products[row["line"].product_id]
+                    ),
                     line=row["line"],
                     original=by_line[row["line"].id],
                     business_date=chosen_date,
@@ -842,7 +847,7 @@ def _lock_lines(sale: RetailSale) -> list[RetailSaleLine]:
 
 
 def _lock_products(*, gym_id: UUID, lines: list[RetailSaleLine]) -> dict[UUID, Product]:
-    product_ids = [line.product_id for line in lines]
+    product_ids = [line.product_id for line in lines if line.product_id is not None]
     rows = (
         Product.objects.select_for_update().filter(gym_id=gym_id, id__in=product_ids).order_by("id")
     )
@@ -1019,11 +1024,15 @@ def _assert_current_prices(
         products = {
             row.id: row
             for row in Product.objects.select_for_update()
-            .filter(gym_id=gym.id, id__in=[line.product_id for line in lines])
+            .filter(
+                gym_id=gym.id,
+                id__in=[line.product_id for line in lines if line.product_id is not None],
+            )
             .order_by("id")
         }
     for line in lines:
-        product = products.get(line.product_id)
+        product_id = line.product_id
+        product = None if product_id is None else products.get(product_id)
         if product is None or product.gym_id != gym.id:
             raise ValidationError({"lines": ["Select a product of this gym."]})
         if not product.is_active:

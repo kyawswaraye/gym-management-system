@@ -1363,7 +1363,15 @@ function idempotencyKeyForMutation(
   method: "POST" | "PATCH" | "PUT" | "DELETE",
   suppliedKey: string | null,
 ): string | null | "rejected" {
-  if (method === "DELETE") return suppliedKey;
+  if (method === "DELETE") {
+    const queryIndex = path.indexOf("?");
+    const pathname = queryIndex === -1 ? path : path.slice(0, queryIndex);
+    const search = queryIndex === -1 ? "" : path.slice(queryIndex);
+    if (allowsFinanceRoute(pathname, search, method) === true) {
+      return suppliedKey ?? crypto.randomUUID();
+    }
+    return suppliedKey;
+  }
   const queryIndex = path.indexOf("?");
   const pathname = queryIndex === -1 ? path : path.slice(0, queryIndex);
   const search = queryIndex === -1 ? "" : path.slice(queryIndex);

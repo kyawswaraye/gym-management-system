@@ -32,6 +32,7 @@ from apps.inventory.selectors import (
     page_products,
 )
 from apps.inventory.serializers import (
+    CatalogDeleteEnvelopeSerializer,
     LowStockQuerySerializer,
     ProductCategoryEnvelopeSerializer,
     ProductCategoryListEnvelopeSerializer,
@@ -53,9 +54,12 @@ from apps.inventory.serializers import (
 from apps.inventory.services import (
     adjust_route,
     adjust_stock,
+    category_detail_route,
     category_route,
     create_category,
     create_product,
+    delete_category,
+    delete_product,
     product_route,
     update_product,
 )
@@ -224,6 +228,58 @@ class ProductCategoryListCreateView(InventoryCommandView):
         return _stored_response(result)
 
 
+class ProductCategoryDetailView(InventoryCommandView):
+    required_permission = "inventory.manage"
+
+    @extend_schema(
+        operation_id="product_categories_delete",
+        parameters=[IDEMPOTENCY_HEADER],
+        request=None,
+        responses={
+            200: CatalogDeleteEnvelopeSerializer,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, category_id: UUID) -> HttpResponse:
+        key = require_idempotency_key(request.headers.get("Idempotency-Key"))
+        context = _audit_context(request)
+
+        def mutate() -> IdempotentResponse:
+            removed_id = delete_category(
+                gym=request.gym,
+                actor=request.gym_membership,
+                category_id=category_id,
+                **context,
+            )
+            rendered = {
+                "success": True,
+                "data": {"id": str(removed_id)},
+                "message": "Product category deleted",
+            }
+            return IdempotentResponse(
+                status=200,
+                body=JSONRenderer().render(rendered),
+                resource_type="ProductCategory",
+                resource_id=removed_id,
+            )
+
+        result = run_idempotent(
+            gym_id=request.gym.id,
+            actor_membership_id=request.gym_membership.id,
+            http_method="DELETE",
+            route=category_detail_route(category_id=category_id),
+            idempotency_key=key,
+            body={},
+            mutate=mutate,
+            request=request,
+        )
+        return _stored_response(result)
+
+
 class ProductListCreateView(InventoryCommandView):
     def get_throttles(self) -> list[Any]:
         if self.request.method == "POST":
@@ -349,13 +405,13 @@ class ProductLowStockView(InventoryAPIView):
 
 class ProductDetailView(InventoryCommandView):
     def get_throttles(self) -> list[Any]:
-        if self.request.method == "PATCH":
+        if self.request.method in {"PATCH", "DELETE"}:
             return super().get_throttles()
         return []
 
     def get_permissions(self):
         self.required_permission = (
-            "inventory.manage" if self.request.method == "PATCH" else "inventory.view"
+            "inventory.manage" if self.request.method in {"PATCH", "DELETE"} else "inventory.view"
         )
         return super().get_permissions()
 
@@ -422,6 +478,54 @@ class ProductDetailView(InventoryCommandView):
             route=product_route(product_id=product_id),
             idempotency_key=key,
             body=body,
+            mutate=mutate,
+            request=request,
+        )
+        return _stored_response(result)
+
+    @extend_schema(
+        operation_id="products_delete",
+        parameters=[IDEMPOTENCY_HEADER],
+        request=None,
+        responses={
+            200: CatalogDeleteEnvelopeSerializer,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, product_id: UUID) -> HttpResponse:
+        key = require_idempotency_key(request.headers.get("Idempotency-Key"))
+        context = _audit_context(request)
+
+        def mutate() -> IdempotentResponse:
+            removed_id = delete_product(
+                gym=request.gym,
+                actor=request.gym_membership,
+                product_id=product_id,
+                **context,
+            )
+            rendered = {
+                "success": True,
+                "data": {"id": str(removed_id)},
+                "message": "Product deleted",
+            }
+            return IdempotentResponse(
+                status=200,
+                body=JSONRenderer().render(rendered),
+                resource_type="Product",
+                resource_id=removed_id,
+            )
+
+        result = run_idempotent(
+            gym_id=request.gym.id,
+            actor_membership_id=request.gym_membership.id,
+            http_method="DELETE",
+            route=product_route(product_id=product_id),
+            idempotency_key=key,
+            body={},
             mutate=mutate,
             request=request,
         )

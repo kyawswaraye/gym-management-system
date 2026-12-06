@@ -340,6 +340,10 @@ const FINANCE_ROUTES: readonly Rule[] = [
     check: (values) => flagValue(values, "is_active"),
   },
   {
+    pattern: id("product-categories"),
+    methods: new Set(["DELETE"]),
+  },
+  {
     pattern: /^\/api\/v1\/products\/$/,
     methods: COLLECTION,
     filters: new Set([
@@ -375,7 +379,7 @@ const FINANCE_ROUTES: readonly Rule[] = [
   },
   {
     pattern: id("products"),
-    methods: new Set(["GET", "PATCH"]),
+    methods: new Set(["GET", "PATCH", "DELETE"]),
   },
   {
     pattern: /^\/api\/v1\/stock-movements\/$/,

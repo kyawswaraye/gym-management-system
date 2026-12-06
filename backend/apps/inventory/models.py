@@ -31,9 +31,8 @@ _BARCODE = r"^[0-9A-Z]{1,64}$"
 class ProductCategory(TenantModel):
     """Gym-local catalog group. Code and normalized name are unique per gym.
 
-    Increment 6 publishes collection create only. Runtime may select and
-    insert, not update or delete. Archive columns exist so a later command
-    can use them without a new table.
+    An owner may delete a category that has no products. Archive columns
+    exist so a later command can use them without a new table.
     """
 
     code = models.CharField(max_length=32)
@@ -202,6 +201,8 @@ class StockMovement(TenantModel):
         Product,
         on_delete=models.RESTRICT,
         related_name="stock_movements",
+        null=True,
+        blank=True,
     )
     quantity = models.DecimalField(max_digits=18, decimal_places=3)
     movement_type = models.CharField(max_length=16, choices=Type)

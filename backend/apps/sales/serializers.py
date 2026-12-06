@@ -134,7 +134,7 @@ class ReturnRetailSaleSerializer(StrictSerializer):
 
 class RetailSaleLineSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    product_id = serializers.UUIDField()
+    product_id = serializers.UUIDField(allow_null=True)
     quantity = serializers.CharField()
     returned_quantity = serializers.CharField()
     remaining_quantity = serializers.CharField()

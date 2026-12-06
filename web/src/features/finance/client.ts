@@ -95,7 +95,7 @@ function listed<T>(path: string, values: Record<string, string | undefined>) {
 function command<T>(
   path: string,
   body: object,
-  method: "POST" | "PATCH" | "PUT" = "POST",
+  method: "POST" | "PATCH" | "PUT" | "DELETE" = "POST",
 ): Promise<T> {
   return operationMutation<T>(path, body, method, commandKey());
 }
@@ -507,6 +507,16 @@ export function createProductCategory(
   return command<ProductCategory>("product-categories/", body);
 }
 
+export function deleteProductCategory(
+  categoryId: string,
+): Promise<{ id: string }> {
+  return command<{ id: string }>(
+    `product-categories/${resourceId(categoryId, "Product category")}/`,
+    {},
+    "DELETE",
+  );
+}
+
 export function listProducts(values: {
   category_id?: string;
   is_active?: string;
@@ -533,6 +543,14 @@ export function getProduct(productId: string): Promise<Product> {
 
 export function createProduct(body: ProductWriteRequest): Promise<Product> {
   return command<Product>("products/", body);
+}
+
+export function deleteProduct(productId: string): Promise<{ id: string }> {
+  return command<{ id: string }>(
+    `products/${resourceId(productId, "Product")}/`,
+    {},
+    "DELETE",
+  );
 }
 
 export function updateProduct(

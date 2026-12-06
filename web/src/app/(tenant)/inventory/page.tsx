@@ -22,6 +22,7 @@ export default async function InventoryPage() {
       />
       <InventoryManager
         canAdjust={session.permissions.includes("inventory.adjust")}
+        canDelete={Boolean(session.gym_membership?.is_owner)}
         canManage={session.permissions.includes("inventory.manage")}
         defaultDate={todayInTimezone(session.gym?.timezone ?? "UTC")}
         gymId={session.gym?.id ?? ""}

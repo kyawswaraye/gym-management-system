@@ -27,9 +27,10 @@ from django.db import IntegrityError, connection
 from django.db.models import Sum
 from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import write_tenant_audit
+from apps.cashbook.selectors import holds_protected_role
 from apps.cashbook.services import revalidate_cash_actor
 from apps.common.codes import SKU_CODE, resolve_code
 from apps.common.finance.money import parse_money
@@ -51,6 +52,10 @@ _MANUAL = (
 
 def category_route() -> str:
     return "/api/v1/product-categories/"
+
+
+def category_detail_route(*, category_id: UUID) -> str:
+    return f"/api/v1/product-categories/{category_id}/"
 
 
 def product_route(*, product_id: UUID | None) -> str:
@@ -177,6 +182,104 @@ def create_product(
         user_agent=user_agent,
     )
     return get_product(gym_id=gym.id, product_id=product.id)
+
+
+def _require_owner(actor: GymMembership) -> None:
+    if not holds_protected_role(
+        gym_id=actor.gym_id,
+        membership_id=actor.id,
+        role_key="OWNER",
+    ):
+        raise PermissionDenied()
+
+
+def delete_category(
+    *,
+    gym: Gym,
+    actor: GymMembership,
+    category_id: UUID,
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str,
+) -> UUID:
+    gym, actor = revalidate_cash_actor(
+        gym_id=gym.id,
+        membership_id=actor.id,
+        permission_code="inventory.manage",
+    )
+    _require_owner(actor)
+    category = (
+        ProductCategory.objects.select_for_update().filter(gym_id=gym.id, id=category_id).first()
+    )
+    if category is None:
+        raise Http404
+    if Product.objects.filter(gym_id=gym.id, category_id=category.id).exists():
+        raise ValidationError({"name": ["Delete the products in this category first."]})
+    removed_id = category.id
+    snapshot = {"code": category.code, "name": category.name, "is_active": category.is_active}
+    try:
+        category.delete()
+    except IntegrityError as exc:
+        raise ValidationError({"name": ["Delete the products in this category first."]}) from exc
+    _audit(
+        gym=gym,
+        actor=actor,
+        action="PRODUCT_CATEGORY_DELETED",
+        target_type="ProductCategory",
+        target_id=removed_id,
+        old_values=snapshot,
+        new_values={"deleted": True},
+        request_id=request_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return removed_id
+
+
+def delete_product(
+    *,
+    gym: Gym,
+    actor: GymMembership,
+    product_id: UUID,
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str,
+) -> UUID:
+    """Remove the catalog row. Sale snapshots and stock rows stay."""
+
+    gym, actor = revalidate_cash_actor(
+        gym_id=gym.id,
+        membership_id=actor.id,
+        permission_code="inventory.manage",
+    )
+    _require_owner(actor)
+    product = Product.objects.select_for_update().filter(gym_id=gym.id, id=product_id).first()
+    if product is None:
+        raise Http404
+    removed_id = product.id
+    before = _product_audit(product)
+    # Django's RESTRICT collector would stop before the database trigger
+    # can detach sale lines and stock movements.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "DELETE FROM inventory_product WHERE gym_id = %s AND id = %s",
+            [gym.id, removed_id],
+        )
+        if cursor.rowcount != 1:
+            raise Http404
+    _audit(
+        gym=gym,
+        actor=actor,
+        action="PRODUCT_DELETED",
+        target_type="Product",
+        target_id=removed_id,
+        old_values=before,
+        new_values={"deleted": True},
+        request_id=request_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return removed_id
 
 
 def update_product(
@@ -365,7 +468,7 @@ def post_sale_return(
     *,
     gym: Gym,
     actor: GymMembership,
-    product: Product,
+    product: Product | None,
     line: RetailSaleLine,
     original: StockMovement,
     business_date: Any,
@@ -383,12 +486,18 @@ def post_sale_return(
 
     if not connection.in_atomic_block:
         raise RuntimeError("A sale return requires an active transaction.")
+    if product is None:
+        catalog_matches = line.product_id is None and original.product_id is None
+    else:
+        catalog_matches = (
+            product.gym_id == gym.id
+            and line.product_id == product.id
+            and original.product_id == product.id
+        )
     if (
         line.gym_id != gym.id
-        or product.gym_id != gym.id
         or original.gym_id != gym.id
-        or line.product_id != product.id
-        or original.product_id != product.id
+        or not catalog_matches
         or original.retail_sale_line_id != line.id
         or original.movement_type != StockMovement.Type.SALE
         or original.reverses_movement_id is not None

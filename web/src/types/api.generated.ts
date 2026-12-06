@@ -2300,7 +2300,7 @@ export interface paths {
     get: operations["products_retrieve"];
     put?: never;
     post?: never;
-    delete?: never;
+    delete: operations["products_delete"];
     options?: never;
     head?: never;
     patch: operations["products_update"];
@@ -4283,6 +4283,14 @@ export interface components {
       data: components["schemas"]["CashTransaction"][];
       meta: components["schemas"]["CashCollectionMeta"];
       message: string;
+    };
+    CatalogDelete: {
+      /** Format: uuid */
+      id: string;
+    };
+    CatalogDeleteEnvelope: {
+      success: boolean;
+      data: components["schemas"]["CatalogDelete"];
     };
     CheckIn: {
       /** Format: uuid */
@@ -7710,7 +7718,7 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** Format: uuid */
-      product_id: string;
+      product_id: string | null;
       quantity: string;
       returned_quantity: string;
       remaining_quantity: string;
@@ -8268,7 +8276,7 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** Format: uuid */
-      product_id: string;
+      product_id: string | null;
       quantity: string;
       quantity_on_hand: string;
       movement_type: string;
@@ -18823,6 +18831,70 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  products_delete: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description High-entropy key reused only for retries of this inventory command. */
+        "Idempotency-Key": string;
+      };
+      path: {
+        product_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CatalogDeleteEnvelope"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      429: {
         headers: {
           [name: string]: unknown;
         };

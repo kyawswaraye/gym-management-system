@@ -7,6 +7,8 @@ import {
   adjustStock,
   createProduct,
   createProductCategory,
+  deleteProduct,
+  deleteProductCategory,
   getProduct,
   listLowStock,
   listProductCategories,
@@ -403,11 +405,13 @@ export function InventoryManager({
   gymId,
   canManage,
   canAdjust,
+  canDelete = false,
   defaultDate,
 }: {
   gymId: string;
   canManage: boolean;
   canAdjust: boolean;
+  canDelete?: boolean;
   defaultDate: string;
 }) {
   const tx = useTx();
@@ -431,6 +435,9 @@ export function InventoryManager({
     };
   }, []);
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] =
+    useState<ProductCategory | null>(null);
+  const [confirmProductDelete, setConfirmProductDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [adjustmentType, setAdjustmentType] = useState("");
@@ -766,9 +773,25 @@ export function InventoryManager({
                       {category.code}
                     </p>
                   </div>
-                  <StatusPill
-                    status={category.is_active ? tx("Active") : tx("Inactive")}
-                  />
+                  <div className="flex items-center gap-2">
+                    <StatusPill
+                      status={
+                        category.is_active ? tx("Active") : tx("Inactive")
+                      }
+                    />
+                    {canDelete ? (
+                      <button
+                        className="button button-delete button-sm"
+                        onClick={() => {
+                          setCategoryToDelete(category);
+                          clearFeedback();
+                        }}
+                        type="button"
+                      >
+                        {tx("Delete category")}
+                      </button>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -1354,6 +1377,20 @@ export function InventoryManager({
                             {tx("Edit product")}{" "}
                           </button>
                         ) : null}
+                        {canDelete ? (
+                          <button
+                            className="button button-delete"
+                            onClick={() => {
+                              setConfirmProductDelete(true);
+                              setEditing(false);
+                              setAdjusting(false);
+                              clearFeedback();
+                            }}
+                            type="button"
+                          >
+                            {tx("Delete product")}
+                          </button>
+                        ) : null}
                         {canAdjust ? (
                           <button
                             className="button"
@@ -1834,6 +1871,90 @@ export function InventoryManager({
             </div>
           ) : null}
         </section>
+      ) : null}
+      {canDelete && categoryToDelete ? (
+        <FormDialog
+          description="This removes the category from the catalog."
+          onClose={() => {
+            if (pending) return;
+            setCategoryToDelete(null);
+            clearFeedback();
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const category = categoryToDelete;
+            clearFeedback();
+            setPending(true);
+            void deleteProductCategory(category.id)
+              .then(() => {
+                setCategoryToDelete(null);
+                clearFeedback();
+                categories.reload();
+              })
+              .catch((caught: unknown) =>
+                fail(caught, "The category could not be deleted."),
+              )
+              .finally(() => setPending(false));
+          }}
+          pending={pending}
+          pendingLabel="Deleting…"
+          title="Delete this category?"
+        >
+          <p className="text-sm text-slate-700">{categoryToDelete.name}</p>
+          <Alert message={formError} />
+          <div>
+            <button
+              className="button button-delete"
+              disabled={pending}
+              type="submit"
+            >
+              {tx("Delete category")}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+      {canDelete && confirmProductDelete && product ? (
+        <FormDialog
+          description="Past sales keep the name and the money."
+          onClose={() => {
+            if (pending) return;
+            setConfirmProductDelete(false);
+            clearFeedback();
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const productId = product.id;
+            clearFeedback();
+            setPending(true);
+            void deleteProduct(productId)
+              .then(() => {
+                setConfirmProductDelete(false);
+                setProduct(null);
+                setSelectedId("");
+                clearFeedback();
+                products.reload();
+              })
+              .catch((caught: unknown) =>
+                fail(caught, "The product could not be deleted."),
+              )
+              .finally(() => setPending(false));
+          }}
+          pending={pending}
+          pendingLabel="Deleting…"
+          title="Delete this product?"
+        >
+          <p className="text-sm text-slate-700">{product.name}</p>
+          <Alert message={formError} />
+          <div>
+            <button
+              className="button button-delete"
+              disabled={pending}
+              type="submit"
+            >
+              {tx("Delete product")}
+            </button>
+          </div>
+        </FormDialog>
       ) : null}
     </div>
   );

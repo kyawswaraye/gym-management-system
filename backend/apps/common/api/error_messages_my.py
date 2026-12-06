@@ -62,6 +62,7 @@ MESSAGES: dict[str, str] = {
     "Currency must match the subscription plan currency.": "ငွေကြေးသည် စာရင်းသွင်းအစီအစဉ်၏ ငွေကြေးနှင့် ကိုက်ညီရမည်။",
     "Current password is incorrect.": "လက်ရှိ စကားဝှက် မမှန်ကန်ပါ။",
     "Date of birth cannot be after the join date.": "မွေးသက္ကရာဇ်သည် ဝင်ရောက်သည့်ရက်ထက် နောက်မကျရ။",
+    "Delete the products in this category first.": "ဤအမျိုးအစားထဲက ကုန်ပစ္စည်းများကို အရင်ဖျက်ပါ။",
     "Discount must be between zero and the plan list price.": "လျှော့စျေးသည် သုညနှင့် အစီအစဉ်စာရင်းစျေးကြား ဖြစ်ရမည်။",
     "Discount must be from zero through the line amount.": "လျှော့စျေးသည် သုညမှ စာရင်းပမာဏအထိ ဖြစ်ရမည်။",
     "Do not map a cash session for a non-cash commission payout.": "ငွေသားမဟုတ်သော ကော်မရှင်ထုတ်ပေးမှုအတွက် ငွေသားစာရင်းကာလ မချိတ်ပါနှင့်။",

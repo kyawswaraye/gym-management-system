@@ -20,7 +20,7 @@ from rest_framework.test import APIClient
 from apps.audit.models import AuditLog
 from apps.common.db.tenant_context import set_gym_context
 from apps.inventory import services as inventory_services
-from apps.inventory.models import Product, StockMovement
+from apps.inventory.models import Product, ProductCategory, StockMovement
 from apps.inventory.selectors import page_low_stock, page_products
 from apps.members.services import gym_today
 from apps.tenants.models import (
@@ -452,7 +452,7 @@ def test_runtime_cannot_forge_sales_or_drive_stock_negative(
             """
         )
         privileges = cursor.fetchone()
-    assert privileges == (True, True, False, False, True, False, True, False, False)
+        assert privileges == (True, True, False, True, True, True, True, False, False)
 
     with pytest.raises(DatabaseError, match="permission denied"):
         with transaction.atomic():
@@ -791,3 +791,69 @@ def test_product_list_search_matches_name_sku_barcode_and_category() -> None:
     assert blank.status_code == 400
     too_long = api.get(f"/api/v1/products/?search={'x' * 101}", **headers)
     assert too_long.status_code == 400
+
+
+@override_settings(**jwt_settings())
+def test_owner_deletes_a_product_and_an_empty_category() -> None:
+    api, gym, owner, headers = _gym("INVDEL")
+    receptionist = add_staff(gym, email="invdel-reception@example.test", role_key="RECEPTIONIST")
+    reception_headers = auth_headers(staff_token(receptionist))
+    created = _post_category(api, headers, _category_body("SHOES", "Shoe"))
+    assert created.status_code == 201, created.content
+    category_id = created.json()["data"]["id"]
+    product = _post_product(
+        api,
+        headers,
+        category_id,
+        sku="SHOE-1",
+        extra={"barcode": "5900000000001", "name": "Shoe"},
+    )
+    assert product.status_code == 201, product.content
+    product_id = product.json()["data"]["id"]
+    opened = _adjust(
+        api,
+        headers,
+        product_id,
+        quantity="1.000",
+        movement_type="OPENING",
+        gym=gym,
+    )
+    assert opened.status_code == 201, opened.content
+
+    denied = api.delete(
+        f"/api/v1/products/{product_id}/",
+        HTTP_IDEMPOTENCY_KEY=f"inv-del-deny-{uuid4().hex}",
+        **reception_headers,
+    )
+    assert denied.status_code == 403
+    occupied = api.delete(
+        f"/api/v1/product-categories/{category_id}/",
+        HTTP_IDEMPOTENCY_KEY=f"inv-del-cat-busy-{uuid4().hex}",
+        **headers,
+    )
+    assert occupied.status_code == 400, occupied.content
+
+    removed = api.delete(
+        f"/api/v1/products/{product_id}/",
+        HTTP_IDEMPOTENCY_KEY=f"inv-del-prod-{uuid4().hex}",
+        **headers,
+    )
+    assert removed.status_code == 200, removed.content
+    assert removed.json()["data"]["id"] == product_id
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        assert Product.objects.filter(id=product_id).count() == 0
+        movement = StockMovement.objects.get(gym_id=gym.id)
+        assert movement.product_id is None
+        audit = AuditLog.objects.get(gym=gym, action="PRODUCT_DELETED", target_id=product_id)
+        assert audit.actor_membership_id == owner.id
+
+    cleared = api.delete(
+        f"/api/v1/product-categories/{category_id}/",
+        HTTP_IDEMPOTENCY_KEY=f"inv-del-cat-{uuid4().hex}",
+        **headers,
+    )
+    assert cleared.status_code == 200, cleared.content
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        assert ProductCategory.objects.filter(id=category_id).count() == 0
