@@ -523,7 +523,7 @@ export function RetailSalesManager({
           setLines(
             row.lines.map((line) => ({
               key: line.id,
-              productId: line.product_id,
+              productId: line.product_id ?? "",
               quantity: line.quantity,
               discount: line.discount,
             })),
@@ -534,7 +534,9 @@ export function RetailSalesManager({
           setReference(row.reference_number);
           const loaded = await Promise.all(
             row.lines.map((line) =>
-              getProduct(line.product_id).catch(() => null),
+              line.product_id
+                ? getProduct(line.product_id).catch(() => null)
+                : Promise.resolve(null),
             ),
           );
           if (!active) return;

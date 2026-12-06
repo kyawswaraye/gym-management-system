@@ -1810,7 +1810,9 @@ export function InventoryManager({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {movements.rows.map((row) => {
-                    const known = productById.get(row.product_id);
+                    const known = row.product_id
+                      ? productById.get(row.product_id)
+                      : undefined;
                     return (
                       <tr className="hover:bg-slate-50" key={row.id}>
                         <td className="px-5 py-3">

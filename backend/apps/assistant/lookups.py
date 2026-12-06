@@ -2852,7 +2852,8 @@ def _bind_return_lines(
         if match is None:
             return None, {}, {"error": "not_found", "field": "line_id"}
         item["line_id"] = str(match.id)
-        labels[f"lines.{index}.line_id"] = f"{match.product.name} ({match.sku_snapshot})"
+        product_name = match.name_snapshot if match.product is None else match.product.name
+        labels[f"lines.{index}.line_id"] = f"{product_name} ({match.sku_snapshot})"
         copied.append(item)
     return copied, labels, None
 
@@ -2876,7 +2877,8 @@ def _return_line(
         named = [
             row
             for row in rows
-            if folded in row.product.name.casefold() or folded == row.sku_snapshot.casefold()
+            if folded in (row.name_snapshot if row.product is None else row.product.name).casefold()
+            or folded == row.sku_snapshot.casefold()
         ]
         if len(named) == 1:
             return named[0]
