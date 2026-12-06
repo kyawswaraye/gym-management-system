@@ -46,6 +46,7 @@ from apps.assistant.knowledge import (
     gate_sentence,
     grounded_information_reply,
     grounded_read_reply,
+    lined_catalog,
     localized_summary,
     public_activity,
     recovery_sentence,
@@ -195,7 +196,11 @@ _SYSTEM = (
     "about an area those tools do not cover, call select_workflow with the "
     "current workflow and the workflow for that area (use reports for a "
     "lookup or question) before answering. Never say you cannot access "
-    "something before doing that."
+    "something before doing that. "
+    "Ask one missing fact at a time. Do not repeat a sentence or a confirmation. "
+    "Number choices from 1. When the staff asks for the product list, the plan "
+    "list, or the member list, number each record from 1 and put each record "
+    "on its own line."
 )
 _ANSWER_NOW = (
     "Answer now from the tool results already in this conversation. Do not call more tools."
@@ -290,8 +295,8 @@ def _continue_task(
     if saved[0] == "create_product_category":
         cue += (
             " The category is saved. Do not create that category again. "
-            "Create the product next with the SKU, unit, sale price, and cost "
-            "the staff stated."
+            "Create the product next. Ask the sale price and the buy cost "
+            "separately. Do not copy one number into both."
         )
     if saved[0] == "create_product":
         cue += (
@@ -654,7 +659,7 @@ def _reply(
             reply = reply.replace(english_notice, notice)
         if notice not in reply:
             reply = f"{reply} {notice}".strip()
-    reply = confirmation_reply(reply, proposal, language, workflow)
+    reply = lined_catalog(confirmation_reply(reply, proposal, language, workflow), staff_text)
     recorded = append_message(
         gym=gym,
         conversation=conversation,
@@ -1093,7 +1098,7 @@ def _align_product_unit(
     payload: dict[str, object],
     staff_text: str,
 ) -> None:
-    """Store the unit in capitals. pcs is PIECE when the staff said PIECE."""
+    """Store the unit in capitals. pcs, pc, and pieces are PIECE."""
 
     unit = payload.get("unit")
     if not isinstance(unit, str):
@@ -1101,21 +1106,77 @@ def _align_product_unit(
     token = re.sub(r"[^A-Za-z0-9_]", "", unit).upper()
     if not re.fullmatch(r"[A-Z][A-Z0-9_]{0,15}", token):
         return
-    if token in _PIECE_ALIASES and _staff_said_piece(gym, conversation, staff_text):
+    if token in _PIECE_ALIASES:
         payload["unit"] = "PIECE"
         return
     payload["unit"] = token
 
 
-def _staff_said_piece(gym: Gym, conversation: Conversation, staff_text: str) -> bool:
-    if re.search(r"\bpiece\b", staff_text, re.IGNORECASE):
-        return True
+def _staff_corpus(gym: Gym, conversation: Conversation, staff_text: str) -> str:
     said = "\n".join(
         message.body
         for message in _history(gym, conversation)
         if message.role == Message.Role.STAFF
     )
-    return re.search(r"\bpiece\b", said, re.IGNORECASE) is not None
+    return f"{said}\n{staff_text}"
+
+
+def _separate_product_prices(
+    payload: dict[str, object],
+    said: str,
+) -> dict[str, object] | None:
+    """A sale price and a buy cost are different facts.
+
+    One number does not fill both. Zero is accepted only when the staff said
+    the price is zero or free.
+    """
+
+    sale = _money_token(payload.get("sale_price"))
+    cost = _money_token(payload.get("current_unit_cost"))
+    if sale is None and cost is None:
+        return None
+    if sale in {None, "0"} and not _staff_allows_zero(said):
+        return {"error": "missing_fields", "fields": ["sale_price"]}
+    if cost in {None, "0"} and not _staff_allows_zero(said):
+        return {"error": "missing_fields", "fields": ["current_unit_cost"]}
+    if sale is not None and cost is not None and sale == cost and not _same_price_declared(said):
+        return {"error": "price_roles"}
+    return None
+
+
+def _follow_buy_cost(payload: dict[str, object]) -> None:
+    """The default cost follows the buy cost unless the staff stated another."""
+
+    cost = _money_token(payload.get("current_unit_cost"))
+    default = _money_token(payload.get("default_unit_cost"))
+    sale = _money_token(payload.get("sale_price"))
+    if cost in {None, "0"}:
+        return
+    if default is None or default == sale:
+        payload["default_unit_cost"] = payload["current_unit_cost"]
+
+
+def _money_token(value: object) -> str | None:
+    if value in {None, ""}:
+        return None
+    return _plain_number(str(value))
+
+
+def _staff_allows_zero(text: str) -> bool:
+    folded = text.casefold()
+    if any(word in text for word in ("အလကား", "အခမဲ့")):
+        return True
+    if re.search(r"\b(?:free|zero)\b", folded):
+        return True
+    return re.search(r"(?:ဈေး|price|cost|ဝယ်|ရောင်း)\D{0,12}0\b", text, re.IGNORECASE) is not None
+
+
+def _same_price_declared(text: str) -> bool:
+    folded = text.casefold()
+    sale = "ရောင်း" in text or "sale" in folded
+    cost = "ဝယ်" in text or "cost" in folded or "buy" in folded
+    same = "တူ" in text or "same" in folded or "အတူတူ" in text
+    return sale and cost and same
 
 
 def _plain_change(payload: Mapping[str, object], tool: str = "") -> dict[str, str]:
@@ -1313,6 +1374,14 @@ def _handle_call(
             return None, {"error": "missing_fields", "fields": ["join_date"]}
         if name in {"create_product", "update_product"}:
             _align_product_unit(gym, conversation, payload, staff_text)
+        if name == "create_product":
+            prices = _separate_product_prices(
+                payload,
+                _staff_corpus(gym, conversation, staff_text),
+            )
+            if prices is not None:
+                return None, prices
+            _follow_buy_cost(payload)
         if name in {"create_product", "create_product_category"}:
             stored_catalog = catalog_already_stored(gym, name, payload)
             if stored_catalog is not None:

@@ -283,12 +283,20 @@ def test_membership_proposal_checks_member_plan_dates_and_overlap() -> None:
         {"member_id": str(active.id), "plan_id": str(closed.id), "start_date": start},
         f"{start} membership",
     )
-    overlap = proposal_block(
+    same_day = proposal_block(
         gym,
         owner,
         "create_membership",
         {"member_id": str(active.id), "plan_id": str(monthly.id), "start_date": start},
         f"{start} membership",
+    )
+    tomorrow = (gym_today(gym) + timedelta(days=1)).isoformat()
+    overlap = proposal_block(
+        gym,
+        owner,
+        "create_membership",
+        {"member_id": str(active.id), "plan_id": str(monthly.id), "start_date": tomorrow},
+        f"{tomorrow} membership",
     )
     later = (gym_today(gym) + timedelta(days=40)).isoformat()
     clear = proposal_block(
@@ -301,6 +309,9 @@ def test_membership_proposal_checks_member_plan_dates_and_overlap() -> None:
 
     assert inactive_member == {"error": "member_inactive"}
     assert inactive_plan == {"error": "plan_inactive"}
+    assert same_day is not None
+    assert same_day["status"] == "already_saved"
+    assert same_day["payment_status"] == sold.payment_status
     assert overlap is not None
     assert overlap["error"] == "membership_overlap"
     assert overlap["plan"] == sold.plan_name

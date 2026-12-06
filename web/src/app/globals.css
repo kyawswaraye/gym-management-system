@@ -854,6 +854,14 @@ table :is(td, th) {
   border-bottom: 2px solid #e8c460;
 }
 
+.staff-canvas table thead th.text-right {
+  text-align: right;
+}
+
+.staff-canvas table thead th.text-center {
+  text-align: center;
+}
+
 .staff-canvas table tbody :is(td, th) {
   padding: 13px 16px;
   background: #ffffff;

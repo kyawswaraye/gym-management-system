@@ -25,7 +25,7 @@ from apps.cashbook.models import CashSession
 from apps.classes.models import ClassOccurrence, ClassSchedule, ClassType
 from apps.common.db.tenant_context import set_gym_context
 from apps.expenses.models import Expense
-from apps.inventory.models import Product
+from apps.inventory.models import Product, ProductCategory
 from apps.members.models import CheckIn, Member, Membership, MembershipPlan, Payment
 from apps.salaries.models import SalaryPeriod
 from apps.sales.models import RetailSale
@@ -155,7 +155,7 @@ def gym_facts(
             lines.append("Members by status: " + _status_counts(Member.objects.filter(gym=gym)))
             lines.append(
                 "Recent members: "
-                + _labeled(
+                + _numbered(
                     Member.objects.filter(gym=gym)
                     .exclude(status=Member.Status.ARCHIVED)
                     .order_by("-join_date", "first_name")
@@ -233,6 +233,7 @@ def gym_facts(
                 "Retail sales by status: " + _status_counts(RetailSale.objects.filter(gym=gym))
             )
         if "inventory" in visible:
+            lines.append("Product categories: " + _categories(gym))
             lines.append("Products: " + _products(gym))
         if "cash" in visible:
             lines.append(
@@ -285,7 +286,7 @@ def _plans(gym: Gym) -> str:
             "currency",
         )[:_NAME_LIMIT]
     )
-    return _labeled(
+    return _numbered(
         (
             code,
             name,
@@ -295,6 +296,13 @@ def _plans(gym: Gym) -> str:
         )
         for code, name, active, duration, unit, price, currency in rows
     )
+
+
+def _categories(gym: Gym) -> str:
+    rows = (
+        ProductCategory.objects.filter(gym=gym).order_by("name").values_list("name")[:_NAME_LIMIT]
+    )
+    return _labeled(rows)
 
 
 def _products(gym: Gym) -> str:
@@ -310,7 +318,7 @@ def _products(gym: Gym) -> str:
         .order_by("name")
         .values_list("name", "sku", "on_hand")[:_NAME_LIMIT]
     )
-    return _labeled(rows)
+    return _numbered(rows)
 
 
 def _staff(gym: Gym, *statuses: str) -> str:
@@ -382,13 +390,27 @@ def _check_ins_today(gym: Gym) -> int:
     ).count()
 
 
-def _labeled(rows: Iterable[tuple[object, ...]]) -> str:
-    shown = []
+def _row_labels(rows: Iterable[tuple[object, ...]]) -> list[str]:
+    shown: list[str] = []
     for row in rows:
         parts = [str(part).strip() for part in row if str(part).strip()]
         if parts:
             shown.append(" ".join(parts))
-    return ", ".join(shown) or "none"
+    return shown
+
+
+def _labeled(rows: Iterable[tuple[object, ...]]) -> str:
+    return ", ".join(_row_labels(rows)) or "none"
+
+
+def _numbered(rows: Iterable[tuple[object, ...]]) -> str:
+    """One stored record on each line, numbered from 1."""
+
+    shown = _row_labels(rows)
+    if not shown:
+        return "none"
+    lines = [f"{index}. {item}" for index, item in enumerate(shown, start=1)]
+    return "\n" + "\n".join(lines)
 
 
 _GAP_PATTERNS: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -427,6 +449,13 @@ _FIELD_QUESTIONS = {
     "payment_id": ("Which payment?", "ဘယ်ငွေပေးချေမှုလဲ။"),
     "class_occurrence_id": ("Which class?", "ဘယ်အတန်းလဲ။"),
     "product_id": ("Which product?", "ဘယ်ပစ္စည်းလဲ။"),
+    "category_id": ("Which category?", "ဘယ်အမျိုးအစားလဲ။"),
+    "name": ("What name?", "နာမည်ကို ပြောပေးပါ။"),
+    "unit": ("Which unit? For example PIECE or BOTTLE.", "ယူနစ် ဘာလဲ။ ဥပမာ PIECE၊ BOTTLE။"),
+    "sale_price": ("What is the sale price?", "ရောင်းဈေး ဘယ်လောက်လဲ။"),
+    "current_unit_cost": ("What is the buy cost?", "ဝယ်ဈေး ဘယ်လောက်လဲ။"),
+    "unit_cost": ("What is the buy cost?", "ဝယ်ဈေး ဘယ်လောက်လဲ။"),
+    "low_stock_threshold": ("What low-stock amount?", "အနည်းဆုံး လက်ကျန် ဘယ်လောက်ထားမလဲ။"),
     "amount": ("What amount?", "ပမာဏ ဘယ်လောက်လဲ။"),
     "gross_fee": ("What amount?", "ပမာဏ ဘယ်လောက်လဲ။"),
     "price": ("What amount?", "ပမာဏ ဘယ်လောက်လဲ။"),
@@ -487,8 +516,15 @@ _GATE_SENTENCES = {
         "ဒီအစီအစဉ်က အသုံးမပြုနိုင်ပါ။ အသုံးပြုနိုင်တဲ့ အစီအစဉ်ကို ပြောပါ။",
     ),
     "membership_overlap": (
-        "Those dates overlap another membership. Choose dates that do not overlap.",
-        "ဒီရက်တွေက အခြားအသင်းဝင်ကြေးနဲ့ ထပ်နေပါတယ်။ မထပ်တဲ့ ရက်ကို ပြောပါ။",
+        "This member already has a membership on those dates. The plan and dates "
+        "that follow are the stored membership. Choose a start date after it ends.",
+        "ဒီအဖွဲ့ဝင်မှာ ဒီရက်တွေနဲ့ ထပ်နေတဲ့ အသင်းဝင်ကြေး ရှိပြီးသားပါ။ "
+        "အောက်က အစီအစဉ်နဲ့ ရက်တွေက သိမ်းပြီးသား အသင်းဝင်ကြေးပါ။ "
+        "အဲဒီရက်ပြီးမှ စမယ့်ရက်ကို ပြောပါ။",
+    ),
+    "price_roles": (
+        "Say the sale price and the buy cost separately. If they are the same, say so.",
+        "ရောင်းဈေးနဲ့ ဝယ်ဈေးကို ခွဲပြောပေးပါ။ တူရင် တူတယ်လို့ ပြောပါ။",
     ),
     "membership_required": ("Which membership?", "ဘယ်အသင်းဝင်ကြေးလဲ။"),
     "membership_mismatch": (
@@ -845,7 +881,15 @@ def _registration_request(text: str) -> bool:
     folded = text.casefold()
     return any(
         phrase in text or phrase in folded
-        for phrase in ("စာရင်းသွင်း", "အသစ်သွင်း", "သွင်းပေး", "သွင်းရ", "register")
+        for phrase in (
+            "စာရင်းသွင်း",
+            "အသစ်သွင်း",
+            "သွင်းပေး",
+            "သွင်းရ",
+            "register",
+            "အဖွဲ့ဝင်အသစ်",
+            "member အသစ်",
+        )
     )
 
 
@@ -1112,9 +1156,20 @@ def continuation_sentence(staff_text: str) -> str:
     stays empty so the caller can say that nothing matched.
     """
 
+    burmese = speaks_burmese(staff_text)
+    if _registration_request(staff_text) or _how_to(staff_text):
+        if burmese:
+            return (
+                "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ အီးမေးလ်ကိုလည်း ထည့်ပေးပါ။ "
+                "အီးမေးလ်က မဖြစ်မနေ မဟုတ်ပါ၊ ဒါပေမဲ့ အဖွဲ့ဝင်မှာ အီးမေးလ် ရှိသင့်ပါတယ်။ "
+                "နာမည်ကို ပြောပေးပါ။"
+            )
+        return (
+            "A new member needs a name. Also ask for an email. It is not required, "
+            "but say the member should have one. What name should I use?"
+        )
     if information_question(staff_text):
         return ""
-    burmese = speaks_burmese(staff_text)
     if _benefit_or_next(staff_text) and not _registration_request(staff_text):
         if burmese:
             return "အဖွဲ့ဝင်စာရင်းသွင်းပြီးရင် အသင်းဝင် plan တစ်ခု ရွေးပါ။ ဈေးသိချင်တဲ့ plan ကို ပြောပေးပါ။"
@@ -1122,18 +1177,41 @@ def continuation_sentence(staff_text: str) -> str:
             "After the member is registered, choose a membership plan. "
             "Which plan's price should I look up?"
         )
-    if _registration_request(staff_text) or _how_to(staff_text):
-        if burmese:
-            return "အဖွဲ့ဝင်အသစ်အတွက် နာမည်လိုပါတယ်။ ဖုန်း၊ အီးမေးလ်၊ လိပ်စာက မဖြစ်မနေ မဟုတ်ပါ။ နာမည်ကို ပြောပေးပါ။"
-        return (
-            "A new member needs a name. Phone, email, and address are optional. "
-            "What name should I use?"
-        )
     if _is_change_request(staff_text):
         if burmese:
             return "လိုအပ်တဲ့ အချက်တစ်ခု ထပ်ပြောပေးပါ။"
         return "I need one missing detail before I can continue."
     return ""
+
+
+def asks_catalog_list(text: str) -> bool:
+    """A request to see products, plans, or members. A registration is not one."""
+
+    if _registration_request(text) or _how_to(text) or _is_change_request(text):
+        return False
+    folded = text.casefold()
+    listing = "စာရင်း" in text or any(
+        phrase in folded for phrase in ("list", "what are", "which ", "show me", "show the")
+    )
+    if "ဘာတွေ" in text or "ရှိလဲ" in text or "ပြပါ" in text or "ပြပေး" in text:
+        listing = True
+    kind = any(
+        phrase in text or phrase in folded
+        for phrase in ("product", "ပစ္စည်း", "plan", "အစီအစဉ်", "member", "အဖွဲ့ဝင်")
+    )
+    return listing and kind
+
+
+def lined_catalog(reply: str, staff_text: str) -> str:
+    """Show each product, plan, or member on its own numbered line."""
+
+    if not asks_catalog_list(staff_text):
+        return reply
+    splitter = re.compile(rf"(?<=\S)\s+(?=(?:[0-9{_LIST_NUMBERS}]{{1,2}})[.)။၊]\s+)")
+    pieces = [piece.strip() for piece in splitter.split(reply.strip()) if piece.strip()]
+    if len(pieces) < 2:
+        return reply
+    return "\n".join(pieces)
 
 
 def _with_financial_omission(
@@ -1188,7 +1266,7 @@ def visible_reply(
             continue
         kept.append(sentence)
     if kept:
-        body = _tidy_field_labels(" ".join(kept).strip())
+        body = _tidy_field_labels(" ".join(_unique_sentences(kept)).strip())
         if dropped_success:
             note = _unconfirmed_sentence(burmese)
             if note not in body:
@@ -1201,6 +1279,20 @@ def visible_reply(
     if dropped_success:
         return _unconfirmed_sentence(burmese)
     return reply
+
+
+def _unique_sentences(sentences: list[str]) -> list[str]:
+    """Drop a sentence the reply already said."""
+
+    seen: set[str] = set()
+    unique: list[str] = []
+    for sentence in sentences:
+        key = " ".join(sentence.split())
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        unique.append(sentence)
+    return unique
 
 
 def _unconfirmed_sentence(burmese: bool) -> str:
@@ -1951,7 +2043,7 @@ _ASKS = re.compile(
     r"(\?|how many|how much|what about|what is|what's|which |show me|list |who |when did)",
     re.IGNORECASE,
 )
-_SENTENCE_END = re.compile(r"(?<!\d)\.(?!\d)|[!?။]")
+_SENTENCE_END = re.compile(r"(?<!\d)\.(?=\s|$)|[!?။]")
 _ASK_PHRASES = (
     "ဘယ်လောက်",
     "ဘယ်နှစ်",
@@ -2436,6 +2528,12 @@ def _render_reads(results: tuple[Mapping[str, object], ...], staff_text: str) ->
         if speaks_burmese(staff_text):
             return "သိမ်းထားတဲ့ မှတ်တမ်း မတွေ့ပါ။"
         return "No stored record matches that."
+    if asks_catalog_list(staff_text):
+        lines = [f"{index}. {phrase}" for index, phrase in enumerate(phrases, start=1)]
+        body = "\n".join(lines)
+        if speaks_burmese(staff_text):
+            return f"သိမ်းထားတဲ့ မှတ်တမ်း။\n{body}"[:1500]
+        return f"Stored records.\n{body}"[:1500]
     body = "; ".join(phrases)
     if speaks_burmese(staff_text):
         return f"သိမ်းထားတဲ့ မှတ်တမ်း။ {body}"[:1500]
@@ -2486,7 +2584,9 @@ _RECORD_ID = re.compile(
 def _without_record_ids(text: str) -> str:
     """A staff reply names the plan and dates. It does not name the row id."""
 
-    return " ".join(_RECORD_ID.sub("", text).split())
+    cleaned = _RECORD_ID.sub("", text)
+    cleaned = cleaned.replace("`", "")
+    return " ".join(cleaned.split())
 
 
 def _leaks(reply: str) -> bool:

@@ -2043,11 +2043,26 @@ def _membership_sale_gate(
         .first()
     )
     if conflict is not None:
+        if conflict.plan_id == plan.id and conflict.start_date == start:
+            return {
+                "status": "already_saved",
+                "payment_status": conflict.payment_status,
+                "plan": conflict.plan_name,
+                "start": conflict.start_date.isoformat(),
+                "end": conflict.expiry_date.isoformat(),
+                "message": (
+                    "That membership is already stored. Do not create it again. "
+                    f"Payment status is {conflict.payment_status}. "
+                    "Ask whether to record the payment for the plan price. "
+                    "Do not ask for a new start date."
+                ),
+            }
         return {
             "error": "membership_overlap",
             "plan": conflict.plan_name,
             "start": conflict.start_date.isoformat(),
             "end": conflict.expiry_date.isoformat(),
+            "payment_status": conflict.payment_status,
         }
     return None
 

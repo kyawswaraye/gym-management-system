@@ -380,10 +380,19 @@ _PRODUCT = RegisteredTool(
             FieldRequirement("name", "Name"),
             optional("sku", "SKU such as BAR. Omit it and the server assigns one."),
             FieldRequirement("category_id", "Category name or id"),
-            FieldRequirement("unit", "Unit"),
-            FieldRequirement("sale_price", "Sale price"),
-            FieldRequirement("current_unit_cost", "Current unit cost"),
-            FieldRequirement("default_unit_cost", "Default unit cost"),
+            FieldRequirement("unit", "Unit in capitals. pcs means PIECE."),
+            FieldRequirement(
+                "sale_price",
+                "Sale price the customer pays. Do not copy the buy cost.",
+            ),
+            FieldRequirement(
+                "current_unit_cost",
+                "Buy cost per unit. Do not copy the sale price.",
+            ),
+            optional(
+                "default_unit_cost",
+                "Buy cost again. Omit it and the server uses the buy cost.",
+            ),
             FieldRequirement("low_stock_threshold", "Low stock threshold"),
         ),
         http_method=PRODUCT_METHOD,
@@ -505,18 +514,25 @@ def catalog_already_stored(
     if tool_name != "create_product":
         return None
     sku = payload.get("sku")
-    if not isinstance(sku, str) or not sku.strip():
+    name = payload.get("name")
+    sku_text = sku.strip() if isinstance(sku, str) else ""
+    name_text = re.sub(r"\s+", " ", name.strip()) if isinstance(name, str) else ""
+    if not sku_text and not name_text:
         return None
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        product = Product.objects.filter(gym=gym, sku__iexact=sku.strip()).first()
+        product = None
+        if sku_text:
+            product = Product.objects.filter(gym=gym, sku__iexact=sku_text).first()
+        if product is None and name_text:
+            product = Product.objects.filter(gym=gym, name__iexact=name_text).first()
     if product is None:
         return None
     return {
         "status": "already_saved",
         "product_id": str(product.id),
         "message": (
-            "That product is already stored. Ask whether the quantity is a "
-            "purchase or an opening count. Do not create it again."
+            "That product is already stored. Do not create it again. "
+            "Ask whether to change the price or record stock."
         ),
     }

@@ -60,7 +60,11 @@ _MEMBER_FIELDS = (
     optional("last_name", "Last name. Leave empty when the name has no family name."),
     FieldRequirement("join_date", "Join date as YYYY-MM-DD"),
     optional("phone", "Phone"),
-    optional("email", "Email"),
+    optional(
+        "email",
+        "Email. Ask for it. It is not required, but tell the staff the member "
+        "should have one. Leave it out only when they skip it. Do not invent one.",
+    ),
     optional("gender", "FEMALE, MALE, OTHER, or UNSPECIFIED"),
     optional("date_of_birth", "Date of birth as YYYY-MM-DD"),
     optional("notes", "Notes"),

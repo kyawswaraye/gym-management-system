@@ -13,6 +13,8 @@ from apps.assistant.execution import ExecutionRejected
 from apps.assistant.knowledge import (
     DOMAIN_MAP,
     _benefit_or_next,
+    _reply_sentences,
+    asks_catalog_list,
     assistant_context,
     continuation_sentence,
     exact_code,
@@ -20,6 +22,7 @@ from apps.assistant.knowledge import (
     grounded_read_reply,
     included_sections,
     information_question,
+    lined_catalog,
     localized_summary,
     public_activity,
     recovery_sentence,
@@ -32,7 +35,13 @@ from apps.assistant.knowledge import (
 from apps.assistant.lookups import _keep_stated_dates
 from apps.assistant.proposals import summary_for
 from apps.assistant.registry import ToolDefinition, production_registry
-from apps.assistant.turns import _SYSTEM, _handle_call, _read
+from apps.assistant.turns import (
+    _SYSTEM,
+    _follow_buy_cost,
+    _handle_call,
+    _read,
+    _separate_product_prices,
+)
 from apps.assistant.workflows import guide_text
 
 
@@ -971,6 +980,83 @@ def test_a_reply_does_not_speak_a_record_id() -> None:
 
     assert record not in spoken
     assert "စာရင်းသွင်းပြီးသား" in spoken
+
+
+def test_a_new_member_is_asked_for_an_email() -> None:
+    burmese = continuation_sentence("member အသစ်ဖွင့်မယ်")
+    english = continuation_sentence("Register a member")
+
+    assert "အီးမေးလ်" in burmese
+    assert "မဖြစ်မနေ" in burmese
+    assert "နာမည်" in burmese
+    assert "email" in english.casefold()
+    assert "not required" in english.casefold()
+
+
+def test_a_catalog_list_puts_each_record_on_its_own_line() -> None:
+    products = lined_catalog(
+        "1. Adidas Glove 2. Brand-Chicken 3. Nike",
+        "product စာရင်းပြပါ",
+    )
+    plans = lined_catalog(
+        "၁။ Monthly Plan ၂။ Yoga 3 Months",
+        "plan စာရင်း",
+    )
+    unchanged = lined_catalog("1. Adidas Glove 2. Brand-Chicken", "member အသစ်ဖွင့်မယ်")
+
+    assert products == "1. Adidas Glove\n2. Brand-Chicken\n3. Nike"
+    assert plans == "၁။ Monthly Plan\n၂။ Yoga 3 Months"
+    assert "\n" not in unchanged
+    assert asks_catalog_list("အဖွဲ့ဝင်စာရင်းပြပါ")
+    assert not asks_catalog_list("member အသစ်စာရင်းသွင်းမယ်")
+
+
+def test_an_email_period_stays_inside_the_address() -> None:
+    spoken = visible_reply(
+        "အီးမေးလ်: thantzin@gmail.com ပါ။ အီးမေးလ်: thantzin@gmail.com ပါ။",
+        confirmed=True,
+        proposed=False,
+        staff_text="အဖွဲ့ဝင်",
+    )
+
+    assert "thantzin@gmail.com" in spoken
+    assert "gmail. com" not in spoken
+    assert spoken.count("thantzin@gmail.com") == 1
+    assert any("thantzin@gmail.com" in sentence for sentence in _reply_sentences(spoken))
+
+
+def test_one_price_does_not_fill_sale_and_cost() -> None:
+    said = "pcs, 4500, 10"
+    copied = _separate_product_prices(
+        {"sale_price": "4500.00", "current_unit_cost": "4500"},
+        said,
+    )
+    missing_sale = _separate_product_prices(
+        {"sale_price": "0", "current_unit_cost": "4500"},
+        said,
+    )
+    stated = _separate_product_prices(
+        {"sale_price": "4000", "current_unit_cost": "2000", "default_unit_cost": "2000"},
+        "sale price 4000, current cost 2000",
+    )
+    same = _separate_product_prices(
+        {"sale_price": "4500", "current_unit_cost": "4500"},
+        "ရောင်းဈေး 4500 ဝယ်ဈေး 4500 တူတယ်",
+    )
+
+    assert copied == {"error": "price_roles"}
+    assert missing_sale == {"error": "missing_fields", "fields": ["sale_price"]}
+    assert stated is None
+    assert same is None
+    assert staff_notice({"error": "price_roles"}, "ပစ္စည်း") == (
+        "ရောင်းဈေးနဲ့ ဝယ်ဈေးကို ခွဲပြောပေးပါ။ တူရင် တူတယ်လို့ ပြောပါ။"
+    )
+    assert staff_notice({"error": "missing_fields", "fields": ["sale_price"]}, "ပစ္စည်း") == (
+        "ရောင်းဈေး ဘယ်လောက်လဲ။"
+    )
+    payload = {"sale_price": "4000", "current_unit_cost": "2000"}
+    _follow_buy_cost(payload)
+    assert payload["default_unit_cost"] == "2000"
 
 
 def test_a_question_about_the_unsaved_change_is_not_a_new_request() -> None:
