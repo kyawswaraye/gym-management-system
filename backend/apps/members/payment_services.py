@@ -607,19 +607,27 @@ def _merged_fields(payment: Payment, fields: dict[str, Any]) -> dict[str, Any]:
 
 
 def _received_at(*, gym: Gym, fields: dict[str, Any]) -> datetime:
-    received_at = fields.get("received_at")
-    if received_at is None:
-        return _retail_received_at(gym=gym, business_date=fields["business_date"])
-    if timezone.is_naive(received_at):
+    supplied = fields.get("received_at")
+    zone = ZoneInfo(gym.timezone)
+    if supplied is None:
+        business_date = fields["business_date"]
+        if not isinstance(business_date, date):
+            raise ValidationError({"business_date": ["Enter a business date."]})
+        now = timezone.now()
+        if business_date > now.astimezone(zone).date():
+            raise ValidationError({"business_date": ["Business date cannot be in the future."]})
+        if business_date == now.astimezone(zone).date():
+            return now
+        return datetime.combine(business_date, time(12, 0), tzinfo=zone)
+    if not isinstance(supplied, datetime) or timezone.is_naive(supplied):
         raise ValidationError({"received_at": ["Use a timezone-aware time."]})
-    if received_at > timezone.now():
+    if supplied > timezone.now():
         raise ValidationError({"received_at": ["Received time cannot be in the future."]})
-    local_date = received_at.astimezone(ZoneInfo(gym.timezone)).date()
-    if local_date != fields["business_date"]:
+    if supplied.astimezone(zone).date() != fields["business_date"]:
         raise ValidationError(
             {"received_at": ["Received time must fall on the business date in the gym timezone."]}
         )
-    return received_at
+    return supplied
 
 
 def _issuer_name(actor: GymMembership) -> str:
