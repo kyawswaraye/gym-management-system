@@ -607,7 +607,9 @@ def _merged_fields(payment: Payment, fields: dict[str, Any]) -> dict[str, Any]:
 
 
 def _received_at(*, gym: Gym, fields: dict[str, Any]) -> datetime:
-    received_at = fields.get("received_at") or timezone.now()
+    received_at = fields.get("received_at")
+    if received_at is None:
+        return _retail_received_at(gym=gym, business_date=fields["business_date"])
     if timezone.is_naive(received_at):
         raise ValidationError({"received_at": ["Use a timezone-aware time."]})
     if received_at > timezone.now():
