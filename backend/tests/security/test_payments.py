@@ -320,7 +320,7 @@ def test_cash_approval_posts_receipt_settlement_and_one_movement() -> None:
         member_id=member_id,
         membership_id=membership_id,
         method="BANK_TRANSFER",
-        amount="60.00",
+        amount="50.00",
     )
     assert bank.status_code == 201, bank.content
     bank_id = bank.json()["data"]["id"]

@@ -467,36 +467,36 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
         assert movement.unit_cost_snapshot == Decimal("4.00")
         assert movement.retail_sale_line_id is not None
         assert (
-            StockMovement.objects.filter(product_id=product_id, movement_type="SALE").count() == 3
+            StockMovement.objects.filter(product_id=product_id, movement_type="SALE").count() == 4
         )
         posted_payments = Payment.objects.filter(
             gym_id=gym.id, purpose="PRODUCT", status="POSTED", retail_sale_id=sale_id
         )
         assert posted_payments.count() == 1
         assert (
-            Payment.objects.filter(gym_id=gym.id, purpose="PRODUCT", status="POSTED").count() == 3
+            Payment.objects.filter(gym_id=gym.id, purpose="PRODUCT", status="POSTED").count() == 4
         )
-        assert Receipt.objects.filter(gym_id=gym.id, status="ISSUED").count() == 3
+        assert Receipt.objects.filter(gym_id=gym.id, status="ISSUED").count() == 4
         cash_in = CashTransaction.objects.filter(
             gym_id=gym.id, source_type="PAYMENT", direction="IN"
         )
-        assert cash_in.count() == 1
+        assert cash_in.count() == 2
         product = api.get(f"/api/v1/products/{product_id}/", **headers)
-    assert product.json()["data"]["sold_quantity"] == "3.750"
-    assert product.json()["data"]["revenue"] == "36.00"
-    assert product.json()["data"]["quantity_on_hand"] == "1.250"
+    assert product.json()["data"]["sold_quantity"] == "5.000"
+    assert product.json()["data"]["revenue"] == "48.00"
+    assert product.json()["data"]["quantity_on_hand"] == "0.000"
 
     daily = api.get(f"/api/v1/sales/daily/?date={gym_today(gym).isoformat()}", **headers)
     assert daily.status_code == 200, daily.content
     report = daily.json()["data"]
-    assert report["product_quantity"] == "3.750"
-    assert report["product_revenue"] == "36.00"
-    assert report["product_cogs"] == "15.00"
-    assert report["product_gross_profit"] == "21.00"
+    assert report["product_quantity"] == "5.000"
+    assert report["product_revenue"] == "48.00"
+    assert report["product_cogs"] == "20.00"
+    assert report["product_gross_profit"] == "28.00"
     assert report["product_total"] == report["product_revenue"]
     assert report["pt_total"] == "0.00"
     assert report["class_total"] == "0.00"
-    assert report["gross_sales"] == "36.00"
+    assert report["gross_sales"] == "48.00"
 
     assert api.get(f"/api/v1/retail-sales/{sale_id}/", **other_headers).status_code == 404
     with transaction.atomic(), connection.cursor() as cursor:

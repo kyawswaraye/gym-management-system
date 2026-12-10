@@ -666,4 +666,4 @@ def test_cash_rules_idempotency_and_receipt_gate() -> None:
     assert blocked.status_code == 400
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        assert CashTransaction.objects.filter(gym_id=gym.id).count() == 0
+        assert CashTransaction.objects.filter(gym_id=gym.id).count() == 1

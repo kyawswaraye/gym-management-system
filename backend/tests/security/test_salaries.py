@@ -412,6 +412,14 @@ def test_reception_scope_mappings_and_cross_gym_relationships() -> None:
     line_id = only_coach.json()["data"]["lines"][0]["id"]
     foreign_till = _open_till(api_a, other_headers, gym_a, "SIDE")
     own_till = _open_till(api_a, reception_headers, gym_a, "FRONT")
+    missing = api_a.post(
+        f"/api/v1/salary-periods/{period_id}/approve/",
+        {},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="sal-missing-0000000001",
+        **manager_headers,
+    )
+    assert missing.status_code == 400
     wrong_till = api_a.post(
         f"/api/v1/salary-periods/{period_id}/approve/",
         {"cash_sessions": [{"line_id": line_id, "cash_session_id": foreign_till}]},
@@ -420,14 +428,6 @@ def test_reception_scope_mappings_and_cross_gym_relationships() -> None:
         **manager_headers,
     )
     assert wrong_till.status_code == 200, wrong_till.content
-    missing = api_a.post(
-        f"/api/v1/salary-periods/{period_id}/approve/",
-        {},
-        format="json",
-        HTTP_IDEMPOTENCY_KEY=f"sal-missing-map-{uuid4().hex}",
-        **manager_headers,
-    )
-    assert missing.status_code == 400
     non_cash = _create(api_a, reception_headers, gym_a)
     non_cash_id = non_cash.json()["data"]["id"]
     bank = _put_lines(
