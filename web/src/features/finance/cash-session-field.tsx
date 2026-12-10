@@ -7,11 +7,32 @@ import { listCashSessions } from "@/features/finance/client";
 import { financeError } from "@/features/finance/errors";
 import {
   collectLookupPages,
+  type LookupCollection,
   LOOKUP_PAGE_LIMIT,
 } from "@/features/finance/paging";
 import { Field, SelectInput } from "@/features/finance/ui";
 import { formatAppDate } from "@/lib/date";
 import type { CashSession } from "@/types/api";
+
+function loadOpenSessions(
+  active: () => boolean,
+  businessDate?: string,
+): Promise<LookupCollection<CashSession>> {
+  return collectLookupPages((after) => {
+    if (!active()) {
+      return Promise.resolve({
+        data: [],
+        meta: { has_more: false, next_after: null },
+      });
+    }
+    return listCashSessions({
+      status: "OPEN",
+      ...(businessDate ? { business_date: businessDate } : {}),
+      limit: LOOKUP_PAGE_LIMIT,
+      ...(after ? { after } : {}),
+    });
+  });
+}
 
 export function useOpenCashSessions(businessDate: string) {
   const [sessions, setSessions] = useState<CashSession[]>([]);
@@ -35,26 +56,18 @@ export function useOpenCashSessions(businessDate: string) {
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      void collectLookupPages((after) => {
-        if (!active) {
-          return Promise.resolve({
-            data: [],
-            meta: { has_more: false, next_after: null },
-          });
-        }
-        return listCashSessions({
-          status: "OPEN",
-          business_date: requested,
-          limit: LOOKUP_PAGE_LIMIT,
-          ...(after ? { after } : {}),
-        });
-      })
-        .then((result) => {
+      void loadOpenSessions(() => active, requested)
+        .then(async (result) => {
           if (!active) return;
-          const failed = Boolean(result.error);
-          setSessions(failed ? [] : result.items);
-          setBounded(result.bounded);
-          setError(result.error);
+          const resolved =
+            !result.error && result.items.length === 0
+              ? await loadOpenSessions(() => active)
+              : result;
+          if (!active) return;
+          const failed = Boolean(resolved.error);
+          setSessions(failed ? [] : resolved.items);
+          setBounded(resolved.bounded);
+          setError(resolved.error);
           setLoadedFor(requested);
         })
         .catch((caught: unknown) => {
@@ -106,11 +119,11 @@ export function CashSessionSelect({
   resetKey?: string;
 }) {
   const tx = useTx();
-  const matches = collectionError
+  const open = collectionError
     ? []
-    : sessions.filter(
-        (session) => session.status === "OPEN" && session.currency === currency,
-      );
+    : sessions.filter((session) => session.status === "OPEN");
+  const sameCurrency = open.filter((session) => session.currency === currency);
+  const matches = sameCurrency.length > 0 ? sameCurrency : open;
   return (
     <div className="grid gap-1">
       {pending ? (
@@ -125,7 +138,11 @@ export function CashSessionSelect({
         </p>
       ) : null}
       <Field error={error} label={label}>
-        <SelectInput key={resetKey} name={name} required={required}>
+        <SelectInput
+          key={`${resetKey ?? ""}:${matches.map((session) => session.id).join(",")}`}
+          name={name}
+          required={required}
+        >
           <option value="">{tx("Select an open session")}</option>
           {matches.map((session) => (
             <option key={session.id} value={session.id}>
@@ -137,7 +154,9 @@ export function CashSessionSelect({
       </Field>
       <p className="text-sm text-slate-500">
         {" "}
-        {tx("Only open sessions returned for your access are listed.")}{" "}
+        {tx(
+          "An open session stays listed until it is closed, including one opened on an earlier day.",
+        )}{" "}
       </p>
     </div>
   );

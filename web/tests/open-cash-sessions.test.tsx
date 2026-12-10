@@ -71,6 +71,30 @@ describe("open cash session collection", () => {
     expect(hook.result.current.sessions).toEqual([]);
   });
 
+  it("lists the open session when that business date returns none", async () => {
+    const open = session("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "MAIN");
+    open.business_date = "2026-12-07";
+    vi.mocked(listCashSessions).mockImplementation(async (query) =>
+      query?.business_date ? page([]) : page([open]),
+    );
+    const hook = renderHook(() => useOpenCashSessions("2026-12-07"));
+    await waitFor(() => expect(hook.result.current.pending).toBe(false));
+    expect(
+      hook.result.current.sessions.map((row) => row.register_code),
+    ).toEqual(["MAIN"]);
+    expect(hook.result.current.error).toBe("");
+    expect(listCashSessions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "OPEN",
+        business_date: "2026-12-07",
+        limit: "100",
+      }),
+    );
+    expect(listCashSessions).toHaveBeenCalledWith(
+      expect.not.objectContaining({ business_date: expect.any(String) }),
+    );
+  });
+
   it("drops the list when a cursor repeats", async () => {
     vi.mocked(listCashSessions).mockImplementation(async (query) =>
       query?.after

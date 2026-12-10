@@ -19,6 +19,8 @@ export const financeEn = {
   "Add stock": "Add stock",
   "Adjust stock": "Adjust stock",
   "All categories": "All categories",
+  "An open session stays listed until it is closed, including one opened on an earlier day.":
+    "An open session stays listed until it is closed, including one opened on an earlier day.",
   "and is not mapped to a session.": "and is not mapped to a session.",
   "Any method": "Any method",
   "Any product": "Any product",
@@ -169,8 +171,6 @@ export const financeEn = {
   "Nothing is low on stock.": "Nothing is low on stock.",
   Number: "Number",
   "On hand": "On hand",
-  "Only open sessions returned for your access are listed.":
-    "Only open sessions returned for your access are listed.",
   "Open a session to start the register.":
     "Open a session to start the register.",
   "Open cash session": "Open cash session",
@@ -406,6 +406,8 @@ export const financeMm = {
   "Add stock": "လက်ကျန်တိုးမည်",
   "Adjust stock": "လက်ကျန် ညှိရန်",
   "All categories": "အမျိုးအစားအားလုံး",
+  "An open session stays listed until it is closed, including one opened on an earlier day.":
+    "ဖွင့်ထားဆဲ ကာလကို မပိတ်မချင်း ရွေးနိုင်ပါသည်။ အရင်ရက်က ဖွင့်ထားသော ကာလလည်း ပါသည်။",
   "and is not mapped to a session.": "ဖြစ်ပြီး ငွေသားကာလနှင့် ချိတ်ဆက်မထားပါ။",
   "Any method": "နည်းလမ်းအားလုံး",
   "Any product": "ကုန်ပစ္စည်းအားလုံး",
@@ -560,8 +562,6 @@ export const financeMm = {
   "Nothing is low on stock.": "လက်ကျန်နည်းသော ကုန်ပစ္စည်း မရှိပါ။",
   Number: "နံပါတ်",
   "On hand": "လက်ကျန်",
-  "Only open sessions returned for your access are listed.":
-    "သင့်ဝင်ရောက်ခွင့်အလိုက် ရရှိသော ဖွင့်ထားသည့် ကာလများကိုသာ ပြထားပါသည်။",
   "Open a session to start the register.":
     "အရောင်းကောင်တာ စတင်ရန် ကာလတစ်ခု ဖွင့်ပါ။",
   "Open cash session": "ဖွင့်ထားသော ငွေသားကာလ",
