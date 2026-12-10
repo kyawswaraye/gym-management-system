@@ -227,8 +227,9 @@ def test_tenant_a_api_cannot_access_tenant_b_core_operations() -> None:
             created_by_membership_id=tenant_b.owner_membership.id,
         )
 
-    # Forced RLS independently hides the rows and turns direct update/delete
-    # attempts into no-ops when the runtime role is scoped to Tenant A.
+    # Forced RLS hides Tenant B from a runtime session scoped to Tenant A.
+    # Membership and payment deletes stay privilege-denied. Member delete is
+    # granted for an unused same-gym row, but the other gym's row is not visible.
     with transaction.atomic(), connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.gym_id', %s, true)", [str(tenant_a.gym.id)])
         cursor.execute("SET LOCAL ROLE gym_runtime")
@@ -241,6 +242,12 @@ def test_tenant_a_api_cannot_access_tenant_b_core_operations() -> None:
             assert cursor.fetchone()[0] == 0
             cursor.execute(f"UPDATE {table} SET updated_at = now() WHERE id = %s", [row_id])
             assert cursor.rowcount == 0
+        cursor.execute("DELETE FROM members_member WHERE id = %s", [member_b.id])
+        assert cursor.rowcount == 0
+        for table, row_id in (
+            ("members_membership", membership_b.id),
+            ("members_payment", payment_b.id),
+        ):
             with pytest.raises(DatabaseError), transaction.atomic():
                 cursor.execute(f"DELETE FROM {table} WHERE id = %s", [row_id])
 
