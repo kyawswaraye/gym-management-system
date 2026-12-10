@@ -135,12 +135,12 @@ def _product_payload(category_id: UUID) -> dict[str, object]:
         "sale_price": "25.00",
         "current_unit_cost": "10.00",
         "default_unit_cost": "9.00",
-        "low_stock_threshold": "2.000",
+        "low_stock_threshold": "2.00",
         "barcode": "5901234",
     }
 
 
-def _opening(product_id: UUID, quantity: str = "1.000") -> dict[str, object]:
+def _opening(product_id: UUID, quantity: str = "1.00") -> dict[str, object]:
     return {
         "product_id": str(product_id),
         "quantity": quantity,
@@ -349,7 +349,7 @@ def test_catalog_replay_and_stock_rules(monkeypatch: pytest.MonkeyPatch) -> None
         return real(**kwargs)
 
     monkeypatch.setattr("apps.assistant.inventory_tools.adjust_stock", counting)
-    blocked = _opening(product.id, "-1.000")
+    blocked = _opening(product.id, "-1.00")
     blocked["movement_type"] = "DAMAGE"
     with pytest.raises(ValidationError):
         _run(gym, owner, goal, _ADJUST, blocked, updated.version, codes=_STOCK)
@@ -367,7 +367,7 @@ def test_catalog_replay_and_stock_rules(monkeypatch: pytest.MonkeyPatch) -> None
 
     purchase = {
         "product_id": str(product.id),
-        "quantity": "3.000",
+        "quantity": "3.00",
         "movement_type": "PURCHASE",
         "business_date": "2026-11-09",
         "reason": "Received",
@@ -387,7 +387,7 @@ def test_catalog_replay_and_stock_rules(monkeypatch: pytest.MonkeyPatch) -> None
     assert purchased_again.outcome == "existing"
     assert calls["count"] == 3
     assert movement.movement_type == "PURCHASE"
-    assert movement.quantity == Decimal("3.000")
+    assert movement.quantity == Decimal("3.00")
     assert movement.unit_cost_snapshot == Decimal("12.50")
     assert product.current_unit_cost == Decimal("12.50")
     assert product.default_unit_cost == Decimal("12.50")

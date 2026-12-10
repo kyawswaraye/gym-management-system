@@ -1,7 +1,15 @@
 "use client";
 import { useTx } from "@/i18n/use-tx";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+
+import { ToastNotice } from "@/components/toast-notice";
 
 import {
   adjustStock,
@@ -20,7 +28,11 @@ import { uploadProductImage } from "@/features/finance/product-image";
 import { getFileDownloadUrl } from "@/features/operations/client";
 import { FormDialog } from "@/components/form-dialog";
 import { fieldMap, financeError } from "@/features/finance/errors";
-import { canonicalMoney, canonicalQuantity } from "@/features/finance/money";
+import {
+  canonicalMoney,
+  canonicalQuantity,
+  stockAmount,
+} from "@/features/finance/money";
 import { ProductSearch } from "@/features/finance/product-search";
 import { formatAppDate } from "@/lib/date";
 import { useCursorPages } from "@/features/finance/paging";
@@ -61,8 +73,7 @@ const cardClass =
   "overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm";
 const fieldTone =
   "[&_.field]:text-sm [&_.field]:font-medium [&_.field]:text-slate-600";
-const MONEY_ERROR =
-  "Enter exact money with two decimals and quantity with three decimals.";
+const MONEY_ERROR = "Enter exact money and quantity with two decimals.";
 
 type InventorySection = (typeof SECTIONS)[number][0];
 
@@ -379,11 +390,13 @@ function ProductFields({
       </Field>
       <Field error={fields.low_stock_threshold} label="Low-stock threshold">
         <TextInput
-          decimalPlaces={3}
-          defaultValue={product?.low_stock_threshold ?? "0.000"}
+          decimalPlaces={2}
+          defaultValue={
+            product ? stockAmount(product.low_stock_threshold) : "0.00"
+          }
           inputMode="decimal"
           name="low_stock_threshold"
-          placeholder="0.000"
+          placeholder="0.00"
           required
         />
       </Field>
@@ -444,6 +457,8 @@ export function InventoryManager({
   const [formError, setFormError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
+  const [toast, setToast] = useState("");
+  const dismissToast = useCallback(() => setToast(""), []);
   const createDialogRef = useRef<HTMLFormElement>(null);
   const createButtonRef = useRef<HTMLButtonElement>(null);
   const createWasOpen = useRef(false);
@@ -912,7 +927,7 @@ export function InventoryManager({
                   >
                     {" "}
                     {tx(
-                      "A SKU is assigned from the name. Prices use two decimals, such as 12.50. Quantities use three, such as 1.000.",
+                      "A SKU is assigned from the name. Prices and quantities use two decimals, such as 12.50.",
                     )}{" "}
                   </p>
                 </div>
@@ -1075,7 +1090,7 @@ export function InventoryManager({
                           scope="col"
                         >
                           {" "}
-                          {tx("On hand")}{" "}
+                          {tx("In stock")}{" "}
                         </th>
                         {view === "low" ? (
                           <th
@@ -1152,7 +1167,7 @@ export function InventoryManager({
                                   low ? "text-amber-800" : "text-slate-900"
                                 }`}
                               >
-                                {row.quantity_on_hand}
+                                {stockAmount(row.quantity_on_hand)}
                               </span>
                               {view === "catalog" && low ? (
                                 <span className="mt-1 block text-[11px] font-bold tracking-wide text-amber-700 uppercase">
@@ -1163,7 +1178,7 @@ export function InventoryManager({
                             </td>
                             {view === "low" ? (
                               <td className="hidden px-5 py-2 text-right text-slate-600 tabular-nums sm:table-cell">
-                                {row.low_stock_threshold}
+                                {stockAmount(row.low_stock_threshold)}
                               </td>
                             ) : (
                               <td className="hidden px-5 py-2 text-right font-medium text-slate-700 tabular-nums md:table-cell">
@@ -1295,7 +1310,7 @@ export function InventoryManager({
                         <div>
                           <p className="text-xs font-medium text-slate-500">
                             {" "}
-                            {tx("Quantity on hand")}{" "}
+                            {tx("In stock")}{" "}
                           </p>
                           <p
                             className={`mt-1 text-2xl font-black tracking-tight tabular-nums ${
@@ -1304,13 +1319,13 @@ export function InventoryManager({
                                 : "text-slate-900"
                             }`}
                           >
-                            {product.quantity_on_hand}
+                            {stockAmount(product.quantity_on_hand)}
                           </p>
                           {isLow(product) ? (
                             <p className="mt-1 text-xs font-medium text-amber-800">
                               {" "}
                               {tx("At or below the threshold of")}{" "}
-                              {product.low_stock_threshold}.
+                              {stockAmount(product.low_stock_threshold)}.
                             </p>
                           ) : null}
                         </div>
@@ -1336,7 +1351,7 @@ export function InventoryManager({
                           },
                           {
                             label: tx("Low-stock threshold"),
-                            value: product.low_stock_threshold,
+                            value: stockAmount(product.low_stock_threshold),
                           },
                           {
                             label: tx("Category"),
@@ -1359,7 +1374,7 @@ export function InventoryManager({
                         rows={[
                           {
                             label: tx("Sold quantity"),
-                            value: product.sold_quantity,
+                            value: stockAmount(product.sold_quantity),
                           },
                           { label: tx("Revenue"), value: product.revenue },
                           {
@@ -1486,7 +1501,7 @@ export function InventoryManager({
                     ) : null}
                     {adjusting && canAdjust ? (
                       <FormDialog
-                        description="Enter how many units, such as 1.000. The movement type sets the direction."
+                        description="Enter how many units, such as 1.00. The movement type sets the direction."
                         onClose={() => {
                           if (pending) return;
                           setAdjusting(false);
@@ -1503,12 +1518,12 @@ export function InventoryManager({
                           const direction = text(form, "direction");
                           if (
                             !quantity ||
-                            quantity === "0.000" ||
+                            quantity === "0.00" ||
                             !MANUAL_TYPES.includes(movement as MovementType)
                           ) {
                             setFields({
                               quantity:
-                                "Enter a non-zero quantity with three decimals.",
+                                "Enter a non-zero quantity with two decimals.",
                             });
                             return;
                           }
@@ -1568,10 +1583,10 @@ export function InventoryManager({
                           <div className="grid gap-4 sm:grid-cols-2">
                             <Field error={fields.quantity} label="Quantity">
                               <TextInput
-                                decimalPlaces={3}
+                                decimalPlaces={2}
                                 inputMode="decimal"
                                 name="quantity"
-                                placeholder="0.000"
+                                placeholder="0.00"
                                 required
                               />
                             </Field>
@@ -1811,7 +1826,7 @@ export function InventoryManager({
                       scope="col"
                     >
                       {" "}
-                      {tx("On hand")}{" "}
+                      {tx("In stock")}{" "}
                     </th>
                     <th
                       className="hidden px-5 py-2.5 text-right text-xs font-semibold sm:table-cell"
@@ -1863,10 +1878,10 @@ export function InventoryManager({
                         <td
                           className={`px-5 py-3 text-right font-semibold tabular-nums ${quantityTone(row.quantity)}`}
                         >
-                          {row.quantity}
+                          {stockAmount(row.quantity)}
                         </td>
                         <td className="px-5 py-3 text-right font-semibold text-slate-900 tabular-nums">
-                          {row.quantity_on_hand}
+                          {stockAmount(row.quantity_on_hand)}
                         </td>
                         <td className="hidden px-5 py-3 text-right text-slate-600 tabular-nums sm:table-cell">
                           {row.unit_cost_snapshot}
@@ -1947,6 +1962,7 @@ export function InventoryManager({
           onSubmit={(event) => {
             event.preventDefault();
             const productId = product.id;
+            const deletedName = product.name;
             clearFeedback();
             setPending(true);
             void deleteProduct(productId)
@@ -1955,6 +1971,7 @@ export function InventoryManager({
                 setProduct(null);
                 setSelectedId("");
                 clearFeedback();
+                setToast(tx("{name} deleted.", { name: deletedName }));
                 products.reload();
               })
               .catch((caught: unknown) =>
@@ -1979,6 +1996,7 @@ export function InventoryManager({
           </div>
         </FormDialog>
       ) : null}
+      {toast ? <ToastNotice message={toast} onClose={dismissToast} /> : null}
     </div>
   );
 }

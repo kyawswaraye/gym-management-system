@@ -66,6 +66,7 @@ const dashboardData = {
     emergency_contact_phone: "",
     profile_photo_asset_id: null,
     is_pt_client: false,
+    deletable: false,
     status: "ACTIVE" as const,
     archived_at: null,
     created_at: "2026-01-01T00:00:00Z",

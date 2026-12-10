@@ -258,6 +258,17 @@ def test_approval_sod_snapshots_lists_and_idempotency() -> None:
         **manager_headers,
     )
     assert stolen.status_code == 400
+    number = created.json()["data"]["member_number"]
+    found = api.get(f"/api/v1/payments/?search={number}", **headers)
+    assert found.status_code == 200, found.content
+    assert payment_id in {row["id"] for row in found.json()["data"]}
+    by_name = api.get("/api/v1/payments/?sort=name&limit=10", **headers)
+    assert by_name.status_code == 200, by_name.content
+    mixed_sort = api.get(
+        f"/api/v1/payments/?sort=name&after={listed.json()['meta']['next_after']}",
+        **headers,
+    )
+    assert mixed_sort.status_code == 400
     with CaptureQueriesContext(connection) as receipt_list:
         receipts = api.get("/api/v1/receipts/?limit=1", **headers)
     with CaptureQueriesContext(connection) as receipt_again:

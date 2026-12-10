@@ -165,7 +165,7 @@ class RetailSaleLine(TenantModel):
         null=True,
         blank=True,
     )
-    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    quantity = models.DecimalField(max_digits=18, decimal_places=2)
     discount = models.DecimalField(max_digits=18, decimal_places=2)
     sku_snapshot = models.CharField(max_length=32)
     name_snapshot = models.CharField(max_length=255)
@@ -354,7 +354,7 @@ class RetailReturnLine(TenantModel):
         on_delete=models.RESTRICT,
         related_name="return_lines",
     )
-    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    quantity = models.DecimalField(max_digits=18, decimal_places=2)
     discount = models.DecimalField(max_digits=18, decimal_places=2)
     refund_revenue = models.DecimalField(max_digits=18, decimal_places=2)
     cost_of_goods_sold = models.DecimalField(max_digits=18, decimal_places=2)

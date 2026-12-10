@@ -35,12 +35,12 @@ _MANUAL_TYPES = (
 
 
 class ExactQuantityField(serializers.DecimalField):
-    """Accept an exact three-place decimal string and reject overprecision."""
+    """Accept an exact two-place decimal string and reject overprecision."""
 
     def __init__(self, *, nonzero: bool = False, **kwargs: Any) -> None:
         self.nonzero = nonzero
         kwargs.setdefault("max_digits", 18)
-        kwargs.setdefault("decimal_places", 3)
+        kwargs.setdefault("decimal_places", 2)
         kwargs["coerce_to_string"] = True
         super().__init__(**kwargs)
 
@@ -379,7 +379,7 @@ def movement_payload(movement: StockMovement) -> dict[str, object]:
     return cast(dict[str, object], StockMovementSerializer(body).data)
 
 
-_ZERO_QTY = Decimal("0.000")
+_ZERO_QTY = Decimal("0.00")
 _ZERO_MONEY = Decimal("0.00")
 
 

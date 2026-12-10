@@ -167,6 +167,7 @@ class RetailSaleListCreateView(RetailCommandView):
                 status=str(payload.get("status", "")),
                 business_date=payload.get("business_date"),
                 member_id=payload.get("member"),
+                search=str(payload.get("search", "")),
                 limit=int(payload["limit"]),
                 after=str(payload.get("after", "")),
             )

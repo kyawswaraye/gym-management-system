@@ -102,7 +102,7 @@ def _product(
             "sale_price": "25.00",
             "current_unit_cost": "10.00",
             "default_unit_cost": "9.00",
-            "low_stock_threshold": "2.000",
+            "low_stock_threshold": "2.00",
             "is_active": active,
         },
         request_id="req_identity_product",

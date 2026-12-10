@@ -536,7 +536,7 @@ def _on_hand(*, gym_id: UUID, product_id: UUID) -> Decimal:
         total=Sum("quantity")
     )["total"]
     if total is None:
-        return Decimal("0.000")
+        return Decimal("0.00")
     return parse_quantity(total)
 
 

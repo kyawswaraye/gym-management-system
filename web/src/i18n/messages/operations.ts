@@ -132,6 +132,7 @@ export const operationsEn = {
     "Define the price and membership duration. A code is assigned from the name.",
   "Delete invitation": "Delete invitation",
   "Delete member": "Delete member",
+  "Delete this member?": "Delete this member?",
   "Delete unattached profile photo": "Delete unattached profile photo",
   "Delete {name}": "Delete {name}",
   "Directory view": "Directory view",
@@ -446,10 +447,12 @@ export const operationsEn = {
   "Search active members": "Search active members",
   "Search and filters": "Search and filters",
   "Search assigned members": "Search assigned members",
+  "Search by name": "Search by name",
   "Search current members, or open Archived to find members who were archived.":
     "Search current members, or open Archived to find members who were archived.",
   "Search members": "Search members",
   "Search name, number, phone, email": "Search name, number, phone, email",
+  "Search name or number": "Search name or number",
   "Search permissions": "Search permissions",
   "Search roles": "Search roles",
   "Search staff": "Search staff",
@@ -529,6 +532,17 @@ export const operationsEn = {
   "Try selecting a different status or expiry range.":
     "Try selecting a different status or expiry range.",
   "The member could not be deleted.": "The member could not be deleted.",
+  "Bank transfer": "Bank transfer",
+  "Collect the fee with this membership, or leave it unpaid.":
+    "Collect the fee with this membership, or leave it unpaid.",
+  "Enter an amount greater than zero.": "Enter an amount greater than zero.",
+  "Leave unpaid for now.": "Leave unpaid for now.",
+  "Membership fee": "Membership fee",
+  "Mobile payment": "Mobile payment",
+  "The membership started, but the payment could not be recorded.":
+    "The membership started, but the payment could not be recorded.",
+  "The membership started. The payment is waiting for approval.":
+    "The membership started. The payment is waiting for approval.",
   "This removes the person only when they have not accepted the invitation.":
     "This removes the person only when they have not accepted the invitation.",
   "This removes the member only when no membership, payment, check-in, or sale exists.":
@@ -758,6 +772,7 @@ export const operationsMm = {
     "ဈေးနှုန်းနှင့် အသင်းဝင်မှုကြာချိန်ကို သတ်မှတ်ပါ။ အမည်မှ ကုဒ်ကို သတ်မှတ်ပါသည်။",
   "Delete invitation": "ဖိတ်ကြားချက်ကို ဖျက်ရန်",
   "Delete member": "အဖွဲ့ဝင်ကို ဖျက်ရန်",
+  "Delete this member?": "ဒီအဖွဲ့ဝင်ကို ဖျက်မှာလား?",
   "Delete unattached profile photo": "မတွဲရသေးသည့် ပရိုဖိုင်ဓာတ်ပုံကို ဖျက်ရန်",
   "Delete {name}": "{name} ကို ဖျက်ရန်",
   "Directory view": "အမည်စာရင်း",
@@ -1081,10 +1096,12 @@ export const operationsMm = {
   "Search active members": "အသုံးပြုနေသော အဖွဲ့ဝင်များကို ရှာရန်",
   "Search and filters": "ရှာဖွေမှုနှင့် စစ်ထုတ်ချက်",
   "Search assigned members": "သတ်မှတ်ထားသော အဖွဲ့ဝင်များကို ရှာရန်",
+  "Search by name": "အမည်ဖြင့် ရှာရန်",
   "Search current members, or open Archived to find members who were archived.":
     "လက်ရှိ အဖွဲ့ဝင်များကို ရှာပါ၊ သို့မဟုတ် မှတ်တမ်းသိမ်းထားသူများကို ရှာရန် မှတ်တမ်းသိမ်းထားသော စာရင်းကို ဖွင့်ပါ။",
   "Search members": "အဖွဲ့ဝင်များကို ရှာရန်",
   "Search name, number, phone, email": "အမည်၊ နံပါတ်၊ ဖုန်း၊ အီးမေးလ် ရှာရန်",
+  "Search name or number": "အမည် သို့မဟုတ် နံပါတ်ဖြင့် ရှာရန်",
   "Search permissions": "ခွင့်ပြုချက်များ ရှာရန်",
   "Search roles": "အခန်းများ ရှာရန်",
   "Search staff": "ဝန်ထမ်း ရှာရန်",
@@ -1164,6 +1181,17 @@ export const operationsMm = {
   "Try selecting a different status or expiry range.":
     "အခြား အခြေအနေ သို့မဟုတ် သက်တမ်းကုန် အပိုင်းအခြားကို ရွေးကြည့်ပါ။",
   "The member could not be deleted.": "အဖွဲ့ဝင်ကို ဖျက်၍ မရပါ။",
+  "Bank transfer": "ဘဏ်လွှဲ",
+  "Collect the fee with this membership, or leave it unpaid.":
+    "ဤအသင်းဝင်မှုနှင့်အတူ ကြေးကောက်ပါ၊ သို့မဟုတ် မပေးရသေးဟု ထားပါ။",
+  "Enter an amount greater than zero.": "သုညထက်ကြီးသော ပမာဏ ထည့်ပါ။",
+  "Leave unpaid for now.": "ယခု မပေးရသေးဟု ထားပါ။",
+  "Membership fee": "အသင်းဝင်ကြေး",
+  "Mobile payment": "မိုဘိုင်းငွေပေးချေမှု",
+  "The membership started, but the payment could not be recorded.":
+    "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ငွေပေးချေမှုကို မမှတ်သားနိုင်ပါ။",
+  "The membership started. The payment is waiting for approval.":
+    "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ငွေပေးချေမှုကို အတည်ပြုရန် ကျန်ပါသည်။",
   "This removes the person only when they have not accepted the invitation.":
     "ဖိတ်ကြားချက်ကို မလက်ခံရသေးမှသာ ဤသူကို ဖယ်ပါသည်။",
   "This removes the member only when no membership, payment, check-in, or sale exists.":

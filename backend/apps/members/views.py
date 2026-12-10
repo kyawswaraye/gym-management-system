@@ -584,6 +584,7 @@ class MembershipListCreateView(MembershipFeatureAPIView):
             member_id=member_id,
             payment_status=str(filters.get("payment_status", "")),
             sort=str(filters.get("sort", "")),
+            search=str(filters.get("search", "")),
             limit=int(filters["limit"]),
             after=str(filters.get("after", "")),
         )

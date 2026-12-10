@@ -229,7 +229,7 @@ def _product(
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "0.000",
+                "low_stock_threshold": "0.00",
             },
             request_id=f"req_{uuid4()}",
             ip_address=None,
@@ -780,8 +780,8 @@ def test_pt_proposal_checks_clock_order_and_trainer_overlap() -> None:
 def test_retail_proposal_checks_product_quantity_and_stock() -> None:
     gym, owner = _owner("P6R1", "p6r1-owner@example.test")
     _enable(gym, "finance")
-    water = _product(gym, owner, sku="WATER", name="Water", opening="5.000")
-    towel = _product(gym, owner, sku="TOWEL", name="Towel", opening="0.000")
+    water = _product(gym, owner, sku="WATER", name="Water", opening="5.00")
+    towel = _product(gym, owner, sku="TOWEL", name="Towel", opening="0.00")
     day = gym_today(gym).isoformat()
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
@@ -902,7 +902,7 @@ def test_retail_proposal_checks_product_quantity_and_stock() -> None:
             fields={
                 "business_date": gym_today(gym),
                 "payment_method": "CARD",
-                "lines": [{"product_id": water.id, "quantity": "2.000", "discount": "0.00"}],
+                "lines": [{"product_id": water.id, "quantity": "2.00", "discount": "0.00"}],
             },
             request_id=f"req_{uuid4()}",
             ip_address=None,
@@ -913,7 +913,7 @@ def test_retail_proposal_checks_product_quantity_and_stock() -> None:
             actor=owner,
             fields={
                 "product_id": water.id,
-                "quantity": "-4.000",
+                "quantity": "-4.00",
                 "movement_type": "ADJUSTMENT",
                 "business_date": gym_today(gym),
                 "reason": "Count correction",
@@ -1103,7 +1103,7 @@ def test_payment_update_refund_and_void_use_the_gym_payment() -> None:
     assert blocked_void is not None and blocked_void["error"] == "void_blocked"
     assert above_remaining is not None and above_remaining["error"] == "refund_exceeds"
 
-    water = _product(gym, owner, sku="WATER", name="Water", opening="2.000")
+    water = _product(gym, owner, sku="WATER", name="Water", opening="2.00")
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         sale = create_sale(
@@ -1112,7 +1112,7 @@ def test_payment_update_refund_and_void_use_the_gym_payment() -> None:
             fields={
                 "business_date": gym_today(gym),
                 "payment_method": "CARD",
-                "lines": [{"product_id": water.id, "quantity": "1.000", "discount": "0.00"}],
+                "lines": [{"product_id": water.id, "quantity": "1.00", "discount": "0.00"}],
             },
             request_id=f"req_{uuid4()}",
             ip_address=None,

@@ -38,9 +38,9 @@ _PRODUCT_SALT = "product-list"
 _LOW_STOCK_SALT = "product-low-stock"
 _MOVEMENT_SALT = "stock-movement-list"
 _CURSOR_MAX_AGE = 24 * 60 * 60
-_ZERO = Decimal("0.000")
+_ZERO = Decimal("0.00")
 _ZERO_MONEY = Decimal("0.00")
-_QTY_FIELD: DecimalField[Decimal, Decimal] = DecimalField(max_digits=18, decimal_places=3)
+_QTY_FIELD: DecimalField[Decimal, Decimal] = DecimalField(max_digits=18, decimal_places=2)
 _MONEY_FIELD: DecimalField[Decimal, Decimal] = DecimalField(max_digits=18, decimal_places=2)
 
 

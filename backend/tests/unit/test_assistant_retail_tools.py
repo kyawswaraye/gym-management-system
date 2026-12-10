@@ -77,8 +77,8 @@ def _create_raw() -> dict[str, object]:
         "payment_method": "CARD",
         "reference_number": "  POS-1  ",
         "lines": [
-            _line(str(later), "2.000", "1.00"),
-            _line(str(earlier).upper(), "1.250", "0.50"),
+            _line(str(later), "2.00", "1.00"),
+            _line(str(earlier).upper(), "1.25", "0.50"),
         ],
     }
 
@@ -181,7 +181,7 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     assert create_retail_sale_command(created_raw) == created_body
     assert created_body["reference_number"] == "POS-1"
     assert "member_id" not in created_body
-    assert created_lines[0]["quantity"] == "1.250"
+    assert created_lines[0]["quantity"] == "1.25"
     assert created_lines[0]["discount"] == "0.50"
     assert created_lines[0]["product_id"] < created_lines[1]["product_id"]
     _assert_same_hash(
@@ -196,11 +196,11 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     update_raw = {
         "retail_sale_id": str(sale_id).upper(),
         "reference_number": "  POS-2  ",
-        "lines": [_line(str(product_id), "1.000", "0.00")],
+        "lines": [_line(str(product_id), "1.00", "0.00")],
     }
     update_command = update_retail_sale_command(update_raw)
     update_serializer = RetailSaleUpdateSerializer(
-        data={"reference_number": "  POS-2  ", "lines": [_line(str(product_id), "1.000", "0.00")]}
+        data={"reference_number": "  POS-2  ", "lines": [_line(str(product_id), "1.00", "0.00")]}
     )
     update_serializer.is_valid(raise_exception=True)
     update_view = {"retail_sale_id": str(sale_id), **update_serializer.validated_data}
@@ -268,8 +268,8 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     return_raw = {
         "reason": "  Damaged  ",
         "lines": [
-            {"line_id": str(later_line), "quantity": "1.000"},
-            {"line_id": str(earlier_line).upper(), "quantity": "0.500"},
+            {"line_id": str(later_line), "quantity": "1.00"},
+            {"line_id": str(earlier_line).upper(), "quantity": "0.50"},
         ],
     }
     return_serializer = ReturnRetailSaleSerializer(data=return_raw)
@@ -289,7 +289,7 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     assert return_body["business_date"] is None
     assert return_body["cash_session_id"] is None
     assert return_lines[0]["line_id"] == str(earlier_line)
-    assert return_lines[0]["quantity"] == "0.500"
+    assert return_lines[0]["quantity"] == "0.50"
     assert return_lines[0]["line_id"] < return_lines[1]["line_id"]
     assert _hashed(return_command, "sale_route_id") == return_body
     _assert_same_hash(
@@ -320,7 +320,7 @@ def test_permission_and_gym_stop_before_a_retail_service() -> None:
             {
                 "retail_sale_id": sale_id,
                 "reason": "Damaged",
-                "lines": [{"line_id": line_id, "quantity": "1.000"}],
+                "lines": [{"line_id": line_id, "quantity": "1.00"}],
             },
         ),
     )

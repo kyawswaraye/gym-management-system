@@ -181,7 +181,9 @@ def test_membership_queries_are_allowlisted() -> None:
     bucket = MembershipExpiryQuerySerializer(data={"bucket": "within_7_days", "limit": 10})
 
     assert not listed.is_valid()
-    assert set(listed.errors) == {"gym_id", "bucket", "search"}
+    assert set(listed.errors) == {"gym_id", "bucket"}
+    found = MembershipListQuerySerializer(data={"search": "ada"})
+    assert found.is_valid(), found.errors
     assert not expiry.is_valid()
     assert set(expiry.errors) == {"status"}
     assert not missing_bucket.is_valid()

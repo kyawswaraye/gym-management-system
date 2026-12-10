@@ -34,7 +34,12 @@ import {
 } from "@/features/finance/client";
 import { FormDialog } from "@/components/form-dialog";
 import { fieldMap, financeError } from "@/features/finance/errors";
-import { canonicalMoney, englishMoneyInput } from "@/features/finance/money";
+import {
+  canonicalMoney,
+  englishMoneyInput,
+  formatCents,
+  moneyCents,
+} from "@/features/finance/money";
 import { useCursorPages } from "@/features/finance/paging";
 import {
   ReceiptPreview,
@@ -48,6 +53,7 @@ import {
   Alert,
   CursorControls,
   Field,
+  SortHeading,
   ReasonField,
   SelectInput,
   TextInput,
@@ -458,6 +464,11 @@ export function PaymentsManager({
   const [method, setMethod] = useState("");
   const [purpose, setPurpose] = useState("");
   const [applied, setApplied] = useState("||");
+  const [ledgerSearch, setLedgerSearch] = useState("");
+  const [receiptSearch, setReceiptSearch] = useState("");
+  const [ledgerSort, setLedgerSort] = useState<"recent" | "name" | "amount">(
+    "recent",
+  );
   const [selectedId, setSelectedId] = useState("");
   const [payment, setPayment] = useState<Payment | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -495,18 +506,24 @@ export function PaymentsManager({
   );
   const printerRef = useRef(printer);
 
-  const payments = useCursorPages(applied, (after) => {
-    const [filterStatus, filterMethod, filterPurpose] = applied.split("|");
-    return listPayments({
-      ...(filterStatus ? { status: filterStatus } : {}),
-      ...(filterMethod ? { method: filterMethod } : {}),
-      ...(filterPurpose ? { purpose: filterPurpose } : {}),
-      limit: PAGE,
-      ...(after ? { after } : {}),
-    });
-  });
+  const payments = useCursorPages(
+    `${applied}|${ledgerSearch.trim()}|${ledgerSort}`,
+    (after) => {
+      const [filterStatus, filterMethod, filterPurpose] = applied.split("|");
+      const search = ledgerSearch.trim();
+      return listPayments({
+        ...(filterStatus ? { status: filterStatus } : {}),
+        ...(filterMethod ? { method: filterMethod } : {}),
+        ...(filterPurpose ? { purpose: filterPurpose } : {}),
+        ...(search ? { search } : {}),
+        ...(ledgerSort === "recent" ? {} : { sort: ledgerSort }),
+        limit: PAGE,
+        ...(after ? { after } : {}),
+      });
+    },
+  );
   const receipts = useCursorPages(
-    canViewReceipts ? "receipts" : "hidden",
+    canViewReceipts ? `receipts|${receiptSearch.trim()}` : "hidden",
     (after) => {
       if (!canViewReceipts) {
         return Promise.resolve({
@@ -514,7 +531,12 @@ export function PaymentsManager({
           meta: { has_more: false, next_after: null },
         });
       }
-      return listReceipts({ limit: PAGE, ...(after ? { after } : {}) });
+      const search = receiptSearch.trim();
+      return listReceipts({
+        limit: PAGE,
+        ...(search ? { search } : {}),
+        ...(after ? { after } : {}),
+      });
     },
   );
   const sessions = useOpenCashSessions(
@@ -771,7 +793,7 @@ export function PaymentsManager({
           return !href || !followUp || href !== followUp;
         })
       : [];
-  const filtered = applied !== "||";
+  const filtered = applied !== "||" || ledgerSearch.trim() !== "";
   const showPaymentPaging =
     payments.index > 0 || payments.hasMore || payments.bounded;
 
@@ -860,6 +882,19 @@ export function PaymentsManager({
                   <div
                     className={`grid gap-3 sm:grid-cols-2 sm:items-end [&_.field]:text-xs [&_.field]:font-medium [&_.field]:text-slate-500 ${payment ? "" : "xl:grid-cols-4"}`}
                   >
+                    <label className="field sm:col-span-2 xl:col-span-4">
+                      <span>{tx("Search by name")}</span>
+                      <input
+                        aria-label={tx("Search by name")}
+                        className="input"
+                        maxLength={100}
+                        onChange={(event) =>
+                          setLedgerSearch(event.target.value)
+                        }
+                        placeholder={tx("Search name or number")}
+                        value={ledgerSearch}
+                      />
+                    </label>
                     <Field label="Status">
                       <SelectInput
                         onChange={(event) => setStatus(event.target.value)}
@@ -958,26 +993,46 @@ export function PaymentsManager({
                     <caption className="sr-only">{tx("Payments")}</caption>
                     <thead className="border-b border-slate-200 text-slate-500">
                       <tr>
-                        <th
-                          className="px-5 py-2.5 text-xs font-semibold"
-                          scope="col"
-                        >
-                          {" "}
-                          {tx("Member")}{" "}
+                        <th className="px-5 py-2.5" scope="col">
+                          <SortHeading
+                            active={ledgerSort === "name"}
+                            direction="asc"
+                            hint={
+                              ledgerSort === "name"
+                                ? "Sorted by member name."
+                                : "Sort by member name."
+                            }
+                            label="Member"
+                            onSort={() =>
+                              setLedgerSort((current) =>
+                                current === "name" ? "recent" : "name",
+                              )
+                            }
+                          />
                         </th>
                         <th
                           className="px-5 py-2.5 text-xs font-semibold"
                           scope="col"
                         >
                           {" "}
-                          {tx("Description")}{" "}
+                          {tx("Note")}{" "}
                         </th>
-                        <th
-                          className="px-5 py-2.5 text-xs font-semibold"
-                          scope="col"
-                        >
-                          {" "}
-                          {tx("Amount")}{" "}
+                        <th className="px-5 py-2.5" scope="col">
+                          <SortHeading
+                            active={ledgerSort === "amount"}
+                            direction="desc"
+                            hint={
+                              ledgerSort === "amount"
+                                ? "Sorted by amount."
+                                : "Sort by amount."
+                            }
+                            label="Amount"
+                            onSort={() =>
+                              setLedgerSort((current) =>
+                                current === "amount" ? "recent" : "amount",
+                              )
+                            }
+                          />
                         </th>
                         <th
                           className="px-5 py-2.5 text-xs font-semibold"
@@ -986,12 +1041,18 @@ export function PaymentsManager({
                           {" "}
                           {tx("Method")}{" "}
                         </th>
-                        <th
-                          className="px-5 py-2.5 text-xs font-semibold"
-                          scope="col"
-                        >
-                          {" "}
-                          {tx("Date")}{" "}
+                        <th className="px-5 py-2.5" scope="col">
+                          <SortHeading
+                            active={ledgerSort === "recent"}
+                            direction="desc"
+                            hint={
+                              ledgerSort === "recent"
+                                ? "Sorted by date."
+                                : "Sort by date."
+                            }
+                            label="Date"
+                            onSort={() => setLedgerSort("recent")}
+                          />
                         </th>
                         <th
                           className="px-5 py-2.5 text-xs font-semibold"
@@ -1038,6 +1099,11 @@ export function PaymentsManager({
                               >
                                 {tx(row.description)}
                               </button>
+                              {row.reference_number.trim() ? (
+                                <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                                  {row.reference_number}
+                                </span>
+                              ) : null}
                             </td>
                             <td className="px-5 py-3 font-semibold whitespace-nowrap text-slate-900 tabular-nums">
                               {row.amount}{" "}
@@ -1408,6 +1474,16 @@ export function PaymentsManager({
                           {tx("The printer setup could not be loaded.")}
                         </p>
                       ) : null}
+                      <p className="text-sm text-slate-700">
+                        <span className="font-semibold">
+                          {payment.amount} {tx(payment.currency)}
+                        </span>
+                        {" · "}
+                        {formatAppDate(payment.business_date)}
+                        {payment.description.trim()
+                          ? ` · ${payment.description}`
+                          : ""}
+                      </p>
                       {payment.method === "CASH" ? (
                         <CashSessionSelect
                           collectionError={sessions.error}
@@ -1852,6 +1928,17 @@ export function PaymentsManager({
               {" "}
               {tx("Receipts")}{" "}
             </h2>
+            <label className="field mt-3 max-w-md text-xs font-medium text-slate-500">
+              <span>{tx("Search by name")}</span>
+              <input
+                aria-label={tx("Search by name")}
+                className="input"
+                maxLength={100}
+                onChange={(event) => setReceiptSearch(event.target.value)}
+                placeholder={tx("Search name or number")}
+                value={receiptSearch}
+              />
+            </label>
           </div>
           {receipts.pending && receipts.rows.length === 0 ? (
             <div className="grid gap-3 p-4 sm:p-5" role="status">
@@ -1908,6 +1995,20 @@ export function PaymentsManager({
                       scope="col"
                     >
                       {" "}
+                      {tx("Member")}{" "}
+                    </th>
+                    <th
+                      className="px-5 py-2.5 text-xs font-semibold"
+                      scope="col"
+                    >
+                      {" "}
+                      {tx("Note")}{" "}
+                    </th>
+                    <th
+                      className="px-5 py-2.5 text-xs font-semibold"
+                      scope="col"
+                    >
+                      {" "}
                       {tx("Amount")}{" "}
                     </th>
                     <th
@@ -1941,6 +2042,21 @@ export function PaymentsManager({
                           >
                             {row.receipt_number}
                           </button>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span className="block font-semibold text-slate-900">
+                            {row.member_name.trim()
+                              ? row.member_name
+                              : tx("Walk-in")}
+                          </span>
+                          {row.member_number.trim() ? (
+                            <span className="mt-0.5 block text-xs text-slate-500">
+                              {row.member_number}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="max-w-56 truncate px-5 py-3 text-slate-600">
+                          {row.description.trim() ? row.description : "—"}
                         </td>
                         <td className="px-5 py-3 font-semibold whitespace-nowrap text-slate-900 tabular-nums">
                           {row.amount}{" "}
@@ -2081,6 +2197,48 @@ function memberChoices(
   return [selected, ...members];
 }
 
+function postedMembershipCents(payment: Payment): bigint {
+  if (!payment.membership_id) return 0n;
+  const cents = moneyCents(payment.amount);
+  if (cents === null) return 0n;
+  if (
+    payment.entry_type === "CHARGE" &&
+    (payment.status === "POSTED" || payment.status === "VOID")
+  ) {
+    return cents;
+  }
+  if (
+    (payment.entry_type === "REFUND" || payment.entry_type === "REVERSAL") &&
+    payment.status === "POSTED"
+  ) {
+    return -cents;
+  }
+  return 0n;
+}
+
+function stillOwed(finalAmount: string, paidCents: bigint): string | null {
+  const finalCents = moneyCents(finalAmount);
+  if (finalCents === null) return null;
+  const owed = finalCents - paidCents;
+  return formatCents(owed < 0n ? 0n : owed);
+}
+
+async function memberPaymentRows(memberId: string): Promise<Payment[]> {
+  const rows: Payment[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 4; page += 1) {
+    const result = await listPayments({
+      member: memberId,
+      limit: "100",
+      ...(after ? { after } : {}),
+    });
+    rows.push(...result.data);
+    if (!result.meta.has_more || !result.meta.next_after) return rows;
+    after = result.meta.next_after;
+  }
+  return rows;
+}
+
 function PaymentFields({
   currency,
   defaultDate,
@@ -2108,6 +2266,15 @@ function PaymentFields({
   const [purpose, setPurpose] = useState(
     payment?.purpose === "OTHER" ? "OTHER" : "MEMBERSHIP",
   );
+  const [membershipId, setMembershipId] = useState(
+    payment?.membership_id ?? "",
+  );
+  const [amount, setAmount] = useState(payment?.amount ?? "");
+  const [owed, setOwed] = useState<{
+    memberId: string;
+    amounts: Record<string, string>;
+  }>({ memberId: "", amounts: {} });
+  const amountTouched = useRef(false);
   const needsMembership = purpose === "MEMBERSHIP";
   const choices = memberChoices(members, selectedMember);
   const preservedMemberId =
@@ -2115,6 +2282,47 @@ function PaymentFields({
       ? memberId
       : "";
   const columns = "grid items-start gap-4 sm:grid-cols-2";
+  const amounts = owed.memberId === memberId ? owed.amounts : {};
+  const remaining = membershipId ? amounts[membershipId] : undefined;
+
+  useEffect(() => {
+    if (!memberId || !needsMembership) return undefined;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void memberPaymentRows(memberId)
+        .then((rows) => {
+          if (!active) return;
+          const paid = new Map<string, bigint>();
+          for (const row of rows) {
+            if (!row.membership_id) continue;
+            paid.set(
+              row.membership_id,
+              (paid.get(row.membership_id) ?? 0n) + postedMembershipCents(row),
+            );
+          }
+          const next: Record<string, string> = {};
+          for (const membership of memberships) {
+            const text = stillOwed(
+              membership.final_amount,
+              paid.get(membership.id) ?? 0n,
+            );
+            if (text) next[membership.id] = text;
+          }
+          setOwed({ memberId, amounts: next });
+          if (payment || amountTouched.current || !membershipId) return;
+          const nextAmount = next[membershipId];
+          if (nextAmount && nextAmount !== "0.00") setAmount(nextAmount);
+        })
+        .catch(() => {
+          if (active) setOwed({ memberId, amounts: {} });
+        });
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [memberId, membershipId, memberships, needsMembership, payment]);
+
   return (
     <div className={wide ? "grid gap-5" : "grid gap-4"}>
       <div className="grid gap-3">
@@ -2165,14 +2373,27 @@ function PaymentFields({
             required={needsMembership}
           >
             <SelectInput
-              defaultValue={payment?.membership_id ?? ""}
               name="membership_id"
+              onChange={(event) => {
+                const id = event.target.value;
+                amountTouched.current = false;
+                setMembershipId(id);
+                if (!payment) {
+                  const nextAmount = amounts[id];
+                  if (nextAmount && nextAmount !== "0.00")
+                    setAmount(nextAmount);
+                }
+              }}
               required={needsMembership}
+              value={membershipId}
             >
               <option value="">{tx("No membership")}</option>
               {memberships.map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.plan_name} · {tx(row.status)} · {row.final_amount}{" "}
+                  {row.plan_name} · {tx(row.status)} ·{" "}
+                  {amounts[row.id]
+                    ? `${tx("Still owed")} ${amounts[row.id]}`
+                    : row.final_amount}{" "}
                   {tx(row.currency)}
                 </option>
               ))}
@@ -2221,18 +2442,25 @@ function PaymentFields({
         >
           <TextInput
             autoComplete="off"
-            defaultValue={payment?.amount ?? ""}
             inputMode="decimal"
             lang="en"
             name="amount"
             onChange={(event) => {
+              amountTouched.current = true;
               const cleaned = englishMoneyInput(event.currentTarget.value);
               if (cleaned !== event.currentTarget.value) {
                 event.currentTarget.value = cleaned;
               }
+              setAmount(event.currentTarget.value);
             }}
             required
+            value={amount}
           />
+          {remaining && remaining !== "0.00" ? (
+            <p className="mt-1 text-sm text-slate-600">
+              {tx("Still owed")}: {remaining} {tx(currency)}
+            </p>
+          ) : null}
         </Field>
         <Field error={fields.business_date} label="Business date" required>
           <TextInput

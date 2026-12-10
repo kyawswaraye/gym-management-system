@@ -15,7 +15,7 @@ def _row(product_id: UUID, name: str, revenue: str, profit: str) -> dict[str, ob
     return {
         "product_id": product_id,
         "name": name,
-        "quantity": Decimal("1.000"),
+        "quantity": Decimal("1.00"),
         "revenue": Decimal(revenue),
         "profit": Decimal(profit),
     }

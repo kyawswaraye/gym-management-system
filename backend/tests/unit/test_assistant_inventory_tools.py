@@ -64,7 +64,7 @@ def _product_raw() -> dict[str, object]:
         "sale_price": "25.00",
         "current_unit_cost": "10.00",
         "default_unit_cost": "9.00",
-        "low_stock_threshold": "2.000",
+        "low_stock_threshold": "2.00",
         "barcode": "5901234",
     }
 
@@ -72,7 +72,7 @@ def _product_raw() -> dict[str, object]:
 def _adjust_raw() -> dict[str, object]:
     return {
         "product_id": str(uuid4()).upper(),
-        "quantity": "3.000",
+        "quantity": "3.00",
         "movement_type": "PURCHASE",
         "business_date": "2026-11-09",
         "reason": "  Received  ",
@@ -175,7 +175,7 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     product_serializer.is_valid(raise_exception=True)
     product_body = product_finance_body(product_raw)
     assert product_body["sale_price"] == "25.00"
-    assert product_body["low_stock_threshold"] == "2.000"
+    assert product_body["low_stock_threshold"] == "2.00"
     assert product_body["name"] == "Spring Water"
     assert product_body["is_active"] is True
     _assert_same_hash(
@@ -204,7 +204,7 @@ def test_finance_bodies_match_the_view_request_hash() -> None:
     adjust_serializer.is_valid(raise_exception=True)
     adjust_body = stock_adjust_finance_body(adjust_raw)
     assert adjust_stock_command(adjust_raw) == adjust_body
-    assert adjust_body["quantity"] == "3.000"
+    assert adjust_body["quantity"] == "3.00"
     assert adjust_body["unit_cost"] == "12.50"
     assert adjust_body["business_date"] == "2026-11-09"
     assert adjust_body["reason"] == "Received"

@@ -592,11 +592,11 @@ export const commonEn = {
     "Enter a description for each staff line.",
   "Enter a description up to 255 characters.":
     "Enter a description up to 255 characters.",
-  "Enter a non-zero quantity with three decimals.":
-    "Enter a non-zero quantity with three decimals.",
+  "Enter a non-zero quantity with two decimals.":
+    "Enter a non-zero quantity with two decimals.",
   "Enter a package name.": "Enter a package name.",
-  "Enter a positive quantity with up to three decimal places.":
-    "Enter a positive quantity with up to three decimal places.",
+  "Enter a positive quantity with up to two decimal places.":
+    "Enter a positive quantity with up to two decimal places.",
   "Enter a price with up to 2 decimal places.":
     "Enter a price with up to 2 decimal places.",
   "Enter a quantity for at least one remaining line.":
@@ -628,12 +628,12 @@ export const commonEn = {
     "Enter an exact refund amount such as 1.00.",
   "Enter an unmetered reason.": "Enter an unmetered reason.",
   "Enter at least 1 session.": "Enter at least 1 session.",
-  "Enter exact money with two decimals and quantity with three decimals.":
-    "Enter exact money with two decimals and quantity with three decimals.",
+  "Enter exact money and quantity with two decimals.":
+    "Enter exact money and quantity with two decimals.",
   "Enter from 1 to 100 product lines.": "Enter from 1 to 100 product lines.",
   "Enter from 1 to 200 staff lines.": "Enter from 1 to 200 staff lines.",
-  "Enter quantity with three decimals and discount with two decimals.":
-    "Enter quantity with three decimals and discount with two decimals.",
+  "Enter quantity and discount with two decimals.":
+    "Enter quantity and discount with two decimals.",
   "Enter the amount and business date.": "Enter the amount and business date.",
   "Enter the reason for the difference.":
     "Enter the reason for the difference.",
@@ -1487,11 +1487,11 @@ export const commonMm = {
     "ဝန်ထမ်းစာကြောင်းတိုင်းအတွက် ဖော်ပြချက် ထည့်ပါ။",
   "Enter a description up to 255 characters.":
     "ဖော်ပြချက်ကို အက္ခရာ ၂၅၅ လုံးအထိ ထည့်ပါ။",
-  "Enter a non-zero quantity with three decimals.":
-    "သုညမဟုတ်သော အရေအတွက်ကို ဒသမသုံးလုံးဖြင့် ထည့်ပါ။",
+  "Enter a non-zero quantity with two decimals.":
+    "သုညမဟုတ်သော အရေအတွက်ကို ဒသမနှစ်လုံးဖြင့် ထည့်ပါ။",
   "Enter a package name.": "ပက်ကေ့ချ်အမည် ထည့်ပါ။",
-  "Enter a positive quantity with up to three decimal places.":
-    "ဒသမသုံးနေရာအထိရှိသော အပေါင်းအရေအတွက် ထည့်ပါ။",
+  "Enter a positive quantity with up to two decimal places.":
+    "ဒသမနှစ်နေရာအထိရှိသော အပေါင်းအရေအတွက် ထည့်ပါ။",
   "Enter a price with up to 2 decimal places.":
     "ဒသမနှစ်နေရာအထိရှိသော စျေးနှုန်း ထည့်ပါ။",
   "Enter a quantity for at least one remaining line.":
@@ -1522,13 +1522,13 @@ export const commonMm = {
     "1.00 ကဲ့သို့ တိကျသော ပြန်အမ်းပမာဏ ထည့်ပါ။",
   "Enter an unmetered reason.": "မတိုင်းတာရသည့် အကြောင်းပြချက် ထည့်ပါ။",
   "Enter at least 1 session.": "လေ့ကျင့်ချိန် အနည်းဆုံး ၁ ကြိမ် ထည့်ပါ။",
-  "Enter exact money with two decimals and quantity with three decimals.":
-    "ငွေကို ဒသမနှစ်လုံး၊ အရေအတွက်ကို ဒသမသုံးလုံးဖြင့် တိကျစွာ ထည့်ပါ။",
+  "Enter exact money and quantity with two decimals.":
+    "ငွေနှင့် အရေအတွက်ကို ဒသမနှစ်လုံးဖြင့် တိကျစွာ ထည့်ပါ။",
   "Enter from 1 to 100 product lines.":
     "ကုန်ပစ္စည်းစာကြောင်း ၁ မှ ၁၀၀ အထိ ထည့်ပါ။",
   "Enter from 1 to 200 staff lines.": "ဝန်ထမ်းစာကြောင်း ၁ မှ ၂၀၀ အထိ ထည့်ပါ။",
-  "Enter quantity with three decimals and discount with two decimals.":
-    "အရေအတွက်ကို ဒသမသုံးလုံး၊ လျှော့ဈေးကို ဒသမနှစ်လုံးဖြင့် ထည့်ပါ။",
+  "Enter quantity and discount with two decimals.":
+    "အရေအတွက်နှင့် လျှော့ဈေးကို ဒသမနှစ်လုံးဖြင့် ထည့်ပါ။",
   "Enter the amount and business date.": "ပမာဏနှင့် လုပ်ငန်းရက် ထည့်ပါ။",
   "Enter the reason for the difference.":
     "ကွာခြားချက်အတွက် အကြောင်းပြချက် ထည့်ပါ။",

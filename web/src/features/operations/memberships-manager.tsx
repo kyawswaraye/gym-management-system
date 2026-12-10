@@ -4,6 +4,16 @@ import { useTx } from "@/i18n/use-tx";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 
 import {
+  CashSessionSelect,
+  useOpenCashSessions,
+} from "@/features/finance/cash-session-field";
+import {
+  approvePayment,
+  createPayment,
+  submitPayment,
+} from "@/features/finance/client";
+import { canonicalMoney } from "@/features/finance/money";
+import {
   listAllMembershipPlans,
   listMembershipExpiry,
   listMemberships,
@@ -17,6 +27,7 @@ import {
 import { formatAppDate } from "@/lib/date";
 import { actionButtonClass } from "@/lib/ui/action-button";
 import { LoadingMark } from "@/components/loading-mark";
+import { SortHeading } from "@/features/finance/ui";
 import { DigitInput } from "@/lib/ui/digit-input";
 import { compactIdentifier, IdentifierValue } from "@/lib/ui/identifier";
 import type {
@@ -29,6 +40,8 @@ import type {
   MembershipPlan,
   MembershipPlanUpdate,
   MembershipUpdate,
+  PaymentMethod,
+  PaymentWriteRequest,
 } from "@/types/api";
 
 const PAGE_LIMIT = 25;
@@ -71,11 +84,28 @@ const EXPIRY_LABELS: Record<ExpiryBucket, string> = {
 
 type MembershipSort = "recent" | "name";
 
+const FEE_METHODS = [
+  "CASH",
+  "BANK_TRANSFER",
+  "CARD",
+  "MOBILE_PAYMENT",
+  "OTHER",
+] as const satisfies readonly PaymentMethod[];
+
+const FEE_METHOD_LABELS: Record<(typeof FEE_METHODS)[number], string> = {
+  CASH: "Cash",
+  BANK_TRANSFER: "Bank transfer",
+  CARD: "Card",
+  MOBILE_PAYMENT: "Mobile payment",
+  OTHER: "Other",
+};
+
 type MembershipFilters = {
   listMode: ListMode;
   status: "" | MembershipStatus;
   paymentStatus: "" | PaymentStatus;
   sort: MembershipSort;
+  search: string;
 };
 
 function isMembershipStatus(value: string): value is MembershipStatus {
@@ -92,6 +122,25 @@ function isExpiryBucket(value: string): value is ExpiryBucket {
 
 function errorText(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
+}
+
+function moneyCents(value: string): number | null {
+  const [whole, fraction = "00"] = value.split(".");
+  const cents =
+    Number(whole) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+function feeDue(price: string, discount: string): string {
+  const list = canonicalMoney(price, { allowZero: true });
+  const off = canonicalMoney(discount.trim() || "0", { allowZero: true });
+  if (!list || off === null) return "";
+  const listCents = moneyCents(list);
+  const offCents = moneyCents(off);
+  if (listCents === null || offCents === null) return "";
+  const due = listCents - offCents;
+  if (due <= 0) return "";
+  return `${Math.floor(due / 100)}.${String(due % 100).padStart(2, "0")}`;
 }
 
 function memberOptionLabel(member: {
@@ -312,6 +361,8 @@ function requestMembershipPage(
     return listMembershipExpiry(query);
   }
   const query: MembershipListQuery = { limit: PAGE_LIMIT, sort: filters.sort };
+  const search = filters.search.trim();
+  if (search) query.search = search;
   if (filters.status) query.status = filters.status;
   if (filters.paymentStatus) query.payment_status = filters.paymentStatus;
   if (after) query.after = after;
@@ -322,12 +373,18 @@ export function MembershipsManager({
   canCreate,
   canUpdate,
   canCancel,
+  canRecordPayment = false,
+  canSubmitPayment = false,
+  canApprovePayment = false,
   currency,
   defaultDate,
 }: {
   canCreate: boolean;
   canUpdate: boolean;
   canCancel: boolean;
+  canRecordPayment?: boolean;
+  canSubmitPayment?: boolean;
+  canApprovePayment?: boolean;
   currency: string;
   defaultDate: string;
 }) {
@@ -361,11 +418,21 @@ export function MembershipsManager({
   const [draftDiscount, setDraftDiscount] = useState("0.00");
   const [draftNote, setDraftNote] = useState("");
   const [membershipFormError, setMembershipFormError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [collectFee, setCollectFee] = useState(false);
+  const [feeTouched, setFeeTouched] = useState(false);
+  const [feeAmount, setFeeAmount] = useState("");
+  const [feeDescriptionTouched, setFeeDescriptionTouched] = useState(false);
+  const [feeDescription, setFeeDescription] = useState("");
+  const [feeMethod, setFeeMethod] = useState<PaymentMethod>("CASH");
+  const [feeDate, setFeeDate] = useState(defaultDate);
+  const [feeReference, setFeeReference] = useState("");
   const [showPlans, setShowPlans] = useState(false);
   const [listMode, setListMode] = useState<ListMode>("all");
   const [status, setStatus] = useState<"" | MembershipStatus>("");
   const [paymentStatus, setPaymentStatus] = useState<"" | PaymentStatus>("");
   const [sort, setSort] = useState<MembershipSort>("recent");
+  const [search, setSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const requestVersion = useRef(0);
   const appliedCursors = useRef(new Set<string>());
@@ -383,7 +450,23 @@ export function MembershipsManager({
   const newPlanTitleId = useId();
   const startMembershipTitleId = useId();
   const canManagePlans = canCreate || canUpdate;
-  const filters = { listMode, status, paymentStatus, sort };
+  const selectedPlan = plans.find((item) => item.id === draftPlanId) ?? null;
+  const suggestedFee = selectedPlan
+    ? feeDue(selectedPlan.price, draftDiscount)
+    : "";
+  const feeAmountValue = feeTouched ? feeAmount : suggestedFee;
+  const feeDescriptionValue = feeDescriptionTouched
+    ? feeDescription
+    : tx("Membership fee");
+  const openSessions = useOpenCashSessions(
+    showMembershipForm &&
+      collectFee &&
+      canApprovePayment &&
+      feeMethod === "CASH"
+      ? feeDate
+      : "",
+  );
+  const filters = { listMode, status, paymentStatus, sort, search };
   const membershipActionsLocked = pending || membershipBusyId !== null;
 
   function publishPage(
@@ -479,7 +562,7 @@ export function MembershipsManager({
 
   useEffect(() => {
     const version = ++requestVersion.current;
-    const currentFilters = { listMode, status, paymentStatus, sort };
+    const currentFilters = { listMode, status, paymentStatus, sort, search };
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
@@ -510,7 +593,7 @@ export function MembershipsManager({
       requestVersion.current += 1;
       listEpoch.current += 1;
     };
-  }, [listMode, paymentStatus, sort, status, tx]);
+  }, [listMode, paymentStatus, search, sort, status, tx]);
 
   useEffect(() => {
     if (showMembershipForm) {
@@ -718,9 +801,27 @@ export function MembershipsManager({
       setMembershipFormError("Select a member.");
       return;
     }
+    const form = new FormData(event.currentTarget);
+    const recordingFee = collectFee && canRecordPayment;
+    const amount = canonicalMoney(feeAmountValue, { allowZero: false });
+    const description = feeDescriptionValue.trim();
+    const sessionId = String(form.get("cash_session_id") ?? "");
+    if (recordingFee) {
+      if (!amount) {
+        setMembershipFormError("Enter an amount greater than zero.");
+        return;
+      }
+      if (!description || description.length > 255) {
+        setMembershipFormError("Enter a description up to 255 characters.");
+        return;
+      }
+      if (canApprovePayment && feeMethod === "CASH" && !sessionId) {
+        setMembershipFormError("Select an open cash session.");
+        return;
+      }
+    }
     if (!beginSharedPending()) return;
     setMembershipFormError("");
-    const form = new FormData(event.currentTarget);
     const body = {
       member_id: selectedMember.id,
       plan_id: String(form.get("plan_id") ?? ""),
@@ -728,10 +829,28 @@ export function MembershipsManager({
       discount_amount: String(form.get("discount_amount") || "0.00"),
       note: String(form.get("note") ?? "").trim(),
     } satisfies MembershipCreateRequest;
+    let feeFailed = false;
     try {
-      await operationMutation<Membership>("memberships/", body);
+      const created = await operationMutation<Membership>("memberships/", body);
+      if (recordingFee && amount) {
+        feeFailed = !(await recordMembershipFee(created, {
+          amount,
+          description,
+          sessionId,
+        }));
+      } else if (mountedRef.current) {
+        setNotice("");
+      }
+      if (!mountedRef.current) return;
       setShowMembershipForm(false);
+      setCollectFee(false);
       await refreshMemberships();
+      if (feeFailed && mountedRef.current) {
+        setError(
+          "The membership started, but the payment could not be recorded.",
+        );
+        setErrorScope(null);
+      }
     } catch (caught) {
       if (!mountedRef.current) return;
       setMembershipFormError(
@@ -742,9 +861,65 @@ export function MembershipsManager({
     }
   }
 
+  async function recordMembershipFee(
+    created: Membership,
+    draft: { amount: string; description: string; sessionId: string },
+  ): Promise<boolean> {
+    const paymentBody = {
+      member_id: created.member_id,
+      membership_id: created.id,
+      purpose: "MEMBERSHIP",
+      description: draft.description,
+      amount: draft.amount,
+      currency,
+      method: feeMethod,
+      business_date: feeDate,
+      ...(feeReference.trim() ? { reference_number: feeReference.trim() } : {}),
+    } satisfies PaymentWriteRequest;
+    try {
+      const payment = await createPayment(paymentBody);
+      if (!canSubmitPayment) {
+        if (mountedRef.current) {
+          setNotice(
+            "The membership started. The payment is waiting for approval.",
+          );
+        }
+        return true;
+      }
+      const submitted = await submitPayment(payment.id);
+      if (!canApprovePayment) {
+        if (mountedRef.current) {
+          setNotice(
+            "The membership started. The payment is waiting for approval.",
+          );
+        }
+        return true;
+      }
+      try {
+        await approvePayment(
+          submitted.id,
+          feeMethod === "CASH" ? { cash_session_id: draft.sessionId } : {},
+        );
+        if (mountedRef.current) setNotice("");
+        return true;
+      } catch {
+        if (mountedRef.current) {
+          setNotice(
+            "The membership started. The payment is waiting for approval.",
+          );
+        }
+        return true;
+      }
+    } catch {
+      if (mountedRef.current) setNotice("");
+      return false;
+    }
+  }
+
   function closeStartMembershipForm() {
     if (pendingRef.current) return;
     setMembershipFormError("");
+    setCollectFee(false);
     setShowMembershipForm(false);
   }
 
@@ -844,6 +1019,14 @@ export function MembershipsManager({
 
   return (
     <div className="grid gap-5">
+      {notice ? (
+        <p
+          className="order-1 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"
+          role="status"
+        >
+          {tx(notice)}
+        </p>
+      ) : null}
       {error ? (
         <div className="order-1 grid gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
           <p className="text-sm font-medium text-red-800" role="alert">
@@ -919,6 +1102,13 @@ export function MembershipsManager({
                       closeStartMembershipForm();
                       return;
                     }
+                    setCollectFee(canRecordPayment);
+                    setFeeTouched(false);
+                    setFeeDescriptionTouched(false);
+                    setFeeMethod("CASH");
+                    setFeeDate(defaultDate);
+                    setFeeReference("");
+                    setNotice("");
                     setShowMembershipForm(true);
                   }}
                   type="button"
@@ -1214,7 +1404,22 @@ export function MembershipsManager({
             {" "}
             {tx("Membership directory")}{" "}
           </h2>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="grid gap-1.5 text-xs font-semibold text-slate-600">
+              {tx("Search by name")}
+              <input
+                aria-label={tx("Search by name")}
+                className="input"
+                disabled={listMode !== "all"}
+                maxLength={100}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  resetMembershipPage();
+                }}
+                placeholder={tx("Search name or number")}
+                value={search}
+              />
+            </label>
             <label className="grid gap-1.5 text-xs font-semibold text-slate-600">
               {" "}
               {tx("View")}{" "}
@@ -1305,29 +1510,24 @@ export function MembershipsManager({
           >
             <thead>
               <tr>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  <button
-                    aria-pressed={sort === "name"}
-                    className="inline-flex items-center gap-1 font-semibold text-slate-700"
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active
+                    direction={sort === "name" ? "asc" : "desc"}
                     disabled={listMode !== "all"}
-                    onClick={() => {
+                    hint={
+                      sort === "name"
+                        ? "Sorted by member name. Show newest first."
+                        : "Showing newest first. Sort by member name."
+                    }
+                    label="Member"
+                    onSort={() => {
                       setSort((current) =>
                         current === "name" ? "recent" : "name",
                       );
                       resetMembershipPage();
                     }}
-                    type="button"
-                  >
-                    {tx("Member")}
-                    <span aria-hidden="true">
-                      {sort === "name" ? "↑" : "↓"}
-                    </span>
-                    <span className="sr-only">
-                      {sort === "name"
-                        ? tx("Sorted by member name. Show newest first.")
-                        : tx("Showing newest first. Sort by member name.")}
-                    </span>
-                  </button>
+                  />
                 </th>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
                   {" "}
@@ -1479,15 +1679,14 @@ export function MembershipsManager({
           </p>
         ) : null}
         {hasMore && nextAfter ? (
-          <div className="flex justify-center border-t border-slate-100 p-4">
+          <div className="flex justify-center border-t border-slate-100 px-4 py-4">
             <button
-              className="button"
+              className="inline-flex h-9 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm enabled:hover:bg-slate-50 disabled:opacity-40"
               disabled={paging}
               onClick={() => void loadMore()}
               type="button"
             >
-              {" "}
-              {tx("Load more memberships")}{" "}
+              {tx("Load more memberships")}
             </button>
           </div>
         ) : null}
@@ -1665,11 +1864,128 @@ export function MembershipsManager({
                   value={draftNote}
                 />
               </label>
+              {canRecordPayment ? (
+                <fieldset className="grid gap-3 rounded-xl border border-slate-200 p-4">
+                  <legend className="px-1 text-sm font-semibold text-slate-800">
+                    {tx("Member's money")}
+                  </legend>
+                  <p className="text-sm text-slate-600">
+                    {tx(
+                      "Collect the fee with this membership, or leave it unpaid.",
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-4 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        checked={collectFee}
+                        name="collect_fee"
+                        onChange={() => setCollectFee(true)}
+                        type="radio"
+                        value="yes"
+                      />
+                      {tx("Yes — record money from the member")}
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        checked={!collectFee}
+                        name="collect_fee"
+                        onChange={() => setCollectFee(false)}
+                        type="radio"
+                        value="no"
+                      />
+                      {tx("Leave unpaid for now.")}
+                    </label>
+                  </div>
+                  {collectFee ? (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <label className="field">
+                        {tx("Amount")}
+                        <DigitInput
+                          className="input"
+                          mode={{ kind: "decimal", scale: 2 }}
+                          name="fee_amount"
+                          onChange={(event) => {
+                            setFeeTouched(true);
+                            setFeeAmount(event.target.value);
+                          }}
+                          required
+                          value={feeAmountValue}
+                        />
+                      </label>
+                      <label className="field">
+                        {tx("Payment method")}
+                        <select
+                          className="input"
+                          name="fee_method"
+                          onChange={(event) =>
+                            setFeeMethod(event.target.value as PaymentMethod)
+                          }
+                          value={feeMethod}
+                        >
+                          {FEE_METHODS.map((method) => (
+                            <option key={method} value={method}>
+                              {tx(FEE_METHOD_LABELS[method])}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        {tx("Payment business date")}
+                        <input
+                          className="input"
+                          name="fee_business_date"
+                          onChange={(event) => setFeeDate(event.target.value)}
+                          required
+                          type="date"
+                          value={feeDate}
+                        />
+                      </label>
+                      <label className="field">
+                        {tx("Payment reference")}
+                        <input
+                          className="input"
+                          maxLength={100}
+                          name="fee_reference"
+                          onChange={(event) =>
+                            setFeeReference(event.target.value)
+                          }
+                          value={feeReference}
+                        />
+                      </label>
+                      <label className="field md:col-span-2">
+                        {tx("Description")}
+                        <input
+                          className="input"
+                          maxLength={255}
+                          name="fee_description"
+                          onChange={(event) => {
+                            setFeeDescriptionTouched(true);
+                            setFeeDescription(event.target.value);
+                          }}
+                          required
+                          value={feeDescriptionValue}
+                        />
+                      </label>
+                      {canApprovePayment && feeMethod === "CASH" ? (
+                        <div className="md:col-span-2">
+                          <CashSessionSelect
+                            collectionError={openSessions.error}
+                            currency={currency}
+                            label="Open cash session"
+                            pending={openSessions.pending}
+                            sessions={openSessions.sessions}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </fieldset>
+              ) : null}
             </div>
             <div className="sticky bottom-0 z-10 border-t border-slate-100 bg-white px-5 py-4 sm:px-6">
               {membershipFormError ? (
                 <p className="error mb-3" role="alert">
-                  {membershipFormError}
+                  {tx(membershipFormError)}
                 </p>
               ) : null}
               <div>

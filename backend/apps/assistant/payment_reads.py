@@ -78,6 +78,8 @@ def search_payments(call: ReadCall) -> dict[str, object]:
         purpose=str(query.get("purpose", "")),
         method=str(query.get("method", "")),
         business_date=query.get("business_date"),
+        search=str(query.get("search", "")),
+        sort=str(query.get("sort", "recent")),
         limit=int(query["limit"]),
         after=str(query.get("after", "")),
     )

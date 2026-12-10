@@ -8,8 +8,8 @@ export const financeEn = {
   "A code is assigned from the name.": "A code is assigned from the name.",
   "A receipt appears here after a payment is posted.":
     "A receipt appears here after a payment is posted.",
-  "A SKU is assigned from the name. Prices use two decimals, such as 12.50. Quantities use three, such as 1.000.":
-    "A SKU is assigned from the name. Prices use two decimals, such as 12.50. Quantities use three, such as 1.000.",
+  "A SKU is assigned from the name. Prices and quantities use two decimals, such as 12.50.":
+    "A SKU is assigned from the name. Prices and quantities use two decimals, such as 12.50.",
   "Add a category before creating a product.":
     "Add a category before creating a product.",
   "Add or remove?": "Add or remove?",
@@ -82,8 +82,8 @@ export const financeEn = {
   "Edit period": "Edit period",
   "Edit product": "Edit product",
   "Edit staff lines": "Edit staff lines",
-  "Enter how many units, such as 1.000. The movement type sets the direction.":
-    "Enter how many units, such as 1.000. The movement type sets the direction.",
+  "Enter how many units, such as 1.00. The movement type sets the direction.":
+    "Enter how many units, such as 1.00. The movement type sets the direction.",
   "Estimated total": "Estimated total",
   Expense: "Expense",
   "Expense ledger": "Expense ledger",
@@ -170,7 +170,7 @@ export const financeEn = {
   "No stock movements yet.": "No stock movements yet.",
   "Nothing is low on stock.": "Nothing is low on stock.",
   Number: "Number",
-  "On hand": "On hand",
+  "In stock": "In stock",
   "Open a session to start the register.":
     "Open a session to start the register.",
   "Open cash session": "Open cash session",
@@ -179,6 +179,7 @@ export const financeEn = {
   Out: "Out",
   "Page {page}": "Page {page}",
   Pagination: "Pagination",
+  "Paid by": "Paid by",
   "Partial return": "Partial return",
   "Past sales keep the name and the money.":
     "Past sales keep the name and the money.",
@@ -211,7 +212,6 @@ export const financeEn = {
     "Purchases, sales, damage, and manual corrections.",
   Purpose: "Purpose",
   Quantity: "Quantity",
-  "Quantity on hand": "Quantity on hand",
   Receipt: "Receipt",
   "Receipt evidence": "Receipt evidence",
   "Receipt print": "Receipt print",
@@ -298,7 +298,14 @@ export const financeEn = {
   "Session detail": "Session detail",
   Sold: "Sold",
   "Sold quantity": "Sold quantity",
+  "Sort by amount.": "Sort by amount.",
+  "Sort by date.": "Sort by date.",
+  "Sort by member name.": "Sort by member name.",
+  "Sorted by amount.": "Sorted by amount.",
+  "Sorted by date.": "Sorted by date.",
+  "Sorted by member name.": "Sorted by member name.",
   "Staff lines": "Staff lines",
+  "Still owed": "Still owed",
   "Stock returns": "Stock returns",
   Submit: "Submit",
   "Submit this draft for approval?": "Submit this draft for approval?",
@@ -395,8 +402,8 @@ export const financeMm = {
   "A code is assigned from the name.": "ကုဒ်ကို အမည်မှ သတ်မှတ်ပေးပါသည်။",
   "A receipt appears here after a payment is posted.":
     "ငွေပေးချေမှု စာရင်းသွင်းပြီးနောက် ပြေစာ ဤနေရာတွင် ပေါ်လာပါသည်။",
-  "A SKU is assigned from the name. Prices use two decimals, such as 12.50. Quantities use three, such as 1.000.":
-    "SKU ကို အမည်မှ သတ်မှတ်ပေးပါသည်။ စျေးနှုန်းတွင် ဒသမနှစ်လုံး သုံးပါ၊ ဥပမာ 12.50။ အရေအတွက်တွင် ဒသမသုံးလုံး သုံးပါ၊ ဥပမာ 1.000။",
+  "A SKU is assigned from the name. Prices and quantities use two decimals, such as 12.50.":
+    "SKU ကို အမည်မှ သတ်မှတ်ပေးပါသည်။ စျေးနှုန်းနှင့် အရေအတွက်တွင် ဒသမနှစ်လုံး သုံးပါ၊ ဥပမာ 12.50။",
   "Add a category before creating a product.":
     "ကုန်ပစ္စည်း မဖန်တီးမီ အမျိုးအစားတစ်ခု ထည့်ပါ။",
   "Add or remove?": "တိုးမည်လား၊ လျှော့မည်လား။",
@@ -471,8 +478,8 @@ export const financeMm = {
   "Edit period": "ကာလ ပြင်ရန်",
   "Edit product": "ကုန်ပစ္စည်း ပြင်ရန်",
   "Edit staff lines": "ဝန်ထမ်းစာရင်းများ ပြင်ရန်",
-  "Enter how many units, such as 1.000. The movement type sets the direction.":
-    "အရေအတွက်ကို ဒသမသုံးလုံးဖြင့် ထည့်ပါ၊ ဥပမာ 1.000။ ဦးတည်ချက်ကို အမျိုးအစားက သတ်မှတ်ပါသည်။",
+  "Enter how many units, such as 1.00. The movement type sets the direction.":
+    "အရေအတွက်ကို ဒသမနှစ်လုံးဖြင့် ထည့်ပါ၊ ဥပမာ 1.00။ ဦးတည်ချက်ကို အမျိုးအစားက သတ်မှတ်ပါသည်။",
   "Estimated total": "ခန့်မှန်းစုစုပေါင်း",
   Expense: "ကုန်ကျစရိတ်",
   "Expense ledger": "ကုန်ကျစရိတ်စာရင်း",
@@ -561,7 +568,7 @@ export const financeMm = {
   "No stock movements yet.": "ကုန်ကုန်ပစ္စည်းအဝင်အထွက် မရှိသေးပါ။",
   "Nothing is low on stock.": "လက်ကျန်နည်းသော ကုန်ပစ္စည်း မရှိပါ။",
   Number: "နံပါတ်",
-  "On hand": "လက်ကျန်",
+  "In stock": "စတော့",
   "Open a session to start the register.":
     "အရောင်းကောင်တာ စတင်ရန် ကာလတစ်ခု ဖွင့်ပါ။",
   "Open cash session": "ဖွင့်ထားသော ငွေသားကာလ",
@@ -570,6 +577,7 @@ export const financeMm = {
   Out: "ထွက်",
   "Page {page}": "စာမျက်နှာ {page}",
   Pagination: "စာမျက်နှာခွဲခြင်း",
+  "Paid by": "ပေးသူ",
   "Partial return": "တစ်စိတ်တစ်ပိုင်း ပြန်အပ်",
   "Past sales keep the name and the money.":
     "ယခင်အရောင်းတွင် အမည်နှင့် ငွေက ကျန်ပါသည်။",
@@ -602,7 +610,6 @@ export const financeMm = {
     "ဝယ်ယူမှု၊ အရောင်း၊ ပျက်စီးမှုနှင့် ကိုယ်တိုင်ပြင်ဆင်မှု။",
   Purpose: "ရည်ရွယ်ချက်",
   Quantity: "အရေအတွက်",
-  "Quantity on hand": "လက်ကျန်အရေအတွက်",
   Receipt: "ပြေစာ",
   "Receipt evidence": "ပြေစာအထောက်အထား",
   "Receipt print": "ပြေစာ ပုံနှိပ်ခြင်း",
@@ -689,7 +696,14 @@ export const financeMm = {
   "Session detail": "ကာလအသေးစိတ်",
   Sold: "ရောင်းပြီး",
   "Sold quantity": "ရောင်းပြီးအရေအတွက်",
+  "Sort by amount.": "ပမာဏအလိုက် စီရန်။",
+  "Sort by date.": "ရက်စွဲအလိုက် စီရန်။",
+  "Sort by member name.": "အမည်အလိုက် စီရန်။",
+  "Sorted by amount.": "ပမာဏအလိုက် စီထားသည်။",
+  "Sorted by date.": "ရက်စွဲအလိုက် စီထားသည်။",
+  "Sorted by member name.": "အမည်အလိုက် စီထားသည်။",
   "Staff lines": "ဝန်ထမ်းစာရင်းများ",
+  "Still owed": "ကျန်ငွေ",
   "Stock returns": "ကုန်လက်ကျန် ပြန်အပ်မှု",
   Submit: "တင်သွင်း",
   "Submit this draft for approval?": "ဤမူကြမ်းကို အတည်ပြုရန် တင်သွင်းမည်လား။",

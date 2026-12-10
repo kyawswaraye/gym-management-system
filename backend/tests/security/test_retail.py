@@ -135,7 +135,7 @@ def _product(
             "sale_price": price,
             "current_unit_cost": cost,
             "default_unit_cost": cost,
-            "low_stock_threshold": "0.000",
+            "low_stock_threshold": "0.00",
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY=_key("prd"),
@@ -169,7 +169,7 @@ def _sale_body(product_id: str, gym: Gym, **overrides: object) -> dict[str, obje
         "business_date": gym_today(gym).isoformat(),
         "payment_method": "CARD",
         "reference_number": "POS-1",
-        "lines": [{"product_id": product_id, "quantity": "1.250", "discount": "0.50"}],
+        "lines": [{"product_id": product_id, "quantity": "1.25", "discount": "0.50"}],
     }
     body.update(overrides)
     return body
@@ -243,7 +243,7 @@ def test_draft_totals_are_exact_and_clients_cannot_write_snapshots() -> None:
         headers,
         {
             **_sale_body(product_id, gym, payment_method="CARD"),
-            "lines": [{"product_id": product_id, "quantity": "1.250", "discount": "0.00"}],
+            "lines": [{"product_id": product_id, "quantity": "1.25", "discount": "0.00"}],
             "total_amount": "1.00",
             "gross_profit": "9.00",
             "status": "POSTED",
@@ -256,7 +256,7 @@ def test_draft_totals_are_exact_and_clients_cannot_write_snapshots() -> None:
         {
             "business_date": gym_today(gym).isoformat(),
             "payment_method": "CARD",
-            "lines": [{"product_id": product_id, "quantity": "1.250", "discount": "0.00"}],
+            "lines": [{"product_id": product_id, "quantity": "1.25", "discount": "0.00"}],
         },
     )
     assert created.status_code == 201, created.content
@@ -279,7 +279,7 @@ def test_draft_totals_are_exact_and_clients_cannot_write_snapshots() -> None:
         {
             "business_date": gym_today(gym).isoformat(),
             "payment_method": "CARD",
-            "lines": [{"product_id": product_id, "quantity": "1.000", "discount": "0.11"}],
+            "lines": [{"product_id": product_id, "quantity": "1.00", "discount": "0.11"}],
         },
     )
     assert too_much.status_code == 400
@@ -295,7 +295,7 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
     )
     manager, manager_headers = _staff(gym, "MANAGER", "rtlpost-manager@example.test", "Mina")
     product_id = _product(api, headers)
-    _open_stock(api, headers, gym, product_id, "6.250")
+    _open_stock(api, headers, gym, product_id, "6.25")
     member_id = _member(api, headers, gym)
     other_gym_api, other_gym, _other_owner, other_headers = _gym("RTLOTH")
     other_product = _product(other_gym_api, other_headers, sku="OTHER-1")
@@ -463,7 +463,7 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
         )
         assert movements.count() == 1
         movement = movements.get()
-        assert movement.quantity == Decimal("-1.250")
+        assert movement.quantity == Decimal("-1.25")
         assert movement.unit_cost_snapshot == Decimal("4.00")
         assert movement.retail_sale_line_id is not None
         assert (
@@ -482,14 +482,14 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
         )
         assert cash_in.count() == 2
         product = api.get(f"/api/v1/products/{product_id}/", **headers)
-    assert product.json()["data"]["sold_quantity"] == "5.000"
+    assert product.json()["data"]["sold_quantity"] == "5.00"
     assert product.json()["data"]["revenue"] == "48.00"
-    assert product.json()["data"]["quantity_on_hand"] == "1.250"
+    assert product.json()["data"]["quantity_on_hand"] == "1.25"
 
     daily = api.get(f"/api/v1/sales/daily/?date={gym_today(gym).isoformat()}", **headers)
     assert daily.status_code == 200, daily.content
     report = daily.json()["data"]
-    assert report["product_quantity"] == "5.000"
+    assert report["product_quantity"] == "5.00"
     assert report["product_revenue"] == "48.00"
     assert report["product_cogs"] == "20.00"
     assert report["product_gross_profit"] == "28.00"
@@ -531,7 +531,7 @@ def test_reject_and_cancel_create_no_effects_and_idempotency_is_stable() -> None
     api, gym, _owner, headers = _gym("RTLRJT")
     _manager, manager_headers = _staff(gym, "MANAGER", "rtlrjt-manager@example.test", "Mina")
     product_id = _product(api, headers)
-    _open_stock(api, headers, gym, product_id, "2.000")
+    _open_stock(api, headers, gym, product_id, "2.00")
     created = _create(api, headers, _sale_body(product_id, gym))
     sale_id = created.json()["data"]["id"]
     assert _command(api, headers, sale_id, "submit").status_code == 200
@@ -583,7 +583,7 @@ def test_stale_price_inactive_product_and_manual_sale_forgery_are_denied() -> No
     api, gym, owner, headers = _gym("RTLSTALE")
     _manager, manager_headers = _staff(gym, "MANAGER", "rtlstale-manager@example.test", "Mina")
     product_id = _product(api, headers)
-    _open_stock(api, headers, gym, product_id, "3.000")
+    _open_stock(api, headers, gym, product_id, "3.00")
     created = _create(api, headers, _sale_body(product_id, gym, payment_method="CARD"))
     sale_id = created.json()["data"]["id"]
     assert _command(api, headers, sale_id, "submit").status_code == 200
@@ -650,7 +650,7 @@ def test_stale_price_inactive_product_and_manual_sale_forgery_are_denied() -> No
         "/api/v1/stock-movements/adjust/",
         {
             "product_id": product_id,
-            "quantity": "-1.000",
+            "quantity": "-1.00",
             "movement_type": "SALE",
             "business_date": gym_today(gym).isoformat(),
             "reason": "Forged",
@@ -669,8 +669,8 @@ def test_concurrent_approve_reject_and_last_item_sales() -> None:
     manager, _manager_headers = _staff(gym, "MANAGER", "rtlrace-manager@example.test", "Mina")
     race_product = _product(api, headers, sku="RACE-1")
     last_product = _product(api, headers, sku="LAST-1")
-    _open_stock(api, headers, gym, race_product, "5.000")
-    _open_stock(api, headers, gym, last_product, "1.000")
+    _open_stock(api, headers, gym, race_product, "5.00")
+    _open_stock(api, headers, gym, last_product, "1.00")
 
     def pending(product_id: str) -> str:
         created = _create(
@@ -680,7 +680,7 @@ def test_concurrent_approve_reject_and_last_item_sales() -> None:
                 product_id,
                 gym,
                 payment_method="CARD",
-                lines=[{"product_id": product_id, "quantity": "1.000", "discount": "0.00"}],
+                lines=[{"product_id": product_id, "quantity": "1.00", "discount": "0.00"}],
             ),
         )
         assert created.status_code == 201, created.content
@@ -770,4 +770,4 @@ def test_concurrent_approve_reject_and_last_item_sales() -> None:
         quantities = list(
             StockMovement.objects.filter(product_id=last_product).values_list("quantity", flat=True)
         )
-        assert sum(quantities, Decimal("0")) == Decimal("0.000")
+        assert sum(quantities, Decimal("0")) == Decimal("0.00")

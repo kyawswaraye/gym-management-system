@@ -185,7 +185,7 @@ def _posted_card_sale(
         product_id,
         gym,
         payment_method="CARD",
-        lines=[{"product_id": product_id, "quantity": "1.000", "discount": "0.00"}],
+        lines=[{"product_id": product_id, "quantity": "1.00", "discount": "0.00"}],
     )
     if business_date is not None:
         body["business_date"] = business_date
@@ -631,7 +631,7 @@ def test_retail_card_void_reconciles_same_day_and_later_day() -> None:
         gym, "RECEPTIONIST", "void8b5-reception@example.test", "Ren"
     )
     product_id = _product(api, headers, sku="CARD-1")
-    _open_stock(api, headers, gym, product_id, "5.000")
+    _open_stock(api, headers, gym, product_id, "5.00")
     yesterday = (gym_today(gym) - timedelta(days=1)).isoformat()
     later = _posted_card_sale(
         api, headers, manager_headers, gym, product_id, business_date=yesterday
@@ -668,7 +668,7 @@ def test_retail_card_void_reconciles_same_day_and_later_day() -> None:
     assert later_body["cash_transaction"] is None
     assert len(later_body["stock_movements"]) == 1
     assert later_body["stock_movements"][0]["movement_type"] == "SALE_RETURN"
-    assert later_body["stock_movements"][0]["quantity"] == "1.000"
+    assert later_body["stock_movements"][0]["quantity"] == "1.00"
     replay = _void_sale(
         api,
         accountant_headers,
@@ -687,22 +687,22 @@ def test_retail_card_void_reconciles_same_day_and_later_day() -> None:
     assert correction_day.status_code == 200, correction_day.content
     original_report = original_day.json()["data"]
     correction_report = correction_day.json()["data"]
-    assert original_report["product_quantity"] == "1.000"
+    assert original_report["product_quantity"] == "1.00"
     assert original_report["product_revenue"] == "10.00"
     assert original_report["product_cogs"] == "4.00"
     assert original_report["product_gross_profit"] == "6.00"
     assert original_report["product_total"] == "10.00"
-    assert correction_report["product_quantity"] == "-1.000"
+    assert correction_report["product_quantity"] == "-1.00"
     assert correction_report["product_revenue"] == "-10.00"
     assert correction_report["product_cogs"] == "-4.00"
     assert correction_report["product_gross_profit"] == "-6.00"
     assert correction_report["product_total"] == "-10.00"
     product = api.get(f"/api/v1/products/{product_id}/", **headers)
-    assert product.json()["data"]["sold_quantity"] == "0.000"
+    assert product.json()["data"]["sold_quantity"] == "0.00"
     assert product.json()["data"]["revenue"] == "0.00"
     assert product.json()["data"]["cost_of_goods_sold"] == "0.00"
     assert product.json()["data"]["gross_profit"] == "0.00"
-    assert product.json()["data"]["quantity_on_hand"] == "5.000"
+    assert product.json()["data"]["quantity_on_hand"] == "5.00"
     payment_id = later_body["original_payment"]["id"]
     blocked = api.post(
         f"/api/v1/payments/{payment_id}/void/",
@@ -739,7 +739,7 @@ def test_retail_card_void_reconciles_same_day_and_later_day() -> None:
         "/api/v1/stock-movements/adjust/",
         {
             "product_id": product_id,
-            "quantity": "1.000",
+            "quantity": "1.00",
             "movement_type": "SALE_RETURN",
             "business_date": gym_today(gym).isoformat(),
             "reason": "Forged return",
@@ -769,7 +769,7 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
     api, gym, owner, headers = _retail_gym("VOID8B6")
     _manager, manager_headers = _staff(gym, "MANAGER", "void8b6-manager@example.test", "Mina")
     product_id = _product(api, headers, sku="CASH-1", price="10.00", cost="4.00")
-    _open_stock(api, headers, gym, product_id, "1.000")
+    _open_stock(api, headers, gym, product_id, "1.00")
     session_id = _retail_till(api, headers, gym, "FRONT")
     created = _create_sale(
         api,
@@ -778,7 +778,7 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
             product_id,
             gym,
             payment_method="CASH",
-            lines=[{"product_id": product_id, "quantity": "1.000", "discount": "0.00"}],
+            lines=[{"product_id": product_id, "quantity": "1.00", "discount": "0.00"}],
         ),
     )
     assert created.status_code == 201, created.content
@@ -815,8 +815,8 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
     assert movement["amount"] == "10.00"
     assert movement["cash_session_id"] == destination
     product = api.get(f"/api/v1/products/{product_id}/", **headers)
-    assert product.json()["data"]["quantity_on_hand"] == "1.000"
-    assert product.json()["data"]["sold_quantity"] == "0.000"
+    assert product.json()["data"]["quantity_on_hand"] == "1.00"
+    assert product.json()["data"]["sold_quantity"] == "0.00"
     same_day = api.get(f"/api/v1/sales/daily/?date={gym_today(gym).isoformat()}", **headers)
     assert same_day.json()["data"]["product_revenue"] == "0.00"
     assert same_day.json()["data"]["product_total"] == "0.00"
@@ -846,7 +846,7 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
         assert cursor.fetchone() == (False, False, False, False)
 
     race_product = _product(api, headers, sku="RACE-1")
-    _open_stock(api, headers, gym, race_product, "1.000")
+    _open_stock(api, headers, gym, race_product, "1.00")
     race_sale = _posted_card_sale(api, headers, manager_headers, gym, race_product)
     barrier = Barrier(2, timeout=20)
 
@@ -884,7 +884,7 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
                     actor=owner,
                     fields={
                         "product_id": race_product,
-                        "quantity": "-1.000",
+                        "quantity": "-1.00",
                         "movement_type": "DAMAGE",
                         "business_date": gym_today(gym),
                         "reason": "Broken during the race",
@@ -915,7 +915,7 @@ def test_retail_cash_void_restores_stock_and_rejects_incomplete_sql() -> None:
         assert RetailSale.objects.get(id=race_sale).status == "VOID"
     assert "void" in outcomes
 
-    _open_stock(api, headers, gym, race_product, "1.000")
+    _open_stock(api, headers, gym, race_product, "1.00")
     fresh = _posted_card_sale(api, headers, manager_headers, gym, race_product)
     with pytest.raises(DatabaseError, match=r"retail_posting|stock_guard"):
         with transaction.atomic():

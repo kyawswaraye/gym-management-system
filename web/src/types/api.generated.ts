@@ -4271,6 +4271,8 @@ export interface components {
       occurred_at: string;
       description: string;
       reason: string;
+      readonly payer_name: string;
+      readonly payer_number: string;
       /** Format: uuid */
       reversal_of_id: string | null;
       /** Format: uuid */
@@ -5466,6 +5468,7 @@ export interface components {
       /** Format: uuid */
       linked_user_id: string | null;
       readonly is_pt_client: boolean;
+      readonly deletable: boolean;
       authz_version: number;
       status: components["schemas"]["MemberStatusEnum"];
       /** Format: date-time */
@@ -7652,6 +7655,8 @@ export interface components {
       id: string;
       /** Format: uuid */
       member_id: string | null;
+      member_name: string;
+      member_number: string;
       /** Format: date */
       business_date: string;
       currency: string;
@@ -11157,6 +11162,12 @@ export interface operations {
          */
         direction?: "IN" | "OUT";
         limit?: number;
+        search?: string;
+        /**
+         * @description * `recent` - recent
+         *     * `amount` - amount
+         */
+        sort?: "recent" | "amount";
         /**
          * @description * `PAYMENT` - Payment
          *     * `EXPENSE` - Expense
@@ -17084,6 +17095,7 @@ export interface operations {
          */
         payment_status?:
           "UNPAID" | "PARTIAL" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
+        search?: string;
         /**
          * @description * `recent` - recent
          *     * `name` - name
@@ -17842,6 +17854,13 @@ export interface operations {
          *     * `OTHER` - Other
          */
         purpose?: "MEMBERSHIP" | "PT" | "PRODUCT" | "CLASS" | "OTHER";
+        search?: string;
+        /**
+         * @description * `recent` - recent
+         *     * `name` - name
+         *     * `amount` - amount
+         */
+        sort?: "recent" | "name" | "amount";
         /**
          * @description * `DRAFT` - Draft
          *     * `PENDING_APPROVAL` - Pending Approval
@@ -19551,6 +19570,7 @@ export interface operations {
         after?: string;
         limit?: number;
         member_id?: string;
+        search?: string;
         service_date_from?: string;
         service_date_to?: string;
         /**
@@ -20276,6 +20296,7 @@ export interface operations {
         limit?: number;
         member?: string;
         payment?: string;
+        search?: string;
         /**
          * @description * `ISSUED` - Issued
          *     * `VOID` - Void
@@ -21691,6 +21712,7 @@ export interface operations {
         business_date?: string;
         limit?: number;
         member?: string;
+        search?: string;
         /**
          * @description * `DRAFT` - Draft
          *     * `PENDING_APPROVAL` - Pending Approval

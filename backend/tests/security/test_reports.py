@@ -343,7 +343,7 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
         desk,
         manager,
         product_id=protein,
-        quantity="2.000",
+        quantity="2.00",
         day="2026-10-01",
         reference="RPT-KEEP",
         price_body={},
@@ -353,7 +353,7 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
         desk,
         manager,
         product_id=shaker,
-        quantity="1.000",
+        quantity="1.00",
         day="2026-10-01",
         reference="RPT-VOID",
         price_body={},
@@ -366,7 +366,7 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
         {
             "reason": "One back",
             "business_date": "2026-10-02",
-            "lines": [{"line_id": line_id, "quantity": "1.000"}],
+            "lines": [{"line_id": line_id, "quantity": "1.00"}],
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY="rpt-retail-return01",
@@ -419,7 +419,7 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
     assert october_first["class_revenue"] == "30.00"
     assert october_first["product_revenue"] == "25.00"
     assert october_first["total_revenue"] == "55.00"
-    assert october_first["product_quantity"] == "3.000"
+    assert october_first["product_quantity"] == "3.00"
     assert october_first["product_cogs"] == "9.00"
     assert october_first["product_gross_profit"] == "16.00"
     assert october_first["total_expenses"] == "45.00"
@@ -434,7 +434,7 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
     assert october_second["class_revenue"] == "-30.00"
     assert october_second["product_revenue"] == "-10.00"
     assert october_second["total_revenue"] == "-40.00"
-    assert october_second["product_quantity"] == "-1.000"
+    assert october_second["product_quantity"] == "-1.00"
     assert october_second["product_cogs"] == "-4.00"
     assert october_second["product_gross_profit"] == "-6.00"
     assert october_second["total_expenses"] == "107.00"
@@ -447,20 +447,20 @@ def test_period_reports_reconcile_corrections_and_stay_query_bounded(
     assert october_third["expired_memberships"] == 1
     october_fourth = _row(monthly, "2026-10-04")
     assert october_fourth["product_revenue"] == "-5.00"
-    assert october_fourth["product_quantity"] == "-1.000"
+    assert october_fourth["product_quantity"] == "-1.00"
     assert october_fourth["product_cogs"] == "-1.00"
     assert october_fourth["product_gross_profit"] == "-4.00"
     blank = _row(monthly, "2026-10-05")
     assert blank["total_revenue"] == "0.00"
     assert blank["total_expenses"] == "0.00"
-    assert blank["product_quantity"] == "0.000"
+    assert blank["product_quantity"] == "0.00"
     assert blank["check_ins"] == 0
 
     totals = monthly["totals"]
     assert totals["total_revenue"] == "10.00"
     assert totals["class_revenue"] == "0.00"
     assert totals["product_revenue"] == "10.00"
-    assert totals["product_quantity"] == "1.000"
+    assert totals["product_quantity"] == "1.00"
     assert totals["product_cogs"] == "4.00"
     assert totals["product_gross_profit"] == "6.00"
     assert totals["total_expenses"] == "147.00"

@@ -113,6 +113,7 @@ export type SaleListQuery = TrainerListQuery & {
   trainer_staff_profile_id?: string;
   service_date_from?: string;
   service_date_to?: string;
+  search?: string;
 };
 export type BookingListQuery = TrainerListQuery & {
   status?: string;

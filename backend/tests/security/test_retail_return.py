@@ -123,31 +123,31 @@ def test_repeated_returns_allocate_remainders_and_block_void(
     )
     _desk, desk_headers = _staff(gym, "RECEPTIONIST", "ret8c1-desk@example.test", "Rex")
     product_id = _product(api, headers, sku="RET-ALLOC", price="10.00", cost="0.05")
-    _open_stock(api, headers, gym, product_id, "5.000")
+    _open_stock(api, headers, gym, product_id, "5.00")
     sale_id, line_id = _post_sale(
         api,
         headers,
         manager_headers,
         gym,
         product_id,
-        [{"product_id": product_id, "quantity": "3.000", "discount": "20.00"}],
+        [{"product_id": product_id, "quantity": "3.00", "discount": "20.00"}],
     )
     detail = api.get(f"/api/v1/retail-sales/{sale_id}/", **headers)
     assert detail.status_code == 200, detail.content
     assert detail.json()["data"]["returned_amount"] == "0.00"
     assert detail.json()["data"]["return_count"] == 0
-    assert detail.json()["data"]["lines"][0]["remaining_quantity"] == "3.000"
+    assert detail.json()["data"]["lines"][0]["remaining_quantity"] == "3.00"
 
     denied = _return(
         api,
         desk_headers,
         sale_id,
-        {"reason": "Desk", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Desk", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
     )
     assert denied.status_code == 403
     missing_key = api.post(
         f"/api/v1/retail-sales/{sale_id}/return/",
-        {"reason": "No key", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "No key", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
         format="json",
         **headers,
     )
@@ -159,8 +159,8 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         {
             "reason": "Twice",
             "lines": [
-                {"line_id": line_id, "quantity": "1.000"},
-                {"line_id": line_id, "quantity": "1.000"},
+                {"line_id": line_id, "quantity": "1.00"},
+                {"line_id": line_id, "quantity": "1.00"},
             ],
         },
     )
@@ -169,7 +169,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         api,
         headers,
         sale_id,
-        {"reason": "Wrong line", "lines": [{"line_id": str(uuid4()), "quantity": "1.000"}]},
+        {"reason": "Wrong line", "lines": [{"line_id": str(uuid4()), "quantity": "1.00"}]},
     )
     assert other_line.status_code == 400
     with_session = _return(
@@ -179,7 +179,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         {
             "reason": "Card session",
             "cash_session_id": str(uuid4()),
-            "lines": [{"line_id": line_id, "quantity": "1.000"}],
+            "lines": [{"line_id": line_id, "quantity": "1.00"}],
         },
     )
     assert with_session.status_code == 400
@@ -192,7 +192,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
             api,
             accountant_headers,
             sale_id,
-            {"reason": f"Slice {step}", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+            {"reason": f"Slice {step}", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
             key=key if step == 0 else None,
         )
         assert response.status_code == 200, response.content
@@ -202,7 +202,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         api,
         accountant_headers,
         sale_id,
-        {"reason": "Slice 0", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Slice 0", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
         key=key,
     )
     assert replay.content == responses[0].content
@@ -210,7 +210,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         api,
         accountant_headers,
         sale_id,
-        {"reason": "Different", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Different", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
         key=key,
     )
     assert conflict.status_code == 409
@@ -223,7 +223,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
     assert costs == ["0.05", "0.05", "0.05"]
     assert profits == ["3.28", "3.29", "3.28"]
     assert slices[-1]["retail_sale"]["status"] == "POSTED"
-    assert slices[-1]["retail_sale"]["lines"][0]["remaining_quantity"] == "0.000"
+    assert slices[-1]["retail_sale"]["lines"][0]["remaining_quantity"] == "0.00"
     assert slices[-1]["retail_sale"]["returned_amount"] == "10.00"
     assert slices[-1]["retail_sale"]["return_count"] == 3
     assert slices[0]["refund_payment"]["entry_type"] == "REFUND"
@@ -234,20 +234,20 @@ def test_repeated_returns_allocate_remainders_and_block_void(
     assert slices[0]["refund_payment"]["reversal_payment_id"] is None
     assert slices[0]["correction_receipt"]["status"] == "ISSUED"
     assert slices[0]["cash_transaction"] is None
-    assert slices[0]["stock_movements"][0]["quantity"] == "1.000"
+    assert slices[0]["stock_movements"][0]["quantity"] == "1.00"
     assert slices[0]["stock_movements"][0]["movement_type"] == "SALE_RETURN"
 
     listed = api.get("/api/v1/retail-sales/?status=POSTED", **headers)
     assert listed.status_code == 200, listed.content
     listed_sale = next(row for row in listed.json()["data"] if row["id"] == sale_id)
     assert listed_sale["returned_amount"] == "10.00"
-    assert listed_sale["lines"][0]["returned_quantity"] == "3.000"
+    assert listed_sale["lines"][0]["returned_quantity"] == "3.00"
 
     again = _return(
         api,
         headers,
         sale_id,
-        {"reason": "Too much", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Too much", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
     )
     assert again.status_code == 409
     voided = api.post(
@@ -286,24 +286,24 @@ def test_repeated_returns_allocate_remainders_and_block_void(
     report = api.get(f"/api/v1/sales/daily/?date={gym_today(gym).isoformat()}", **headers)
     assert report.status_code == 200, report.content
     body = report.json()["data"]
-    assert body["product_quantity"] == "0.000"
+    assert body["product_quantity"] == "0.00"
     assert body["product_revenue"] == "0.00"
     assert body["product_cogs"] == "0.00"
     assert body["product_gross_profit"] == "0.00"
     assert body["product_total"] == "0.00"
     product = api.get(f"/api/v1/products/{product_id}/", **headers)
-    assert product.json()["data"]["sold_quantity"] == "0.000"
+    assert product.json()["data"]["sold_quantity"] == "0.00"
     assert product.json()["data"]["revenue"] == "0.00"
     assert product.json()["data"]["cost_of_goods_sold"] == "0.00"
     assert product.json()["data"]["gross_profit"] == "0.00"
-    assert product.json()["data"]["quantity_on_hand"] == "5.000"
+    assert product.json()["data"]["quantity_on_hand"] == "5.00"
 
     other_api, other_gym, _other_owner, other_headers = _gym("RET8C1B")
     hidden = _return(
         other_api,
         other_headers,
         sale_id,
-        {"reason": "Other gym", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Other gym", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
     )
     assert hidden.status_code == 404
     with transaction.atomic(), connection.cursor() as cursor:
@@ -352,7 +352,7 @@ def test_repeated_returns_allocate_remainders_and_block_void(
         api,
         headers,
         sale_id,
-        {"reason": "Revoked", "lines": [{"line_id": line_id, "quantity": "1.000"}]},
+        {"reason": "Revoked", "lines": [{"line_id": line_id, "quantity": "1.00"}]},
     )
     assert live.status_code == 403
     del owner
@@ -363,7 +363,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
     api, gym, owner, headers = _gym("RET8C2")
     _manager, manager_headers = _staff(gym, "MANAGER", "ret8c2-manager@example.test", "Mia")
     product_id = _product(api, headers, sku="RET-CASH", price="4.00", cost="1.00")
-    _open_stock(api, headers, gym, product_id, "4.000")
+    _open_stock(api, headers, gym, product_id, "4.00")
     original = _open_till(api, headers, gym, "RET-A")
     cash_sale, cash_line = _post_sale(
         api,
@@ -371,7 +371,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         manager_headers,
         gym,
         product_id,
-        [{"product_id": product_id, "quantity": "1.000", "discount": "0.00"}],
+        [{"product_id": product_id, "quantity": "1.00", "discount": "0.00"}],
         method="CASH",
         cash_session_id=original,
         reference="POS-CASH",
@@ -382,7 +382,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         api,
         headers,
         cash_sale,
-        {"reason": "No till", "lines": [{"line_id": cash_line, "quantity": "1.000"}]},
+        {"reason": "No till", "lines": [{"line_id": cash_line, "quantity": "1.00"}]},
     )
     assert missing_session.status_code == 400
     returned = _return(
@@ -392,7 +392,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         {
             "reason": "Cash back",
             "cash_session_id": destination,
-            "lines": [{"line_id": cash_line, "quantity": "1.000"}],
+            "lines": [{"line_id": cash_line, "quantity": "1.00"}],
         },
     )
     assert returned.status_code == 200, returned.content
@@ -410,14 +410,14 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
 
     yesterday = (gym_today(gym) - timedelta(days=1)).isoformat()
     dated_product = _product(api, headers, sku="RET-DATE", price="10.00", cost="4.00")
-    _open_stock(api, headers, gym, dated_product, "2.000")
+    _open_stock(api, headers, gym, dated_product, "2.00")
     dated_sale, dated_line = _post_sale(
         api,
         headers,
         manager_headers,
         gym,
         dated_product,
-        [{"product_id": dated_product, "quantity": "1.000", "discount": "0.00"}],
+        [{"product_id": dated_product, "quantity": "1.00", "discount": "0.00"}],
         business_date=yesterday,
         reference="POS-DATE",
     )
@@ -425,7 +425,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         api,
         headers,
         dated_sale,
-        {"reason": "Next day", "lines": [{"line_id": dated_line, "quantity": "1.000"}]},
+        {"reason": "Next day", "lines": [{"line_id": dated_line, "quantity": "1.00"}]},
     )
     assert dated.status_code == 200, dated.content
     original_day = api.get(f"/api/v1/sales/daily/?date={yesterday}", **headers)
@@ -434,19 +434,19 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
     assert original_day.json()["data"]["product_total"] == "10.00"
     assert correction_day.json()["data"]["product_revenue"] == "-10.00"
     assert correction_day.json()["data"]["product_total"] == "-10.00"
-    assert correction_day.json()["data"]["product_quantity"] == "-1.000"
+    assert correction_day.json()["data"]["product_quantity"] == "-1.00"
     assert correction_day.json()["data"]["product_cogs"] == "-4.00"
     assert correction_day.json()["data"]["product_gross_profit"] == "-6.00"
 
     zero_product = _product(api, headers, sku="RET-ZERO", price="0.01", cost="0.01")
-    _open_stock(api, headers, gym, zero_product, "3.000")
+    _open_stock(api, headers, gym, zero_product, "3.00")
     zero_sale, zero_line = _post_sale(
         api,
         headers,
         manager_headers,
         gym,
         zero_product,
-        [{"product_id": zero_product, "quantity": "3.000", "discount": "0.02"}],
+        [{"product_id": zero_product, "quantity": "3.00", "discount": "0.02"}],
         reference="POS-ZERO",
     )
     rejected_session = _return(
@@ -456,7 +456,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         {
             "reason": "No money",
             "cash_session_id": destination,
-            "lines": [{"line_id": zero_line, "quantity": "1.000"}],
+            "lines": [{"line_id": zero_line, "quantity": "1.00"}],
         },
     )
     assert rejected_session.status_code == 400
@@ -464,7 +464,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
         api,
         headers,
         zero_sale,
-        {"reason": "No money", "lines": [{"line_id": zero_line, "quantity": "1.000"}]},
+        {"reason": "No money", "lines": [{"line_id": zero_line, "quantity": "1.00"}]},
     )
     assert zero.status_code == 200, zero.content
     assert zero.json()["data"]["retail_return"]["refund_amount"] == "0.00"
@@ -472,17 +472,17 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
     assert zero.json()["data"]["refund_payment"] is None
     assert zero.json()["data"]["correction_receipt"] is None
     assert zero.json()["data"]["cash_transaction"] is None
-    assert zero.json()["data"]["stock_movements"][0]["quantity"] == "1.000"
+    assert zero.json()["data"]["stock_movements"][0]["quantity"] == "1.00"
 
     rollback_product = _product(api, headers, sku="RET-ROLL", price="4.00", cost="1.00")
-    _open_stock(api, headers, gym, rollback_product, "1.000")
+    _open_stock(api, headers, gym, rollback_product, "1.00")
     rollback_sale, rollback_line = _post_sale(
         api,
         headers,
         manager_headers,
         gym,
         rollback_product,
-        [{"product_id": rollback_product, "quantity": "1.000", "discount": "0.00"}],
+        [{"product_id": rollback_product, "quantity": "1.00", "discount": "0.00"}],
         reference="POS-ROLL",
     )
     with pytest.raises(RuntimeError, match="rollback"):
@@ -495,7 +495,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
                 reason="Rolled back",
                 business_date=None,
                 cash_session_id=None,
-                lines=[{"line_id": rollback_line, "quantity": Decimal("1.000")}],
+                lines=[{"line_id": rollback_line, "quantity": Decimal("1.00")}],
                 request_id="req_rollback",
                 ip_address=None,
                 user_agent="",
@@ -519,7 +519,7 @@ def test_cash_and_zero_refunds_correct_stock_reports_and_roll_back() -> None:
                 reason="No finance",
                 business_date=None,
                 cash_session_id=None,
-                lines=[{"line_id": uuid4(), "quantity": Decimal("1.000")}],
+                lines=[{"line_id": uuid4(), "quantity": Decimal("1.00")}],
                 request_id="req_entitlement",
                 ip_address=None,
                 user_agent="",
@@ -544,14 +544,14 @@ def test_concurrent_returns_serialize_on_the_sale() -> None:
     api, gym, owner, headers = _gym("RET8C3")
     manager, manager_headers = _staff(gym, "MANAGER", "ret8c3-manager@example.test", "Mia")
     product_id = _product(api, headers, sku="RET-RACE", price="10.00", cost="1.00")
-    _open_stock(api, headers, gym, product_id, "6.000")
+    _open_stock(api, headers, gym, product_id, "6.00")
     sale_id, line_id = _post_sale(
         api,
         headers,
         manager_headers,
         gym,
         product_id,
-        [{"product_id": product_id, "quantity": "3.000", "discount": "20.00"}],
+        [{"product_id": product_id, "quantity": "3.00", "discount": "20.00"}],
     )
     over_sale, over_line = _post_sale(
         api,
@@ -559,7 +559,7 @@ def test_concurrent_returns_serialize_on_the_sale() -> None:
         manager_headers,
         gym,
         product_id,
-        [{"product_id": product_id, "quantity": "3.000", "discount": "20.00"}],
+        [{"product_id": product_id, "quantity": "3.00", "discount": "20.00"}],
         reference="POS-OVER",
     )
     barrier = Barrier(2, timeout=20)
@@ -590,7 +590,7 @@ def test_concurrent_returns_serialize_on_the_sale() -> None:
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         outcomes = sorted(
-            future.result() for future in (pool.submit(once, "1.000"), pool.submit(once, "1.000"))
+            future.result() for future in (pool.submit(once, "1.00"), pool.submit(once, "1.00"))
         )
     assert outcomes == ["3.33", "3.34"]
 
@@ -609,7 +609,7 @@ def test_concurrent_returns_serialize_on_the_sale() -> None:
                     reason="Too much",
                     business_date=None,
                     cash_session_id=None,
-                    lines=[{"line_id": over_line, "quantity": Decimal("2.000")}],
+                    lines=[{"line_id": over_line, "quantity": Decimal("2.00")}],
                     request_id=f"req_{uuid4().hex}",
                     ip_address=None,
                     user_agent="",
@@ -628,5 +628,5 @@ def test_concurrent_returns_serialize_on_the_sale() -> None:
         taken = StockMovement.objects.filter(
             gym_id=gym.id, retail_sale_line_id=over_line, movement_type="SALE_RETURN"
         ).aggregate(total=Sum("quantity"))
-        assert taken["total"] == Decimal("2.000")
+        assert taken["total"] == Decimal("2.00")
         assert RetailSale.objects.get(id=sale_id).status == "POSTED"

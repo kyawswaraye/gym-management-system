@@ -55,10 +55,10 @@ function product(): Product {
     sale_price: "0.10",
     current_unit_cost: "0.04",
     default_unit_cost: "0.04",
-    low_stock_threshold: "1.000",
+    low_stock_threshold: "1.00",
     image_asset_id: null,
-    quantity_on_hand: "10.000",
-    sold_quantity: "0.000",
+    quantity_on_hand: "10.00",
+    sold_quantity: "0.00",
     revenue: "0.00",
     cost_of_goods_sold: "0.00",
     gross_profit: "0.00",
@@ -75,6 +75,8 @@ function sale(overrides: Partial<RetailSale> = {}): RetailSale {
   return {
     id: SALE_ID,
     member_id: null,
+    member_name: "",
+    member_number: "",
     business_date: "2026-10-18",
     currency: "THB",
     payment_method: "CASH",
@@ -113,9 +115,9 @@ function sale(overrides: Partial<RetailSale> = {}): RetailSale {
       {
         id: "55555555-5555-4555-8555-555555555555",
         product_id: PRODUCT_ID,
-        quantity: "1.250",
-        returned_quantity: "0.000",
-        remaining_quantity: "1.250",
+        quantity: "1.25",
+        returned_quantity: "0.00",
+        remaining_quantity: "1.25",
         discount: "0.00",
         sku: "WATER",
         product_name: "Water",
@@ -325,7 +327,7 @@ describe("retail sales", () => {
       await screen.findByText(/Selected product: WATER — Royal-D/),
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue(
-      "1.000",
+      "1.00",
     );
     expect(createRetailSale).not.toHaveBeenCalled();
     expect(search).toHaveValue("");
@@ -451,7 +453,7 @@ describe("retail sales", () => {
           id: "99999999-9999-4999-8999-999999999999",
           retail_sale_line_id: "55555555-5555-4555-8555-555555555555",
           product_id: PRODUCT_ID,
-          quantity: "1.250",
+          quantity: "1.25",
           movement_type: "SALE_RETURN",
           unit_cost_snapshot: "0.04",
           business_date: "2026-10-18",
@@ -501,9 +503,9 @@ describe("retail sales", () => {
         {
           id: "55555555-5555-4555-8555-555555555555",
           product_id: PRODUCT_ID,
-          quantity: "1.250",
-          returned_quantity: "0.000",
-          remaining_quantity: "1.250",
+          quantity: "1.25",
+          returned_quantity: "0.00",
+          remaining_quantity: "1.25",
           discount: "0.00",
           sku: "WATER",
           product_name: "Water",
@@ -516,9 +518,9 @@ describe("retail sales", () => {
         {
           id: "66666666-6666-4666-8666-666666666666",
           product_id: PRODUCT_ID,
-          quantity: "1.000",
-          returned_quantity: "1.000",
-          remaining_quantity: "0.000",
+          quantity: "1.00",
+          returned_quantity: "1.00",
+          remaining_quantity: "0.00",
           discount: "0.00",
           sku: "TOWEL",
           product_name: "Towel",
@@ -542,8 +544,8 @@ describe("retail sales", () => {
       lines: [
         {
           ...posted.lines[0]!,
-          returned_quantity: "1.000",
-          remaining_quantity: "0.250",
+          returned_quantity: "1.00",
+          remaining_quantity: "0.25",
         },
         posted.lines[1]!,
       ],
@@ -574,10 +576,10 @@ describe("retail sales", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Partial return" }));
     expect(
-      screen.getByText("Sold 1.250, returned 0.000, remaining 1.250"),
+      screen.getByText("Sold 1.25, returned 0.00, remaining 1.25"),
     ).toBeVisible();
     expect(
-      screen.getByText("Sold 1.000, returned 1.000, remaining 0.000"),
+      screen.getByText("Sold 1.00, returned 1.00, remaining 0.00"),
     ).toBeVisible();
     expect(
       screen.queryByRole("combobox", { name: "Destination open session" }),
@@ -595,7 +597,7 @@ describe("retail sales", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm return" }));
     expect(returnRetailSale).not.toHaveBeenCalled();
     expect(
-      screen.getByText("Enter no more than the remaining 1.250."),
+      screen.getByText("Enter no more than the remaining 1.25."),
     ).toBeVisible();
     fireEvent.change(
       screen.getByRole("textbox", { name: "Return quantity for Water" }),
@@ -692,7 +694,7 @@ describe("retail sales", () => {
           id: "99999999-9999-4999-8999-999999999999",
           retail_sale_line_id: "55555555-5555-4555-8555-555555555555",
           product_id: PRODUCT_ID,
-          quantity: "1.000",
+          quantity: "1.00",
           movement_type: "SALE_RETURN",
           unit_cost_snapshot: "0.04",
           business_date: "2026-10-18",
@@ -707,7 +709,7 @@ describe("retail sales", () => {
         lines: [
           {
             line_id: "55555555-5555-4555-8555-555555555555",
-            quantity: "1.250",
+            quantity: "1.25",
           },
         ],
       });
@@ -729,7 +731,7 @@ describe("retail sales", () => {
       screen.queryByRole("button", { name: "Void sale" }),
     ).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
-      "remaining 0.250",
+      "remaining 0.25",
     );
     expect(
       screen.getByRole("button", { name: "Partial return" }),
@@ -787,7 +789,7 @@ describe("retail sales", () => {
     });
     fireEvent.change(
       screen.getByRole("textbox", { name: "Return quantity for Water" }),
-      { target: { value: "0.500" } },
+      { target: { value: "0.50" } },
     );
     fireEvent.change(screen.getByRole("textbox", { name: "Return reason" }), {
       target: { value: "Change of mind" },
@@ -799,7 +801,7 @@ describe("retail sales", () => {
         lines: [
           {
             line_id: "55555555-5555-4555-8555-555555555555",
-            quantity: "0.500",
+            quantity: "0.50",
           },
         ],
       });
@@ -812,7 +814,7 @@ describe("retail sales", () => {
     );
     fireEvent.change(
       screen.getByRole("textbox", { name: "Return quantity for Water" }),
-      { target: { value: "0.250" } },
+      { target: { value: "0.25" } },
     );
     fireEvent.change(screen.getByRole("textbox", { name: "Return reason" }), {
       target: { value: "Second piece" },
@@ -826,7 +828,7 @@ describe("retail sales", () => {
         lines: [
           {
             line_id: "55555555-5555-4555-8555-555555555555",
-            quantity: "0.250",
+            quantity: "0.25",
           },
         ],
       });

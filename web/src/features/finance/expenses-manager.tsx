@@ -756,6 +756,13 @@ export function ExpensesManager({
                           {tx("Description")}{" "}
                         </th>
                         <th
+                          className="px-5 py-2.5 text-xs font-semibold"
+                          scope="col"
+                        >
+                          {" "}
+                          {tx("Note")}{" "}
+                        </th>
+                        <th
                           className="hidden px-5 py-2.5 text-xs font-semibold sm:table-cell"
                           scope="col"
                         >
@@ -813,6 +820,9 @@ export function ExpensesManager({
                               >
                                 {tx(row.description)}
                               </button>
+                            </td>
+                            <td className="max-w-56 truncate px-5 py-3 text-slate-600">
+                              {row.policy_note.trim() || "—"}
                             </td>
                             <td className="hidden px-5 py-3 text-slate-600 sm:table-cell">
                               {categoryById.get(row.category_id)?.name ?? "—"}

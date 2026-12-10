@@ -161,7 +161,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "0.000",
+                "low_stock_threshold": "0.00",
             },
             request_id="req_sale_product",
             ip_address=None,
@@ -176,7 +176,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
                 "reference_number": "POS-1",
                 "member_id": buyer.id,
                 "lines": [
-                    {"product_id": product.id, "quantity": "2.000", "discount": "0.00"},
+                    {"product_id": product.id, "quantity": "2.00", "discount": "0.00"},
                 ],
             },
             request_id="req_owner_sale",
@@ -191,7 +191,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
                 "payment_method": "CASH",
                 "reference_number": "POS-2",
                 "lines": [
-                    {"product_id": product.id, "quantity": "1.000", "discount": "0.00"},
+                    {"product_id": product.id, "quantity": "1.00", "discount": "0.00"},
                 ],
             },
             request_id="req_desk_sale",
@@ -274,7 +274,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "0.000",
+                "low_stock_threshold": "0.00",
             },
             request_id="req_foreign_product",
             ip_address=None,
@@ -290,7 +290,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
                 "lines": [
                     {
                         "product_id": foreign_product.id,
-                        "quantity": "1.000",
+                        "quantity": "1.00",
                         "discount": "0.00",
                     },
                 ],
@@ -349,7 +349,7 @@ def test_sale_and_expense_reads_use_stored_rows(monkeypatch: pytest.MonkeyPatch)
     line = stored["lines"][0]
     assert line["sku"] == "WATER1"
     assert line["product_name"] == "Water"
-    assert line["quantity"] == "2.000"
+    assert line["quantity"] == "2.00"
     assert line["line_revenue"] == "20.00"
     assert "unit_cost" not in line
     dated = _sales(gym, owner, {"business_date": yesterday.isoformat()})

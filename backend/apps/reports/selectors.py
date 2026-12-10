@@ -63,7 +63,7 @@ from apps.trainers.models import PTBooking, PTSale, TrainerAssignment
 from apps.trainers.selectors import effective_assignment_filter
 
 _ZERO = Decimal("0.00")
-_ZERO_QTY = Decimal("0.000")
+_ZERO_QTY = Decimal("0.00")
 _MONEY: DecimalField[Any, Any] = DecimalField(max_digits=18, decimal_places=2)
 _SOURCES = ("NEW_MEMBER", "RENEWAL", "PT", "CLASS", "PRODUCT", "OTHER")
 _BUCKET_FIELDS = {

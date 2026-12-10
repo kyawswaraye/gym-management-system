@@ -150,6 +150,12 @@ class PaymentListQuerySerializer(StrictSerializer):
     purpose = serializers.ChoiceField(choices=Payment.Purpose.choices, required=False)
     method = serializers.ChoiceField(choices=Payment.Method.choices, required=False)
     business_date = serializers.DateField(required=False)
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
+    sort = serializers.ChoiceField(
+        choices=("recent", "name", "amount"), required=False, default="recent"
+    )
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=False, max_length=2048)
 
@@ -159,6 +165,9 @@ class ReceiptListQuerySerializer(StrictSerializer):
     payment = serializers.UUIDField(required=False)
     member = serializers.UUIDField(required=False)
     business_date = serializers.DateField(required=False)
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=False, max_length=2048)
 

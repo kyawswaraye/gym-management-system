@@ -107,7 +107,7 @@ def _product_body(category_id: str, sku: str = "WATER-1") -> dict[str, object]:
         "sale_price": "25.00",
         "current_unit_cost": "10.00",
         "default_unit_cost": "9.00",
-        "low_stock_threshold": "2.000",
+        "low_stock_threshold": "2.00",
     }
 
 
@@ -209,8 +209,8 @@ def test_catalog_is_tenant_scoped_and_permissioned() -> None:
     assert product.status_code == 201, product.content
     body = product.json()["data"]
     product_id = body["id"]
-    assert body["quantity_on_hand"] == "0.000"
-    assert body["sold_quantity"] == "0.000"
+    assert body["quantity_on_hand"] == "0.00"
+    assert body["sold_quantity"] == "0.00"
     assert body["revenue"] == "0.00"
     assert body["cost_of_goods_sold"] == "0.00"
     assert body["gross_profit"] == "0.00"
@@ -231,7 +231,7 @@ def test_catalog_is_tenant_scoped_and_permissioned() -> None:
         headers,
         category_id,
         sku="JUICE-1",
-        extra={"gym_id": str(gym.id), "quantity_on_hand": "4.000"},
+        extra={"gym_id": str(gym.id), "quantity_on_hand": "4.00"},
     )
     assert mass.status_code == 400
 
@@ -256,15 +256,15 @@ def test_catalog_is_tenant_scoped_and_permissioned() -> None:
         ).status_code
         == 403
     )
-    opened = _adjust(api, headers, product_id, quantity="5.000", movement_type="OPENING", gym=gym)
+    opened = _adjust(api, headers, product_id, quantity="5.00", movement_type="OPENING", gym=gym)
     assert opened.status_code == 201, opened.content
-    assert opened.json()["data"]["product"]["quantity_on_hand"] == "5.000"
+    assert opened.json()["data"]["product"]["quantity_on_hand"] == "5.00"
     assert opened.json()["data"]["product"]["current_unit_cost"] == "10.00"
     assert opened.json()["data"]["movement"]["unit_cost_snapshot"] == "10.00"
-    assert opened.json()["data"]["movement"]["quantity_on_hand"] == "5.000"
-    reception_adjust = _adjust(api, reception_headers, product_id, quantity="-1.000", gym=gym)
+    assert opened.json()["data"]["movement"]["quantity_on_hand"] == "5.00"
+    reception_adjust = _adjust(api, reception_headers, product_id, quantity="-1.00", gym=gym)
     assert reception_adjust.status_code == 403
-    accountant_adjust = _adjust(api, accountant_headers, product_id, quantity="-1.000", gym=gym)
+    accountant_adjust = _adjust(api, accountant_headers, product_id, quantity="-1.00", gym=gym)
     assert accountant_adjust.status_code == 201, accountant_adjust.content
 
     with transaction.atomic():
@@ -292,7 +292,7 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
         headers,
         category_id,
         sku="OLD-1",
-        extra={"is_active": False, "low_stock_threshold": "5.000"},
+        extra={"is_active": False, "low_stock_threshold": "5.00"},
     )
     assert inactive.status_code == 201, inactive.content
     above = _post_product(
@@ -300,7 +300,7 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
         headers,
         category_id,
         sku="CASE-1",
-        extra={"low_stock_threshold": "1.000"},
+        extra={"low_stock_threshold": "1.00"},
     )
     assert above.status_code == 201, above.content
 
@@ -308,7 +308,7 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
         api,
         headers,
         product_id,
-        quantity="-1.000",
+        quantity="-1.00",
         movement_type="SALE",
         gym=gym,
         extra={"reverses_movement_id": str(uuid4())},
@@ -325,18 +325,18 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
     )
     assert inexact.status_code == 400
     negative_open = _adjust(
-        api, headers, product_id, quantity="-1.000", movement_type="OPENING", gym=gym
+        api, headers, product_id, quantity="-1.00", movement_type="OPENING", gym=gym
     )
     assert negative_open.status_code == 400
     missing_cost = _adjust(
-        api, headers, product_id, quantity="2.000", movement_type="PURCHASE", gym=gym
+        api, headers, product_id, quantity="2.00", movement_type="PURCHASE", gym=gym
     )
     assert missing_cost.status_code == 400
     opening_cost = _adjust(
         api,
         headers,
         product_id,
-        quantity="1.000",
+        quantity="1.00",
         movement_type="OPENING",
         gym=gym,
         extra={"unit_cost": "4.00"},
@@ -346,7 +346,7 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
         api,
         headers,
         product_id,
-        quantity="2.000",
+        quantity="2.00",
         movement_type="PURCHASE",
         gym=gym,
         extra={"unit_cost": "12.50"},
@@ -355,25 +355,25 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
     assert purchased.json()["data"]["product"]["current_unit_cost"] == "12.50"
     assert purchased.json()["data"]["product"]["default_unit_cost"] == "12.50"
     assert purchased.json()["data"]["movement"]["unit_cost_snapshot"] == "12.50"
-    assert purchased.json()["data"]["movement"]["quantity_on_hand"] == "2.000"
+    assert purchased.json()["data"]["movement"]["quantity_on_hand"] == "2.00"
     key = "inventory-adjust-replay01"
-    first = _adjust(api, headers, product_id, quantity="-1.000", gym=gym, key=key)
+    first = _adjust(api, headers, product_id, quantity="-1.00", gym=gym, key=key)
     assert first.status_code == 201, first.content
-    replay = _adjust(api, headers, product_id, quantity="-1.000", gym=gym, key=key)
+    replay = _adjust(api, headers, product_id, quantity="-1.00", gym=gym, key=key)
     assert replay.status_code == 201
     assert replay.json()["data"]["movement"]["id"] == first.json()["data"]["movement"]["id"]
-    mismatch = _adjust(api, headers, product_id, quantity="-2.000", gym=gym, key=key)
+    mismatch = _adjust(api, headers, product_id, quantity="-2.00", gym=gym, key=key)
     assert mismatch.status_code == 409
     assert mismatch.json()["error"]["code"] == "IDEMPOTENCY_KEY_REUSED"
-    empty = _adjust(api, headers, product_id, quantity="-1.000", gym=gym, extra={"reason": "   "})
+    empty = _adjust(api, headers, product_id, quantity="-1.00", gym=gym, extra={"reason": "   "})
     assert empty.status_code == 400
-    overdrawn = _adjust(api, headers, product_id, quantity="-20.000", gym=gym)
+    overdrawn = _adjust(api, headers, product_id, quantity="-20.00", gym=gym)
     assert overdrawn.status_code == 400
     _adjust(
         api,
         headers,
         above.json()["data"]["id"],
-        quantity="3.000",
+        quantity="3.00",
         movement_type="OPENING",
         gym=gym,
     )
@@ -395,7 +395,7 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
         assert stored.default_unit_cost == Decimal("12.50")
         movements = list(StockMovement.objects.filter(product_id=product_id))
         assert len(movements) == 2
-        assert sum((row.quantity for row in movements), Decimal("0")) == Decimal("1.000")
+        assert sum((row.quantity for row in movements), Decimal("0")) == Decimal("1.00")
         audit = AuditLog.objects.get(
             gym=gym,
             action="STOCK_ADJUSTED",
@@ -408,15 +408,15 @@ def test_adjustment_contract_audit_idempotency_and_low_stock() -> None:
     listed_rows = listed.json()["data"]
     assert len(listed_rows) == 2
     assert listed_rows[0]["movement_type"] == "ADJUSTMENT"
-    assert listed_rows[0]["quantity_on_hand"] == "1.000"
+    assert listed_rows[0]["quantity_on_hand"] == "1.00"
     assert listed_rows[1]["movement_type"] == "PURCHASE"
-    assert listed_rows[1]["quantity_on_hand"] == "2.000"
+    assert listed_rows[1]["quantity_on_hand"] == "2.00"
     purchase_only = api.get(
         f"/api/v1/stock-movements/?product_id={product_id}&movement_type=PURCHASE",
         **headers,
     )
     assert purchase_only.status_code == 200
-    assert purchase_only.json()["data"][0]["quantity_on_hand"] == "2.000"
+    assert purchase_only.json()["data"][0]["quantity_on_hand"] == "2.00"
     foreign_movements = api.get(
         f"/api/v1/stock-movements/?product_id={product_id}",
         **other_headers,
@@ -431,7 +431,7 @@ def test_runtime_cannot_forge_sales_or_drive_stock_negative(
     api, gym, owner, headers = _gym("INVDB")
     category_id = _post_category(api, headers).json()["data"]["id"]
     product_id = _post_product(api, headers, category_id).json()["data"]["id"]
-    _adjust(api, headers, product_id, quantity="2.000", movement_type="OPENING", gym=gym)
+    _adjust(api, headers, product_id, quantity="2.00", movement_type="OPENING", gym=gym)
 
     def _as_runtime(cursor: Any) -> None:
         cursor.execute("SELECT set_config('app.gym_id', %s, true)", [str(gym.id)])
@@ -513,7 +513,7 @@ def test_runtime_cannot_forge_sales_or_drive_stock_negative(
         raise RuntimeError("forced rollback")
 
     monkeypatch.setattr(inventory_services, "write_tenant_audit", _boom)
-    rolled = _adjust(api, headers, product_id, quantity="-1.000", gym=gym)
+    rolled = _adjust(api, headers, product_id, quantity="-1.00", gym=gym)
     assert rolled.status_code == 500
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
@@ -529,7 +529,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
     accountant_headers = auth_headers(staff_token(accountant))
     category_id = _post_category(api, headers).json()["data"]["id"]
     product_id = _post_product(api, headers, category_id).json()["data"]["id"]
-    _adjust(api, headers, product_id, quantity="10.000", movement_type="OPENING", gym=gym)
+    _adjust(api, headers, product_id, quantity="10.00", movement_type="OPENING", gym=gym)
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         role_id = GymMembershipRole.objects.get(gym_membership=accountant).role_id
@@ -551,7 +551,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
         api,
         accountant_headers,
         product_id,
-        quantity="-1.000",
+        quantity="-1.00",
         gym=gym,
         key=key,
     )
@@ -567,7 +567,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
         claim = IdempotencyRecord.objects.get(gym=gym, idempotency_key=key)
         assert claim.state == IdempotencyRecord.State.IN_PROGRESS
         assert claim.response_status is None
-    retried = _adjust(api, accountant_headers, product_id, quantity="-1.000", gym=gym, key=key)
+    retried = _adjust(api, accountant_headers, product_id, quantity="-1.00", gym=gym, key=key)
     assert retried.status_code == 201, retried.content
 
     barrier = Barrier(2, timeout=20)
@@ -583,7 +583,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
                     actor=accountant,
                     fields={
                         "product_id": product_id,
-                        "quantity": Decimal("-6.000"),
+                        "quantity": Decimal("-6.00"),
                         "movement_type": "ADJUSTMENT",
                         "business_date": gym_today(gym),
                         "reason": "Race",
@@ -606,7 +606,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
         quantities = list(
             StockMovement.objects.filter(product_id=product_id).values_list("quantity", flat=True)
         )
-        assert sum(quantities, Decimal("0")) == Decimal("3.000")
+        assert sum(quantities, Decimal("0")) == Decimal("3.00")
         assert all(total >= 0 for total in [sum(quantities, Decimal("0"))])
 
     same_key = Barrier(2, timeout=20)
@@ -620,7 +620,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
                 client,
                 headers,
                 product_id,
-                quantity="-1.000",
+                quantity="-1.00",
                 gym=gym,
                 key="inventory-same-key-0001",
             )
@@ -633,7 +633,7 @@ def test_live_revocation_and_concurrent_adjustments_keep_one_nonnegative_ledger(
                     client,
                     headers,
                     product_id,
-                    quantity="-1.000",
+                    quantity="-1.00",
                     gym=gym,
                     key="inventory-same-key-0001",
                 )
@@ -663,7 +663,7 @@ def test_lists_are_cursor_bound_and_do_not_scan_per_product() -> None:
             headers,
             category_id,
             sku=sku,
-            extra={"low_stock_threshold": "0.000"},
+            extra={"low_stock_threshold": "0.00"},
         )
         assert created.status_code == 201, created.content
         if index == 0:
@@ -671,7 +671,7 @@ def test_lists_are_cursor_bound_and_do_not_scan_per_product() -> None:
                 api,
                 headers,
                 created.json()["data"]["id"],
-                quantity="1.000",
+                quantity="1.00",
                 movement_type="OPENING",
                 gym=gym,
             )
@@ -814,7 +814,7 @@ def test_owner_deletes_a_product_and_an_empty_category() -> None:
         api,
         headers,
         product_id,
-        quantity="1.000",
+        quantity="1.00",
         movement_type="OPENING",
         gym=gym,
     )

@@ -67,46 +67,93 @@ export function CursorControls({
   const showNext = hasMore;
   if (!showPrevious && !showNext && !bounded) return null;
 
+  const pageButton =
+    "inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition enabled:hover:border-slate-300 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
+
   return (
     <nav
       aria-label={tx("Pagination")}
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"
+      className="flex flex-col items-center gap-3"
     >
       <div className="flex items-center gap-2">
-        {showPrevious && (
-          <button
-            className="button button-cancel"
-            disabled={pending}
-            onClick={onPrevious}
-            type="button"
-          >
-            <span aria-hidden="true">←</span> {tx("Previous page")}{" "}
-          </button>
-        )}
-        {showNext && (
-          <button
-            className="button"
-            disabled={pending}
-            onClick={onNext}
-            type="button"
-          >
-            {" "}
-            {tx("Next page")} <span aria-hidden="true">→</span>
-          </button>
-        )}
-        {(showPrevious || showNext) && (
-          <span className="ml-1 text-xs font-medium text-slate-500">
-            {tx("Page {page}", { page: index + 1 })}
-          </span>
-        )}
+        <button
+          className={pageButton}
+          disabled={pending || !showPrevious}
+          onClick={onPrevious}
+          type="button"
+        >
+          <span aria-hidden="true">←</span>
+          {tx("Previous page")}
+        </button>
+        <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-slate-900 px-3 text-sm font-bold text-white tabular-nums">
+          {index + 1}
+        </span>
+        <button
+          className={pageButton}
+          disabled={pending || !showNext}
+          onClick={onNext}
+          type="button"
+        >
+          {tx("Next page")}
+          <span aria-hidden="true">→</span>
+        </button>
       </div>
       {bounded && (
         <p className="text-sm text-amber-700">
-          {" "}
-          {tx("Refine the filters to see older rows.")}{" "}
+          {tx("Refine the filters to see older rows.")}
         </p>
       )}
     </nav>
+  );
+}
+
+export function SortHeading({
+  label,
+  active,
+  direction,
+  hint,
+  onSort,
+  align = "left",
+  disabled = false,
+}: {
+  label: string;
+  active: boolean;
+  direction: "asc" | "desc";
+  hint: string;
+  onSort: () => void;
+  align?: "left" | "right";
+  disabled?: boolean;
+}) {
+  const tx = useTx();
+  return (
+    <button
+      className={`inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 ${align === "right" ? "ml-auto" : ""}`}
+      disabled={disabled}
+      onClick={onSort}
+      type="button"
+    >
+      {tx(label)}
+      <span
+        aria-hidden="true"
+        className="inline-flex flex-col text-[8px] leading-none"
+      >
+        <span
+          className={
+            active && direction === "asc" ? "text-slate-900" : "text-slate-300"
+          }
+        >
+          ▲
+        </span>
+        <span
+          className={
+            active && direction === "desc" ? "text-slate-900" : "text-slate-300"
+          }
+        >
+          ▼
+        </span>
+      </span>
+      <span className="sr-only">{tx(hint)}</span>
+    </button>
   );
 }
 

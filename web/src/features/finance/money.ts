@@ -1,7 +1,7 @@
 import { englishDigitsInput } from "@/lib/ui/english-digits";
 
 const MONEY_INPUT = /^(-?)(0|[1-9]\d{0,15})(?:\.(\d{1,2}))?$/;
-const QUANTITY_INPUT = /^(-?)(0|[1-9]\d{0,14})(?:\.(\d{1,3}))?$/;
+const QUANTITY_INPUT = /^(-?)(0|[1-9]\d{0,14})(?:\.(\d{1,2}))?$/;
 
 export type DecimalOptions = {
   allowNegative?: boolean;
@@ -48,7 +48,14 @@ export function canonicalQuantity(
   value: string,
   options: DecimalOptions = {},
 ): string | null {
-  return canonical(value, QUANTITY_INPUT, 3, options);
+  return canonical(value, QUANTITY_INPUT, 2, options);
+}
+
+/** Show a stock quantity with two decimal places. */
+export function stockAmount(value: string): string {
+  return (
+    canonicalQuantity(value, { allowNegative: true, allowZero: true }) ?? value
+  );
 }
 
 export function moneyCents(value: string): bigint | null {
@@ -92,13 +99,13 @@ export function previewLineAmount(
   if (!canonicalQuantityValue || price === null || discountCents === null) {
     return null;
   }
-  const milli = BigInt(
+  const hundredths = BigInt(
     canonicalQuantityValue.replace("-", "").replace(".", ""),
   );
   const negative = canonicalQuantityValue.startsWith("-");
-  const product = (negative ? -milli : milli) * price;
+  const product = (negative ? -hundredths : hundredths) * price;
   const sign = product < 0n ? -1n : 1n;
   const absolute = product < 0n ? -product : product;
-  const rounded = sign * ((absolute + 500n) / 1000n);
+  const rounded = sign * ((absolute + 50n) / 100n);
   return formatCents(rounded - discountCents);
 }

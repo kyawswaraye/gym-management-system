@@ -57,6 +57,7 @@ function member(overrides: Partial<Member> = {}): Member {
     profile_photo_asset_id: null,
     linked_user_id: null,
     is_pt_client: false,
+    deletable: false,
     authz_version: 1,
     status: "ACTIVE",
     archived_at: null,
@@ -1271,5 +1272,50 @@ describe("Members directory archive", () => {
       screen.queryByText("Ada Lovelace archived."),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("asks before deleting an unused member and shows a toast", async () => {
+    vi.mocked(listMembers).mockResolvedValue(
+      page([
+        member({ first_name: "Ada", deletable: true }),
+        member({
+          id: OTHER_ID,
+          member_number: "MEM-000002",
+          first_name: "Grace",
+          last_name: "Hopper",
+          deletable: false,
+        }),
+      ]),
+    );
+    vi.mocked(operationMutation).mockResolvedValue({ id: MEMBER_ID });
+    render(
+      <MembersManager canDelete canCreate={false} defaultDate="2026-10-17" />,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Delete Ada Lovelace" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete Grace Hopper" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete Ada Lovelace" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Delete this member?",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete member" }),
+    );
+
+    expect(
+      await screen.findByText("Ada Lovelace deleted."),
+    ).toBeInTheDocument();
+    expect(operationMutation).toHaveBeenCalledWith(
+      `members/${MEMBER_ID}/`,
+      {},
+      "DELETE",
+    );
   });
 });

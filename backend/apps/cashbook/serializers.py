@@ -94,6 +94,10 @@ class CashTransactionListQuerySerializer(StrictSerializer):
         required=False,
     )
     direction = serializers.ChoiceField(choices=CashTransaction.Direction.choices, required=False)
+    sort = serializers.ChoiceField(choices=("recent", "amount"), required=False, default="recent")
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=True, max_length=2048, default="")
 
@@ -138,6 +142,15 @@ class CashTransactionSerializer(serializers.Serializer):
     occurred_at = serializers.DateTimeField()
     description = serializers.CharField()
     reason = serializers.CharField()
+    payer_name = serializers.SerializerMethodField()
+    payer_number = serializers.SerializerMethodField()
+
+    def get_payer_name(self, transaction: CashTransaction) -> str:
+        return str(getattr(transaction, "payer_name", "") or "")
+
+    def get_payer_number(self, transaction: CashTransaction) -> str:
+        return str(getattr(transaction, "payer_number", "") or "")
+
     reversal_of_id = serializers.UUIDField(allow_null=True)
     created_by_membership_id = serializers.UUIDField()
     created_at = serializers.DateTimeField()

@@ -47,7 +47,7 @@ function report(): PeriodReport {
     product_revenue: "20.00",
     other_revenue: "0.00",
     total_revenue: "50.00",
-    product_quantity: "2.000",
+    product_quantity: "2.00",
     product_cogs: "8.00",
     product_gross_profit: "12.00",
     total_expenses: "47.00",
@@ -302,14 +302,14 @@ describe("reports manager", () => {
           sku: "PRO",
           name: "Protein",
           is_active: true,
-          quantity_sold: "1.000",
+          quantity_sold: "1.00",
           revenue: "10.00",
           cogs: "4.00",
           gross_profit: "6.00",
         },
       ],
       totals: {
-        quantity_sold: "2.000",
+        quantity_sold: "2.00",
         revenue: "12.00",
         cogs: "5.00",
         gross_profit: "7.00",
@@ -326,7 +326,7 @@ describe("reports manager", () => {
           sku: "SHA",
           name: "Shaker",
           is_active: true,
-          quantity_sold: "0.000",
+          quantity_sold: "0.00",
           revenue: "0.00",
           cogs: "0.00",
           gross_profit: "0.00",
@@ -612,27 +612,27 @@ describe("reports manager", () => {
       rows: [
         {
           date: "2026-10-01",
-          opening_quantity: "10.000",
-          purchase_quantity: "0.000",
-          sale_quantity: "-1.000",
-          sale_return_quantity: "0.250",
-          damage_quantity: "0.000",
-          loss_quantity: "0.000",
-          adjustment_quantity: "0.000",
-          correction_quantity: "0.000",
-          net_quantity: "9.250",
+          opening_quantity: "10.00",
+          purchase_quantity: "0.00",
+          sale_quantity: "-1.00",
+          sale_return_quantity: "0.25",
+          damage_quantity: "0.00",
+          loss_quantity: "0.00",
+          adjustment_quantity: "0.00",
+          correction_quantity: "0.00",
+          net_quantity: "9.25",
         },
       ],
       totals: {
-        opening_quantity: "10.000",
-        purchase_quantity: "0.000",
-        sale_quantity: "-1.000",
-        sale_return_quantity: "0.250",
-        damage_quantity: "0.000",
-        loss_quantity: "0.000",
-        adjustment_quantity: "0.000",
-        correction_quantity: "0.000",
-        net_quantity: "9.250",
+        opening_quantity: "10.00",
+        purchase_quantity: "0.00",
+        sale_quantity: "-1.00",
+        sale_return_quantity: "0.25",
+        damage_quantity: "0.00",
+        loss_quantity: "0.00",
+        adjustment_quantity: "0.00",
+        correction_quantity: "0.00",
+        net_quantity: "9.25",
       },
     };
     const inventory: InventoryReport = {
@@ -649,8 +649,8 @@ describe("reports manager", () => {
           name: "Alpha",
           unit: "BTL",
           is_active: false,
-          stock_quantity: "0.000",
-          low_stock_threshold: "1.000",
+          stock_quantity: "0.00",
+          low_stock_threshold: "1.00",
           is_low_stock: true,
         },
       ],
@@ -658,7 +658,7 @@ describe("reports manager", () => {
         product_count: 3,
         active_product_count: 2,
         low_stock_product_count: 2,
-        total_stock_quantity: "6.000",
+        total_stock_quantity: "6.00",
       },
       meta: { next_after: null, has_more: false },
     };
@@ -681,7 +681,7 @@ describe("reports manager", () => {
     });
     expect(
       within(stockTotals).getByText("Net").closest("div"),
-    ).toHaveTextContent("9.250");
+    ).toHaveTextContent("9.25");
     fireEvent.click(screen.getByRole("button", { name: "Show inventory" }));
     await waitFor(() => {
       expect(loadReport).toHaveBeenCalledWith("reports/inventory/?limit=25");
@@ -698,7 +698,7 @@ describe("reports manager", () => {
     });
     expect(
       within(inventoryTotals).getByText("Total stock").closest("div"),
-    ).toHaveTextContent("6.000");
+    ).toHaveTextContent("6.00");
   });
 
   it("exports the loaded report and omits page cursors without permission", async () => {
@@ -742,7 +742,7 @@ describe("reports manager", () => {
       source_status_policy: "immutable_line_snapshots",
       rows: [],
       totals: {
-        quantity_sold: "0.000",
+        quantity_sold: "0.00",
         revenue: "0.00",
         cogs: "0.00",
         gross_profit: "0.00",

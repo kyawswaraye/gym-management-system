@@ -3,8 +3,8 @@
 The example in the API omits timezone and currency. Phase 6 requires both
 explicitly, so this response adds them beside ``range`` and does not remove
 any required operational or financial key. Money stays server-formatted.
-``quantity_sold`` uses three decimal places because sale-line quantity is
-``NUMERIC(18, 3)``; the two-decimal example is illustrative. Product rows are
+``quantity_sold`` uses two decimal places because sale-line quantity is
+``NUMERIC(18, 2)``. Product rows are
 the ranked top 10 from the selector, not every product in the range.
 """
 

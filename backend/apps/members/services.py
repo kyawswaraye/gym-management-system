@@ -10,8 +10,10 @@ from zoneinfo import ZoneInfo
 from django.core import signing
 from django.db import IntegrityError, connection, transaction
 from django.db.models import (
+    BooleanField,
     Case,
     DecimalField,
+    Exists,
     ExpressionWrapper,
     F,
     OuterRef,
@@ -544,7 +546,9 @@ def page_members(
     )
     if after:
         decode_member_cursor(after, scope=scope)
-    queryset = annotate_member_pt_client(queryset, gym_id=gym_id, as_of=as_of)
+    queryset = annotate_member_deletable(
+        annotate_member_pt_client(queryset, gym_id=gym_id, as_of=as_of)
+    )
     if is_pt_client is not None:
         queryset = queryset.filter(pt_client_badge=is_pt_client)  # type: ignore[misc]
     queryset = queryset.order_by("normalized_full_name", "id")
@@ -776,6 +780,59 @@ def _member_has_activity(member: Member) -> bool:
     from apps.users.models import RefreshSession
 
     return RefreshSession.objects.filter(member_id=member.id).exists()
+
+
+def member_is_deletable(member: Member) -> bool:
+    has_activity = getattr(member, "has_activity", None)
+    if isinstance(has_activity, bool):
+        return not has_activity
+    try:
+        return not _member_has_activity(member)
+    except AttributeError:
+        return False
+
+
+def annotate_member_deletable(queryset: QuerySet[Member]) -> QuerySet[Member]:
+    from apps.classes.models import ClassBooking
+    from apps.members.models import CheckIn, MemberDevice
+    from apps.notifications.models import Notification
+    from apps.sales.models import RetailSale
+    from apps.trainers.models import (
+        MemberServicePackage,
+        PTBooking,
+        PTSale,
+        TrainerAssignment,
+    )
+    from apps.users.models import RefreshSession
+
+    member_id = OuterRef("pk")
+    gym_id = OuterRef("gym_id")
+    checks = (
+        Exists(Membership.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(Payment.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(CheckIn.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(MemberDevice.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(RetailSale.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(TrainerAssignment.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(PTSale.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(MemberServicePackage.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(PTBooking.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(ClassBooking.objects.filter(gym_id=gym_id, member_id=member_id)),
+        Exists(Notification.objects.filter(gym_id=gym_id, recipient_member_id=member_id)),
+        Exists(FileAsset.objects.filter(gym_id=gym_id, uploaded_by_member_id=member_id)),
+        Exists(RefreshSession.objects.filter(member_id=member_id)),
+    )
+    recorded: Any = checks[0]
+    for check in checks[1:]:
+        recorded = recorded | check
+    return queryset.annotate(_recorded_activity=recorded).annotate(
+        has_activity=Case(
+            When(linked_user_id__isnull=False, then=Value(True)),
+            When(_recorded_activity=True, then=Value(True)),
+            default=Value(False),
+            output_field=BooleanField(),
+        )
+    )
 
 
 @transaction.atomic
@@ -1098,12 +1155,14 @@ def _membership_list_scope(
     member_id: UUID | None,
     payment_status: str,
     sort: str,
+    search: str,
 ) -> dict[str, str]:
     return {
         "gym_id": str(gym_id),
         "status": status,
         "member_id": "" if member_id is None else str(member_id),
         "payment_status": payment_status,
+        "search": search,
         "ordering": _membership_ordering(sort),
     }
 
@@ -1170,15 +1229,19 @@ def page_memberships(
     member_id: UUID | None,
     payment_status: str,
     sort: str,
+    search: str,
     limit: int,
     after: str,
 ) -> tuple[list[Membership], dict[str, Any]]:
+    from apps.members.normalization import member_lookup_q
+
     scope = _membership_list_scope(
         gym_id=gym_id,
         status=status,
         member_id=member_id,
         payment_status=payment_status,
         sort=sort,
+        search=search,
     )
     if sort == "name":
         queryset = queryset.select_related("member").order_by("member__normalized_full_name", "id")
@@ -1192,6 +1255,8 @@ def page_memberships(
         queryset = queryset.filter(member_id=member_id)
     if payment_status:
         queryset = queryset.filter(payment_status=payment_status)
+    if search:
+        queryset = queryset.filter(member_lookup_q(search, prefix="member"))
     if after:
         cursor_value, cursor_id = decode_membership_cursor(after, scope=scope)
         if sort == "name":

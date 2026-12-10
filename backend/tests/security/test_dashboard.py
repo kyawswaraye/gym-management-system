@@ -425,7 +425,7 @@ def _open_stock(api: APIClient, headers: dict[str, str], product_id: str, day: s
         "/api/v1/stock-movements/adjust/",
         {
             "product_id": product_id,
-            "quantity": "20.000",
+            "quantity": "20.00",
             "movement_type": "OPENING",
             "business_date": day,
             "reason": "Opening count",
@@ -1056,7 +1056,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
         desk,
         manager,
         product_id=protein,
-        quantity="2.000",
+        quantity="2.00",
         day="2026-10-16",
         reference="POS-KEEP",
         price_body={},
@@ -1066,7 +1066,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
         desk,
         manager,
         product_id=shaker,
-        quantity="1.000",
+        quantity="1.00",
         day="2026-10-16",
         reference="POS-VOID",
         price_body={},
@@ -1080,7 +1080,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
         {
             "reason": "One back",
             "business_date": "2026-10-19",
-            "lines": [{"line_id": line_id, "quantity": "1.000"}],
+            "lines": [{"line_id": line_id, "quantity": "1.00"}],
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY=_key("return"),
@@ -1102,7 +1102,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
             "business_date": "2026-10-19",
             "payment_method": "CARD",
             "reference_number": "POS-PEND",
-            "lines": [{"product_id": protein, "quantity": "1.000", "discount": "0.00"}],
+            "lines": [{"product_id": protein, "quantity": "1.00", "discount": "0.00"}],
         },
     )
     assert pending_retail.status_code == 201, pending_retail.content
@@ -1356,7 +1356,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
         {
             "product_id": protein,
             "name": "PROTEIN",
-            "quantity_sold": "1.000",
+            "quantity_sold": "1.00",
             "revenue": "10.00",
             "gross_profit": "6.00",
         }
@@ -1375,7 +1375,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
     assert isinstance(sale_financial, dict)
     assert sale_financial["product_revenue"] == "25.00"
     assert [item["name"] for item in sale_financial["top_product_items"]] == ["PROTEIN", "SHAKER"]
-    assert sale_financial["top_product_items"][0]["quantity_sold"] == "2.000"
+    assert sale_financial["top_product_items"][0]["quantity_sold"] == "2.00"
     assert sale_financial["top_product_items"][1]["revenue"] == "5.00"
     void_day = _dashboard(api, accountant, "date_from=2026-10-18&date_to=2026-10-18")
     void_financial = void_day["financial"]
@@ -1385,7 +1385,7 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
         {
             "product_id": shaker,
             "name": "SHAKER",
-            "quantity_sold": "-1.000",
+            "quantity_sold": "-1.00",
             "revenue": "-5.00",
             "gross_profit": "-4.00",
         }

@@ -395,17 +395,7 @@ export function MemberDetail({
     payments.total_charged === "0.00" && payments.total_refunded === "0.00";
   const showArchive = canArchive && member.status !== "ARCHIVED";
   const showRestore = canRestore && member.status === "ARCHIVED";
-  const noRecordedActivity =
-    !summary.current_membership &&
-    summary.membership_history.length === 0 &&
-    !summary.membership_history_has_more &&
-    !summary.is_pt_client &&
-    !summary.check_in_summary.currently_checked_in &&
-    summary.check_in_summary.last_check_in_at == null &&
-    (!payments.available ||
-      (payments.total_charged === "0.00" &&
-        payments.total_refunded === "0.00"));
-  const showDelete = canDelete && noRecordedActivity;
+  const showDelete = canDelete && member.deletable;
   const commandPending = archiving || restoring || saving || deleting;
 
   async function deleteMember() {
@@ -420,7 +410,8 @@ export function MemberDetail({
         {},
         "DELETE",
       );
-      window.location.assign("/members");
+      const notice = new URLSearchParams({ deleted: memberName });
+      window.location.assign(`/members?${notice.toString()}`);
     } catch (caught) {
       setError(
         caught instanceof Error

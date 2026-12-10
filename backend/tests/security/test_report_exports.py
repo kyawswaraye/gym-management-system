@@ -250,7 +250,7 @@ def test_report_exports_match_json_escape_formulas_and_reuse_query_budgets(
             sku=sku,
             price="10.00",
             cost="4.00",
-            threshold="1.000",
+            threshold="1.00",
             name=name,
         )
     _catalog(
@@ -259,7 +259,7 @@ def test_report_exports_match_json_escape_formulas_and_reuse_query_budgets(
         sku="OTHER1",
         price="10.00",
         cost="4.00",
-        threshold="1.000",
+        threshold="1.00",
         name="=OTHERGYM",
     )
 

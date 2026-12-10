@@ -3863,6 +3863,29 @@
                     },
                     {
                         "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "enum": [
+                                "recent",
+                                "amount"
+                            ],
+                            "type": "string",
+                            "default": "recent",
+                            "minLength": 1
+                        },
+                        "description": "* `recent` - recent\n* `amount` - amount"
+                    },
+                    {
+                        "in": "query",
                         "name": "source_type",
                         "schema": {
                             "enum": [
@@ -12981,6 +13004,15 @@
                     },
                     {
                         "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "in": "query",
                         "name": "sort",
                         "schema": {
                             "enum": [
@@ -14145,6 +14177,30 @@
                             "minLength": 1
                         },
                         "description": "* `MEMBERSHIP` - Membership\n* `PT` - Pt\n* `PRODUCT` - Product\n* `CLASS` - Class\n* `OTHER` - Other"
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "enum": [
+                                "recent",
+                                "name",
+                                "amount"
+                            ],
+                            "type": "string",
+                            "default": "recent",
+                            "minLength": 1
+                        },
+                        "description": "* `recent` - recent\n* `name` - name\n* `amount` - amount"
                     },
                     {
                         "in": "query",
@@ -16950,6 +17006,15 @@
                     },
                     {
                         "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
+                        }
+                    },
+                    {
+                        "in": "query",
                         "name": "service_date_from",
                         "schema": {
                             "type": "string",
@@ -18083,6 +18148,15 @@
                         "schema": {
                             "type": "string",
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
                         }
                     },
                     {
@@ -20335,6 +20409,15 @@
                         "schema": {
                             "type": "string",
                             "format": "uuid"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "search",
+                        "schema": {
+                            "type": "string",
+                            "default": "",
+                            "maxLength": 100
                         }
                     },
                     {
@@ -27563,6 +27646,14 @@
                     "reason": {
                         "type": "string"
                     },
+                    "payer_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payer_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "reversal_of_id": {
                         "type": "string",
                         "format": "uuid",
@@ -27588,6 +27679,8 @@
                     "direction",
                     "id",
                     "occurred_at",
+                    "payer_name",
+                    "payer_number",
                     "reason",
                     "reversal_of_id",
                     "source_id",
@@ -31759,6 +31852,10 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "deletable": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "authz_version": {
                         "type": "integer"
                     },
@@ -31785,6 +31882,7 @@
                     "authz_version",
                     "created_at",
                     "date_of_birth",
+                    "deletable",
                     "email",
                     "emergency_contact_name",
                     "emergency_contact_phone",
@@ -36706,7 +36804,7 @@
                     "low_stock_threshold": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,15}(?:\\.\\d{0,3})?$"
+                        "pattern": "^-?\\d{0,16}(?:\\.\\d{0,2})?$"
                     },
                     "image_asset_id": {
                         "type": "string",
@@ -38104,7 +38202,7 @@
                     "low_stock_threshold": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,15}(?:\\.\\d{0,3})?$"
+                        "pattern": "^-?\\d{0,16}(?:\\.\\d{0,2})?$"
                     },
                     "image_asset_id": {
                         "type": "string",
@@ -39184,6 +39282,12 @@
                         "format": "uuid",
                         "nullable": true
                     },
+                    "member_name": {
+                        "type": "string"
+                    },
+                    "member_number": {
+                        "type": "string"
+                    },
                     "business_date": {
                         "type": "string",
                         "format": "date"
@@ -39343,6 +39447,8 @@
                     "id",
                     "lines",
                     "member_id",
+                    "member_name",
+                    "member_number",
                     "payment_id",
                     "payment_method",
                     "posted_at",
@@ -39506,7 +39612,7 @@
                     "quantity": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,15}(?:\\.\\d{0,3})?$"
+                        "pattern": "^-?\\d{0,16}(?:\\.\\d{0,2})?$"
                     },
                     "discount": {
                         "type": "string",
@@ -39783,7 +39889,7 @@
                     "quantity": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,15}(?:\\.\\d{0,3})?$"
+                        "pattern": "^-?\\d{0,16}(?:\\.\\d{0,2})?$"
                     }
                 },
                 "required": [
@@ -41379,7 +41485,7 @@
                     "quantity": {
                         "type": "string",
                         "format": "decimal",
-                        "pattern": "^-?\\d{0,15}(?:\\.\\d{0,3})?$"
+                        "pattern": "^-?\\d{0,16}(?:\\.\\d{0,2})?$"
                     },
                     "movement_type": {
                         "$ref": "#/components/schemas/MovementTypeEnum"

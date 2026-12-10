@@ -273,6 +273,7 @@ function member(): Member {
     profile_photo_asset_id: null,
     linked_user_id: null,
     is_pt_client: false,
+    deletable: false,
     authz_version: 1,
     status: "ACTIVE",
     archived_at: null,

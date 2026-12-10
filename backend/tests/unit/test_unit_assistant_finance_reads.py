@@ -116,7 +116,7 @@ def _sale() -> SimpleNamespace:
         product_id=uuid4(),
         sku_snapshot="WATER1",
         name_snapshot="Water",
-        quantity=Decimal("2.000"),
+        quantity=Decimal("2.00"),
         unit_price_snapshot=Decimal("10.00"),
         discount=Decimal("0.00"),
         line_revenue=Decimal("20.00"),
@@ -254,7 +254,7 @@ def test_search_sales_returns_stored_totals(monkeypatch: pytest.MonkeyPatch) -> 
     assert found[0]["status"] == "DRAFT"
     assert found[0]["member_number"] == "MEM-000004"
     line = found[0]["lines"][0]
-    assert line["quantity"] == "2.000"
+    assert line["quantity"] == "2.00"
     assert line["unit_price"] == "10.00"
     assert line["line_revenue"] == "20.00"
     assert set(found[0]) == _SALE_KEYS

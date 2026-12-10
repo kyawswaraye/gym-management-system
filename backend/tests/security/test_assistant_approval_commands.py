@@ -173,7 +173,7 @@ def _stock(gym: Gym, actor: GymMembership) -> UUID:
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "0.000",
+                "low_stock_threshold": "0.00",
             },
             request_id="req_approval_tool",
             ip_address=None,
@@ -184,7 +184,7 @@ def _stock(gym: Gym, actor: GymMembership) -> UUID:
             actor=actor,
             fields={
                 "product_id": product.id,
-                "quantity": "5.000",
+                "quantity": "5.00",
                 "movement_type": "OPENING",
                 "business_date": gym_today(gym),
                 "reason": "Opening count",
@@ -548,7 +548,7 @@ def test_approval_mismatch_does_not_claim_and_replay_posts_once() -> None:
         "business_date": today,
         "payment_method": "CARD",
         "reference_number": "POS-APPROVE",
-        "lines": [{"product_id": str(product_id), "quantity": "1.000", "discount": "0.00"}],
+        "lines": [{"product_id": str(product_id), "quantity": "1.00", "discount": "0.00"}],
     }
     sale_created = _run(
         run_retail,

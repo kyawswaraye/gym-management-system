@@ -21,8 +21,11 @@ export default async function MembershipsPage() {
         titleId="memberships-title"
       />
       <MembershipsManager
+        canApprovePayment={session.permissions.includes("payments.approve")}
         canCancel={session.permissions.includes("memberships.cancel")}
         canCreate={session.permissions.includes("memberships.create")}
+        canRecordPayment={session.permissions.includes("payments.create")}
+        canSubmitPayment={session.permissions.includes("payments.submit")}
         canUpdate={session.permissions.includes("memberships.update")}
         currency={session.gym?.currency ?? "THB"}
         defaultDate={todayInTimezone(session.gym?.timezone ?? "UTC")}

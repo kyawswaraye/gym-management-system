@@ -531,7 +531,7 @@ def _seed_posted_retail_sale(
                 "sale_price": Decimal("10.00"),
                 "current_unit_cost": Decimal("4.00"),
                 "default_unit_cost": Decimal("4.00"),
-                "low_stock_threshold": Decimal("1.000"),
+                "low_stock_threshold": Decimal("1.00"),
                 "is_active": True,
             },
             request_id=request_id,
@@ -544,7 +544,7 @@ def _seed_posted_retail_sale(
             fields={
                 "product_id": product.id,
                 "movement_type": StockMovement.Type.OPENING,
-                "quantity": Decimal("5.000"),
+                "quantity": Decimal("5.00"),
                 "reason": "E2E opening stock",
                 "business_date": today,
             },
@@ -563,7 +563,7 @@ def _seed_posted_retail_sale(
                 "lines": [
                     {
                         "product_id": product.id,
-                        "quantity": Decimal("3.000"),
+                        "quantity": Decimal("3.00"),
                         "discount": Decimal("0.00"),
                     }
                 ],

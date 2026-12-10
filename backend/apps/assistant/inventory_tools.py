@@ -424,7 +424,7 @@ _ADJUST = RegisteredTool(
             FieldRequirement("product_id", "Product"),
             FieldRequirement(
                 "quantity",
-                "Quantity as text, such as 8 or 8.000",
+                "Quantity as text, such as 8 or 8.00",
             ),
             FieldRequirement(
                 "movement_type",

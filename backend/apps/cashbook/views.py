@@ -410,6 +410,8 @@ class CashTransactionListView(CashbookAPIView):
             business_date=payload.get("business_date"),
             source_type=str(payload.get("source_type", "")),
             direction=str(payload.get("direction", "")),
+            sort=str(payload.get("sort", "recent")),
+            search=str(payload.get("search", "")),
             limit=int(payload["limit"]),
             after=str(payload.get("after", "")),
         )

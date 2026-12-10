@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   adjustStock,
   createProduct,
+  deleteProduct,
   getProduct,
   listLowStock,
   listProductCategories,
@@ -24,6 +25,8 @@ vi.mock("@/features/finance/client", () => ({
   adjustStock: vi.fn(),
   createProduct: vi.fn(),
   createProductCategory: vi.fn(),
+  deleteProduct: vi.fn(),
+  deleteProductCategory: vi.fn(),
   getProduct: vi.fn(),
   listLowStock: vi.fn(),
   listProductCategories: vi.fn(),
@@ -60,10 +63,10 @@ function product(overrides: Partial<Product> = {}): Product {
     sale_price: "1.00",
     current_unit_cost: "0.40",
     default_unit_cost: "0.40",
-    low_stock_threshold: "5.000",
+    low_stock_threshold: "5.00",
     image_asset_id: null,
-    quantity_on_hand: "8.000",
-    sold_quantity: "0.000",
+    quantity_on_hand: "8.00",
+    sold_quantity: "0.00",
     revenue: "0.00",
     cost_of_goods_sold: "0.00",
     gross_profit: "0.00",
@@ -109,8 +112,8 @@ describe("inventory", () => {
       movement: {
         id: "33333333-3333-4333-8333-333333333333",
         product_id: PRODUCT_ID,
-        quantity: "1.250",
-        quantity_on_hand: "9.250",
+        quantity: "1.25",
+        quantity_on_hand: "9.25",
         movement_type: "PURCHASE",
         unit_cost_snapshot: "0.40",
         reason: "Delivery",
@@ -118,7 +121,7 @@ describe("inventory", () => {
         created_by_membership_id: CATEGORY_ID,
         created_at: "2026-10-18T02:00:00Z",
       },
-      product: product({ quantity_on_hand: "9.250" }),
+      product: product({ quantity_on_hand: "9.25" }),
     });
     render(
       <InventoryManager
@@ -147,8 +150,8 @@ describe("inventory", () => {
       movement: {
         id: "33333333-3333-4333-8333-333333333333",
         product_id: PRODUCT_ID,
-        quantity: "-1.000",
-        quantity_on_hand: "7.000",
+        quantity: "-1.00",
+        quantity_on_hand: "7.00",
         movement_type: "DAMAGE",
         unit_cost_snapshot: "0.40",
         reason: "Broken bottle",
@@ -187,7 +190,7 @@ describe("inventory", () => {
     await waitFor(() => {
       expect(adjustStock).toHaveBeenCalledWith({
         product_id: PRODUCT_ID,
-        quantity: "-1.000",
+        quantity: "-1.00",
         movement_type: "DAMAGE",
         business_date: "2026-10-18",
         reason: "Broken bottle",
@@ -207,8 +210,8 @@ describe("inventory", () => {
       movement: {
         id: "33333333-3333-4333-8333-333333333333",
         product_id: PRODUCT_ID,
-        quantity: "2.000",
-        quantity_on_hand: "2.000",
+        quantity: "2.00",
+        quantity_on_hand: "2.00",
         movement_type: "OPENING",
         unit_cost_snapshot: "0.40",
         reason: "First count",
@@ -243,7 +246,7 @@ describe("inventory", () => {
     await waitFor(() => {
       expect(adjustStock).toHaveBeenCalledWith(
         expect.objectContaining({
-          quantity: "2.000",
+          quantity: "2.00",
           movement_type: "OPENING",
         }),
       );
@@ -273,7 +276,7 @@ describe("inventory", () => {
     await waitFor(() => {
       expect(adjustStock).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          quantity: "-2.000",
+          quantity: "-2.00",
           movement_type: "ADJUSTMENT",
         }),
       );
@@ -328,7 +331,7 @@ describe("inventory", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "WATER" }));
     const detail = await screen.findByRole("region", { name: "Water" });
-    expect(within(detail).getByText("Quantity on hand")).toBeInTheDocument();
+    expect(within(detail).getByText("In stock")).toBeInTheDocument();
     expect(within(detail).getByText("Drinks")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Edit product" }));
@@ -440,8 +443,8 @@ describe("inventory", () => {
         {
           id: "33333333-3333-4333-8333-333333333333",
           product_id: PRODUCT_ID,
-          quantity: "-1.000",
-          quantity_on_hand: "4.000",
+          quantity: "-1.00",
+          quantity_on_hand: "4.00",
           movement_type: "DAMAGE",
           unit_cost_snapshot: "0.40",
           reason: "Broken bottle",
@@ -465,10 +468,10 @@ describe("inventory", () => {
     );
     const table = await screen.findByRole("table", { name: "Stock movements" });
     expect(
-      within(table).getByRole("columnheader", { name: "On hand" }),
+      within(table).getByRole("columnheader", { name: "In stock" }),
     ).toBeInTheDocument();
-    expect(within(table).getByText("4.000")).toBeInTheDocument();
-    expect(within(table).getByText("-1.000")).toBeInTheDocument();
+    expect(within(table).getByText("4.00")).toBeInTheDocument();
+    expect(within(table).getByText("-1.00")).toBeInTheDocument();
   });
 
   it("stores the current unit cost as the hidden default cost", async () => {
@@ -572,5 +575,34 @@ describe("inventory", () => {
         }),
       );
     });
+  });
+
+  it("asks before deleting a product and shows a toast", async () => {
+    vi.mocked(listProducts).mockResolvedValue({
+      data: [product()],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(deleteProduct).mockResolvedValue({ id: PRODUCT_ID });
+    render(
+      <InventoryManager
+        canAdjust={false}
+        canDelete
+        canManage={false}
+        defaultDate="2026-10-18"
+        gymId="33333333-3333-4333-8333-333333333333"
+      />,
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete product" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Delete this product?",
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete product" }),
+    );
+    expect(await screen.findByText("Water deleted.")).toBeInTheDocument();
+    expect(deleteProduct).toHaveBeenCalledWith(PRODUCT_ID);
   });
 });

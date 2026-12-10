@@ -441,9 +441,6 @@ def _lock_membership(payment: Payment) -> Membership | None:
         raise ValidationError({"membership_id": ["The membership does not belong to this member."]})
     if payment.currency != membership.currency:
         raise ValidationError({"currency": ["Currency must match the membership."]})
-    paid = _posted_total(membership)
-    if paid + Decimal(payment.amount) > Decimal(membership.final_amount):
-        raise PaymentPostingConflict()
     return membership
 
 
@@ -565,6 +562,8 @@ def _sources(*, gym: Gym, fields: dict[str, Any]) -> tuple[Member | None, Member
             raise ValidationError(
                 {"membership_id": ["The membership does not belong to this member."]}
             )
+        if membership.currency != fields["currency"]:
+            raise ValidationError({"currency": ["Currency must match the membership."]})
     elif fields.get("membership_id") is not None:
         raise ValidationError({"membership_id": ["An other payment has no source reference."]})
     return member, membership

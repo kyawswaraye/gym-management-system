@@ -527,13 +527,13 @@ def return_sale(
     prior_taken: dict[UUID, Decimal] = {}
     for prior in prior_lines:
         prior_taken[prior.sale_line_id] = prior_taken.get(
-            prior.sale_line_id, Decimal("0.000")
+            prior.sale_line_id, Decimal("0.00")
         ) + parse_quantity(prior.quantity)
     priced: list[dict[str, Any]] = []
     for line in locked_lines:
         quantity = requested[line.id]
         sold = parse_quantity(line.quantity)
-        already = prior_taken.get(line.id, Decimal("0.000"))
+        already = prior_taken.get(line.id, Decimal("0.00"))
         if quantity > sold - already:
             raise RetailPostingConflict()
         discount = allocate_return_slice(Decimal(line.discount), already, quantity, sold)

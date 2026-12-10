@@ -804,7 +804,11 @@ def test_owner_deletes_a_member_with_no_later_activity() -> None:
         "/api/v1/members/", _body(first_name="Unused"), format="json", **owner_headers
     )
     assert created.status_code == 201, created.content
+    assert created.json()["data"]["deletable"] is True
     member_id = created.json()["data"]["id"]
+    listed = api.get("/api/v1/members/?search=Unused", **owner_headers)
+    assert listed.status_code == 200, listed.content
+    assert listed.json()["data"][0]["deletable"] is True
     denied = api.delete(f"/api/v1/members/{member_id}/", **reception_headers)
     assert denied.status_code == 403
     removed = api.delete(f"/api/v1/members/{member_id}/", **owner_headers)
@@ -822,5 +826,8 @@ def test_owner_deletes_a_member_with_no_later_activity() -> None:
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         Member.objects.filter(id=active_id).update(linked_user_id=owner.user_id)
+    shown = api.get(f"/api/v1/members/{active_id}/", **owner_headers)
+    assert shown.status_code == 200, shown.content
+    assert shown.json()["data"]["deletable"] is False
     blocked = api.delete(f"/api/v1/members/{active_id}/", **owner_headers)
     assert blocked.status_code == 400, blocked.content

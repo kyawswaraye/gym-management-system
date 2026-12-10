@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -177,6 +178,8 @@ def page_cash_transactions(
     business_date: date | None,
     source_type: str,
     direction: str,
+    sort: str,
+    search: str = "",
     limit: int,
     after: str,
 ) -> tuple[list[CashTransaction], dict[str, Any]]:
@@ -194,8 +197,10 @@ def page_cash_transactions(
         "business_date": "" if business_date is None else business_date.isoformat(),
         "source_type": source_type,
         "direction": direction,
+        "sort": "amount" if sort == "amount" else "recent",
+        "search": search,
         "limit": str(limit),
-        "ordering": "occurred_at DESC, id DESC",
+        "ordering": "amount DESC, id DESC" if sort == "amount" else "occurred_at DESC, id DESC",
     }
     visible = visible_sessions(gym_id=gym_id, actor=actor, permission_code="cashbook.view")
     queryset = CashTransaction.objects.filter(gym_id=gym_id, cash_session__in=visible)
@@ -207,15 +212,108 @@ def page_cash_transactions(
         queryset = queryset.filter(source_type=source_type)
     if direction:
         queryset = queryset.filter(direction=direction)
-    queryset = queryset.order_by("-occurred_at", "-id")
-    return _page_time(
-        queryset,
-        after=after,
-        limit=limit,
-        scope=scope,
-        salt=_TRANSACTION_SALT,
-        time_attr="occurred_at",
-    )
+    if search:
+        from apps.members.models import Payment
+        from apps.members.normalization import member_lookup_q
+
+        text = search.strip()
+        matched_payments = Payment.objects.filter(gym_id=gym_id).filter(
+            member_lookup_q(search, prefix="member")
+        )
+        queryset = queryset.filter(
+            Q(description__icontains=text)
+            | Q(reason__icontains=text)
+            | Q(
+                source_type=CashTransaction.SourceType.PAYMENT,
+                source_id__in=matched_payments.values("id"),
+            )
+        )
+    if sort == "amount":
+        queryset = queryset.order_by("-amount", "-id")
+        page, meta = _page_amount(
+            queryset, after=after, limit=limit, scope=scope, salt=_TRANSACTION_SALT
+        )
+    else:
+        queryset = queryset.order_by("-occurred_at", "-id")
+        page, meta = _page_time(
+            queryset,
+            after=after,
+            limit=limit,
+            scope=scope,
+            salt=_TRANSACTION_SALT,
+            time_attr="occurred_at",
+        )
+    _attach_payers(gym_id, page)
+    return page, meta
+
+
+def _attach_payers(gym_id: UUID, rows: list[CashTransaction]) -> None:
+    from apps.members.models import Payment
+
+    payment_ids = [
+        row.source_id
+        for row in rows
+        if row.source_type == CashTransaction.SourceType.PAYMENT and row.source_id is not None
+    ]
+    payments = {
+        payment.id: payment
+        for payment in Payment.objects.select_related("member").filter(
+            gym_id=gym_id,
+            id__in=payment_ids or [uuid.UUID(int=0)],
+        )
+    }
+    for row in rows:
+        payment = payments.get(row.source_id) if row.source_id is not None else None
+        member = None if payment is None else payment.member
+        row.payer_name = "" if member is None else member.display_name  # type: ignore[attr-defined]
+        row.payer_number = "" if member is None else member.member_number  # type: ignore[attr-defined]
+
+
+def _page_amount(
+    queryset: QuerySet[Any],
+    *,
+    after: str,
+    limit: int,
+    scope: dict[str, str],
+    salt: str,
+) -> tuple[list[Any], dict[str, Any]]:
+    if after:
+        loaded = _decode_cursor_fields(after, scope=scope, salt=salt, field="amount")
+        try:
+            amount = Decimal(str(loaded["amount"]))
+        except (ArithmeticError, ValueError) as exc:
+            raise ValidationError({"after": ["Invalid cursor."]}) from exc
+        row_id = loaded["id"]
+        queryset = queryset.filter(Q(amount__lt=amount) | Q(amount=amount, id__lt=row_id))
+    rows = list(queryset[: limit + 1])
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    next_after = None
+    if has_more and page:
+        last = page[-1]
+        next_after = signing.dumps(
+            {"amount": format(last.amount, "f"), "id": str(last.id), **scope},
+            salt=salt,
+            compress=True,
+        )
+    return page, {"has_more": has_more, "next_after": next_after}
+
+
+def _decode_cursor_fields(
+    token: str, *, scope: dict[str, str], salt: str, field: str
+) -> dict[str, Any]:
+    try:
+        loaded = signing.loads(token, salt=salt, max_age=_CURSOR_MAX_AGE)
+        if not isinstance(loaded, dict):
+            raise signing.BadSignature
+        if set(loaded) != set(scope) | {field, "id"}:
+            raise signing.BadSignature
+        if any(loaded.get(key) != value for key, value in scope.items()):
+            raise signing.BadSignature
+        loaded["id"] = uuid.UUID(str(loaded["id"]))
+    except (signing.BadSignature, KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValidationError({"after": ["Invalid cursor."]}) from exc
+    return loaded
 
 
 def _page_time(

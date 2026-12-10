@@ -36,7 +36,7 @@ def _nonblank(value: str, message: str) -> str:
 
 class RetailSaleLineWriteSerializer(StrictSerializer):
     product_id = serializers.UUIDField()
-    quantity = ExactQuantityField(nonzero=True, min_value=Decimal("0.001"))
+    quantity = ExactQuantityField(nonzero=True, min_value=Decimal("0.01"))
     discount = ExactMoneyField(minimum=Decimal("0"))
 
 
@@ -103,13 +103,16 @@ class RetailSaleListQuerySerializer(StrictSerializer):
     status = serializers.ChoiceField(choices=RetailSale.Status.choices, required=False)
     business_date = serializers.DateField(required=False)
     member = serializers.UUIDField(required=False)
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=False, max_length=2048)
 
 
 class ReturnRetailSaleLineSerializer(StrictSerializer):
     line_id = serializers.UUIDField()
-    quantity = ExactQuantityField(nonzero=True, min_value=Decimal("0.001"))
+    quantity = ExactQuantityField(nonzero=True, min_value=Decimal("0.01"))
 
 
 class ReturnRetailSaleSerializer(StrictSerializer):
@@ -151,6 +154,8 @@ class RetailSaleLineSerializer(serializers.Serializer):
 class RetailSaleSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     member_id = serializers.UUIDField(allow_null=True)
+    member_name = serializers.CharField()
+    member_number = serializers.CharField()
     business_date = serializers.DateField()
     currency = serializers.CharField()
     payment_method = serializers.CharField()
@@ -304,6 +309,7 @@ class RetailSaleReturnEnvelopeSerializer(serializers.Serializer):
 
 def sale_payload(sale: RetailSale) -> dict[str, object]:
     lines = list(sale.lines.order_by("product_id", "id"))
+    member = sale.member
     returned = _returned_by_line(gym_id=sale.gym_id, line_ids=[line.id for line in lines])
     summary = RetailReturn.objects.filter(gym_id=sale.gym_id, sale_id=sale.id).aggregate(
         count=Count("id"),
@@ -312,6 +318,8 @@ def sale_payload(sale: RetailSale) -> dict[str, object]:
     body = {
         "id": sale.id,
         "member_id": sale.member_id,
+        "member_name": "" if member is None else member.display_name,
+        "member_number": "" if member is None else member.member_number,
         "business_date": sale.business_date,
         "currency": sale.currency,
         "payment_method": sale.payment_method,
@@ -392,11 +400,11 @@ def _returned_by_line(*, gym_id: UUID, line_ids: list[UUID]) -> dict[UUID, dict[
         .values("sale_line_id")
         .annotate(quantity=Sum("quantity"))
     )
-    return {row["sale_line_id"]: {"quantity": row["quantity"] or Decimal("0.000")} for row in rows}
+    return {row["sale_line_id"]: {"quantity": row["quantity"] or Decimal("0.00")} for row in rows}
 
 
 def _line_body(line: RetailSaleLine, returned: dict[str, Decimal] | None) -> dict[str, object]:
-    taken = Decimal("0.000") if returned is None else returned["quantity"]
+    taken = Decimal("0.00") if returned is None else returned["quantity"]
     return {
         "id": line.id,
         "product_id": line.product_id,

@@ -723,6 +723,9 @@ class PTSaleListQuerySerializer(PageQuerySerializer):
     trainer_staff_profile_id = serializers.UUIDField(required=False)
     service_date_from = serializers.DateField(required=False)
     service_date_to = serializers.DateField(required=False)
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         service_date_from = attrs.get("service_date_from")

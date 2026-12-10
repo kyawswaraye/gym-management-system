@@ -34,7 +34,7 @@ from apps.trainers.models import PTBooking, PTSale, ServicePackage, TrainerAssig
 
 logger = logging.getLogger(__name__)
 _NAME_LIMIT = 30
-_QTY: DecimalField[Decimal, Decimal] = DecimalField(max_digits=18, decimal_places=3)
+_QTY: DecimalField[Decimal, Decimal] = DecimalField(max_digits=18, decimal_places=2)
 
 DOMAIN_MAP = """
 GymPilot is the staff application for one gym. The signed-in gym and staff
@@ -311,7 +311,7 @@ def _products(gym: Gym) -> str:
         .annotate(
             on_hand=Coalesce(
                 Sum("stock_movements__quantity", filter=Q(stock_movements__gym_id=gym.id)),
-                Value(Decimal("0.000")),
+                Value(Decimal("0.00")),
                 output_field=_QTY,
             )
         )

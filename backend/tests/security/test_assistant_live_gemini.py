@@ -354,7 +354,7 @@ def _seed_business_rows(gym: Gym, owner: GymMembership) -> None:
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "5.000",
+                "low_stock_threshold": "5.00",
             },
             request_id="req_live_product",
             ip_address=None,

@@ -1,8 +1,8 @@
 """Exact stock quantities.
 
-Quantities are ``NUMERIC(18, 3)``. Inputs are decimal text, integers, or
+Quantities are ``NUMERIC(18, 2)``. Inputs are decimal text, integers, or
 ``Decimal`` values. Binary floats, NaN, infinities, exponent notation, and
-more than three decimal places are rejected. Extra places are not rounded.
+more than two decimal places are rejected. Extra places are not rounded.
 The absolute value must fit fifteen digits before the decimal point.
 """
 
@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 from decimal import Decimal, InvalidOperation
 
-_QUANTUM = Decimal("0.001")
-_MAX_QUANTITY = Decimal("999999999999999.999")
-_TEXT = re.compile(r"-?(?:0|[1-9]\d{0,14})(?:\.\d{1,3})?")
+_QUANTUM = Decimal("0.01")
+_MAX_QUANTITY = Decimal("999999999999999.99")
+_TEXT = re.compile(r"-?(?:0|[1-9]\d{0,14})(?:\.\d{1,2})?")
 _MAX_TEXT_LENGTH = 32
 
 
@@ -22,7 +22,7 @@ class InvalidQuantity(ValueError):
 
 
 def parse_quantity(value: object, *, nonzero: bool = False) -> Decimal:
-    """Return ``value`` as a three-place decimal."""
+    """Return ``value`` as a two-place decimal."""
 
     if isinstance(value, bool) or isinstance(value, float):
         raise InvalidQuantity("Quantity must be an exact decimal.")
@@ -71,6 +71,6 @@ def _from_decimal(value: Decimal) -> Decimal:
         raise InvalidQuantity("Quantity must be an exact decimal.")
     exponent = value.as_tuple().exponent
     digits = value.as_tuple().digits
-    if not isinstance(exponent, int) or exponent < -3 or exponent > 0 or len(digits) > 18:
+    if not isinstance(exponent, int) or exponent < -2 or exponent > 0 or len(digits) > 18:
         raise InvalidQuantity("Quantity must be an exact decimal.")
     return value

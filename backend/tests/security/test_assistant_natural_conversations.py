@@ -443,7 +443,7 @@ def test_a_desk_receives_stock_and_can_say_what_is_on_hand(
     if product.sale_price != Decimal("4000.00"):
         _fail(transcript, f"sale price was {product.sale_price}")
     held = _on_hand(gym, product)
-    if held != Decimal("6.000"):
+    if held != Decimal("6.00"):
         _fail(transcript, f"on hand was {held}")
     if not any("6" in line or "၆" in line for line in transcript if line.startswith("ASSISTANT:")):
         _fail(transcript, "the assistant did not report the quantity it had saved")
@@ -478,7 +478,7 @@ def test_a_desk_sells_two_bars_and_takes_one_back(
                 "sale_price": "4000.00",
                 "current_unit_cost": "2000.00",
                 "default_unit_cost": "2000.00",
-                "low_stock_threshold": "2.000",
+                "low_stock_threshold": "2.00",
             },
             request_id="req_nc_product",
             ip_address=None,
@@ -489,7 +489,7 @@ def test_a_desk_sells_two_bars_and_takes_one_back(
             actor=owner,
             fields={
                 "product_id": product.id,
-                "quantity": "10.000",
+                "quantity": "10.00",
                 "movement_type": "OPENING",
                 "business_date": today,
                 "reason": "Opening count",
@@ -517,12 +517,12 @@ def test_a_desk_sells_two_bars_and_takes_one_back(
     if len(posted) != 1:
         _fail(transcript, f"{len(posted)} posted retail sales, {len(sales)} sales in total")
     quantities = [line.quantity for line in sold]
-    if Decimal("2.000") not in quantities:
+    if Decimal("2.00") not in quantities:
         _fail(transcript, f"sold quantities were {quantities}")
-    if sum((line.quantity for line in returned), Decimal("0")) != Decimal("1.000"):
+    if sum((line.quantity for line in returned), Decimal("0")) != Decimal("1.00"):
         _fail(transcript, f"returned quantities were {[line.quantity for line in returned]}")
     held = _on_hand(gym, product)
-    if held != Decimal("9.000"):
+    if held != Decimal("9.00"):
         _fail(transcript, f"on hand was {held}")
 
 

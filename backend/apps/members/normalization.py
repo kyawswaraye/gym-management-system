@@ -36,6 +36,28 @@ def normalize_member_email(value: str | None) -> str | None:
     return cleaned or None
 
 
+def member_lookup_q(search: str, *, prefix: str = "") -> Any:
+    """Match a member name, number, phone, or email. ``prefix`` is a relation name."""
+
+    from django.db.models import Q
+
+    root = f"{prefix}__" if prefix else ""
+    folded = " ".join(search.split()).casefold()
+    query = Q(**{f"{root}normalized_full_name__icontains": folded}) | Q(
+        **{f"{root}member_number__icontains": search.strip()}
+    )
+    lowered = search.strip().lower()
+    if lowered:
+        query |= Q(**{f"{root}email__icontains": lowered})
+    try:
+        phone = normalize_member_phone(search)
+    except ValueError:
+        phone = None
+    if phone:
+        query |= Q(**{f"{root}phone__icontains": phone})
+    return query
+
+
 def normalize_member_phone(value: str | None) -> str | None:
     if value is None:
         return None

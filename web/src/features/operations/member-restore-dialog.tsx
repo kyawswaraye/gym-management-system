@@ -127,7 +127,7 @@ export function DeleteMemberDialog({
             className="mt-1 text-xl font-black tracking-tight text-slate-900"
             id={titleId}
           >
-            {tx("Delete {name}", { name: identity })}
+            {tx("Delete this member?")}
           </h2>
         </div>
         <div className="p-5">

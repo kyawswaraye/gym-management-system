@@ -774,7 +774,7 @@ def _normalize_numbers(payload: dict[str, object]) -> None:
     for key, value in payload.items():
         if key not in _NUMERIC_FIELDS:
             continue
-        places = 3 if key in _QUANTITY_FIELDS else None
+        places = 2 if key in _QUANTITY_FIELDS else None
         converted = _scaled_text(value, places) if places is not None else _decimal_text(value)
         if converted is not None:
             payload[key] = converted
@@ -817,7 +817,7 @@ def _normalize_line_numbers(payload: dict[str, object]) -> None:
         item = dict(line)
         for key in ("quantity", "discount", "amount"):
             raw = item.get(key)
-            converted = _scaled_text(raw, 3) if key == "quantity" else _decimal_text(raw)
+            converted = _scaled_text(raw, 2) if key == "quantity" else _decimal_text(raw)
             if converted is not None:
                 item[key] = converted
         copied.append(item)
@@ -827,7 +827,7 @@ def _normalize_line_numbers(payload: dict[str, object]) -> None:
 def _scaled_text(value: object, places: int) -> str | None:
     """Return decimal text at the scale the finance field stores.
 
-    A whole number such as 2 becomes 2.000 for a stock quantity. A value with
+    A whole number such as 2 becomes 2.00 for a stock quantity. A value with
     too many decimal places is left unchanged so the serializer can reject it.
     """
 
@@ -3116,7 +3116,7 @@ def _on_hand(gym: Gym, product_id: str) -> Decimal:
         total=Sum("quantity")
     )["total"]
     if total is None:
-        return Decimal("0.000")
+        return Decimal("0.00")
     return Decimal(total)
 
 

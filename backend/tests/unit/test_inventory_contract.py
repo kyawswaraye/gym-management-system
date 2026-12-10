@@ -22,7 +22,7 @@ from apps.inventory.views import (
 )
 
 INVENTORY_INITIAL = ("inventory", "0001_product_catalog_and_stock")
-INVENTORY_LEAF = ("inventory", "0007_catalog_delete")
+INVENTORY_LEAF = ("inventory", "0008_quantity_two_decimals")
 
 
 def test_inventory_leaf_depends_on_the_finance_permission_catalog() -> None:
@@ -55,17 +55,28 @@ def test_product_image_is_an_unlinked_identifier() -> None:
 
 
 def test_quantity_scale_rejects_float_exponent_and_overprecision() -> None:
-    assert parse_quantity("1.5") == Decimal("1.500")
-    assert parse_quantity("-2") == Decimal("-2.000")
-    assert parse_quantity("0.000") == Decimal("0.000")
-    for value in (1.25, float("nan"), float("inf"), "1e2", "NaN", "1.2345", "01.000", True, None):
+    assert parse_quantity("1.5") == Decimal("1.50")
+    assert parse_quantity("-2") == Decimal("-2.00")
+    assert parse_quantity("0.00") == Decimal("0.00")
+    for value in (
+        1.25,
+        float("nan"),
+        float("inf"),
+        "1e2",
+        "NaN",
+        "1.2345",
+        "1.251",
+        "01.00",
+        True,
+        None,
+    ):
         try:
             parse_quantity(value)
         except InvalidQuantity:
             continue
         raise AssertionError(value)
     try:
-        parse_quantity("0.000", nonzero=True)
+        parse_quantity("0.00", nonzero=True)
     except InvalidQuantity:
         return
     raise AssertionError("zero")
@@ -81,10 +92,10 @@ def test_catalog_write_rejects_mass_assignment_and_inexact_amounts() -> None:
             "sale_price": "25.00",
             "current_unit_cost": "10.00",
             "default_unit_cost": "10.00",
-            "low_stock_threshold": "2.000",
+            "low_stock_threshold": "2.00",
             "gym_id": str(uuid4()),
-            "quantity_on_hand": "9.000",
-            "sold_quantity": "1.000",
+            "quantity_on_hand": "9.00",
+            "sold_quantity": "1.00",
             "revenue": "25.00",
             "cost_of_goods_sold": "10.00",
             "gross_profit": "15.00",
@@ -104,7 +115,7 @@ def test_catalog_write_rejects_mass_assignment_and_inexact_amounts() -> None:
             "sale_price": "25.555",
             "current_unit_cost": "1e1",
             "default_unit_cost": "10.00",
-            "low_stock_threshold": "-1.000",
+            "low_stock_threshold": "-1.00",
         }
     )
     assert not inexact.is_valid()
@@ -118,7 +129,7 @@ def test_catalog_write_rejects_mass_assignment_and_inexact_amounts() -> None:
     forged = StockAdjustSerializer(
         data={
             "product_id": str(uuid4()),
-            "quantity": "-1.000",
+            "quantity": "-1.00",
             "movement_type": "SALE",
             "business_date": "2026-10-18",
             "reason": "Forged sale",
@@ -147,7 +158,7 @@ def test_manual_adjustment_accepts_exact_signed_quantity() -> None:
     assert created.is_valid(), created.errors
     assert created.validated_data["barcode"] == "5901234"
     assert created.validated_data["name"] == "Spring Water"
-    assert created.validated_data["low_stock_threshold"] == Decimal("2.000")
+    assert created.validated_data["low_stock_threshold"] == Decimal("2.00")
     image_id = uuid4()
     imaged = ProductWriteSerializer(data={**body, "image_asset_id": str(image_id)})
     assert imaged.is_valid(), imaged.errors
@@ -166,11 +177,11 @@ def test_manual_adjustment_accepts_exact_signed_quantity() -> None:
         }
     )
     assert adjusted.is_valid(), adjusted.errors
-    assert adjusted.validated_data["quantity"] == Decimal("-1.500")
+    assert adjusted.validated_data["quantity"] == Decimal("-1.50")
     priced = StockAdjustSerializer(
         data={
             "product_id": str(uuid4()),
-            "quantity": "2.000",
+            "quantity": "2.00",
             "movement_type": "PURCHASE",
             "business_date": "2026-10-18",
             "reason": "Delivered",
@@ -182,7 +193,7 @@ def test_manual_adjustment_accepts_exact_signed_quantity() -> None:
     missing_cost = StockAdjustSerializer(
         data={
             "product_id": str(uuid4()),
-            "quantity": "2.000",
+            "quantity": "2.00",
             "movement_type": "PURCHASE",
             "business_date": "2026-10-18",
             "reason": "Delivered",
@@ -193,7 +204,7 @@ def test_manual_adjustment_accepts_exact_signed_quantity() -> None:
     rejected_cost = StockAdjustSerializer(
         data={
             "product_id": str(uuid4()),
-            "quantity": "1.000",
+            "quantity": "1.00",
             "movement_type": "OPENING",
             "business_date": "2026-10-18",
             "reason": "Opening count",

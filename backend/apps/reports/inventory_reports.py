@@ -49,9 +49,9 @@ INVENTORY_SOURCE_STATUS_POLICY = (
 )
 
 _ZERO = Decimal("0.00")
-_ZERO_QTY = Decimal("0.000")
+_ZERO_QTY = Decimal("0.00")
 _MONEY: DecimalField[Any, Any] = DecimalField(max_digits=18, decimal_places=2)
-_QTY: DecimalField[Any, Any] = DecimalField(max_digits=18, decimal_places=3)
+_QTY: DecimalField[Any, Any] = DecimalField(max_digits=18, decimal_places=2)
 _ORDERING = "sku ASC, id ASC"
 _CURSOR_MAX_AGE = 24 * 60 * 60
 _PRODUCT_SALES_SALT = "report-product-sales"

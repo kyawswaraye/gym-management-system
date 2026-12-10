@@ -1,9 +1,9 @@
 """Product catalog and the append-only stock ledger.
 
 Quantity on hand is the sum of ``StockMovement.quantity``. It is not a column
-and clients cannot write it. Money stays ``NUMERIC(18, 2)``. Quantities and
-the low-stock threshold are ``NUMERIC(18, 3)`` and reject extra precision
-instead of rounding it. ``current_unit_cost`` is the catalog cost used by
+and clients cannot write it. Money, quantities, and the low-stock threshold
+are ``NUMERIC(18, 2)`` and reject extra precision instead of rounding it.
+``current_unit_cost`` is the catalog cost used by
 later sales. A purchase records its own unit cost, stores that cost on the
 movement, and replaces the catalog cost. Other manual movements copy the
 catalog cost. Nothing computes a weighted average.
@@ -102,7 +102,7 @@ class Product(TenantModel):
     sale_price = models.DecimalField(max_digits=18, decimal_places=2)
     current_unit_cost = models.DecimalField(max_digits=18, decimal_places=2)
     default_unit_cost = models.DecimalField(max_digits=18, decimal_places=2)
-    low_stock_threshold = models.DecimalField(max_digits=18, decimal_places=3)
+    low_stock_threshold = models.DecimalField(max_digits=18, decimal_places=2)
     image_asset_id = models.UUIDField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     archived_at = models.DateTimeField(null=True, blank=True)
@@ -204,7 +204,7 @@ class StockMovement(TenantModel):
         null=True,
         blank=True,
     )
-    quantity = models.DecimalField(max_digits=18, decimal_places=3)
+    quantity = models.DecimalField(max_digits=18, decimal_places=2)
     movement_type = models.CharField(max_length=16, choices=Type)
     unit_cost_snapshot = models.DecimalField(max_digits=18, decimal_places=2)
     reason = models.TextField(blank=True, default="")

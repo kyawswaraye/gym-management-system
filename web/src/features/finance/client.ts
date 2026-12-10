@@ -147,6 +147,8 @@ export function listCashTransactions(values: {
   business_date?: string;
   source_type?: string;
   direction?: string;
+  sort?: string;
+  search?: string;
   limit?: string;
   after?: string;
 }): Promise<CollectionPage<CashTransaction>> {
@@ -160,6 +162,8 @@ export function listPayments(values: {
   membership?: string;
   method?: string;
   purpose?: string;
+  search?: string;
+  sort?: string;
   limit?: string;
   after?: string;
 }): Promise<CollectionPage<Payment>> {
@@ -247,6 +251,7 @@ export function listReceipts(values: {
   business_date?: string;
   member?: string;
   payment?: string;
+  search?: string;
   limit?: string;
   after?: string;
 }): Promise<CollectionPage<Receipt>> {
@@ -584,6 +589,7 @@ export function listRetailSales(values: {
   status?: string;
   business_date?: string;
   member?: string;
+  search?: string;
   limit?: string;
   after?: string;
 }): Promise<CollectionPage<RetailSale>> {

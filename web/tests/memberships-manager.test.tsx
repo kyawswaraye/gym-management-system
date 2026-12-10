@@ -15,6 +15,7 @@ import {
   listMembershipExpiry,
   listMembershipPlans,
   listMemberships,
+  operationList,
   operationMutation,
 } from "@/features/operations/client";
 import { MembershipsManager } from "@/features/operations/memberships-manager";
@@ -32,6 +33,7 @@ vi.mock("@/features/operations/client", () => ({
   listMembershipExpiry: vi.fn(),
   listMembershipPlans: vi.fn(),
   listMemberships: vi.fn(),
+  operationList: vi.fn(),
   operationMutation: vi.fn(),
 }));
 
@@ -40,6 +42,7 @@ const LATER_MEMBER_ID = "55555555-5555-4555-8555-555555555555";
 const PLAN_ID = "22222222-2222-4222-8222-222222222222";
 const LATER_PLAN_ID = "66666666-6666-4666-8666-666666666666";
 const MEMBERSHIP_ID = "33333333-3333-4333-8333-333333333333";
+const PAYMENT_ID = "44444444-4444-4444-8444-444444444444";
 const LATER_MEMBERSHIP_ID = "77777777-7777-4777-8777-777777777777";
 
 function member(overrides: Partial<Member> = {}): Member {
@@ -68,6 +71,7 @@ function member(overrides: Partial<Member> = {}): Member {
     profile_photo_asset_id: null,
     linked_user_id: null,
     is_pt_client: false,
+    deletable: false,
     authz_version: 1,
     status: "ACTIVE",
     archived_at: null,
@@ -181,6 +185,10 @@ describe("Memberships manager", () => {
     vi.mocked(listAllMembershipPlans).mockResolvedValue([plan()]);
     vi.mocked(listMembers).mockResolvedValue(memberPage([member()]));
     vi.mocked(operationMutation).mockResolvedValue({});
+    vi.mocked(operationList).mockResolvedValue({
+      data: [],
+      meta: { has_more: false, next_after: null },
+    });
   });
 
   it("renders published plan and membership fields with the member name", async () => {
@@ -1855,6 +1863,166 @@ describe("Memberships manager", () => {
     ).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Membership note")).toHaveValue(
       "Local draft",
+    );
+  });
+
+  it("records, submits, and approves the membership fee from the start form", async () => {
+    vi.mocked(operationMutation)
+      .mockResolvedValueOnce(membership())
+      .mockResolvedValue({ id: PAYMENT_ID });
+    renderManager({
+      canApprovePayment: true,
+      canRecordPayment: true,
+      canSubmitPayment: true,
+    });
+    const dialog = openStartMembershipDialog();
+    await screen.findByRole("option", { name: "Monthly — 1500.00 THB" });
+    fireEvent.change(within(dialog).getByLabelText("Search members"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "MEM-000001 — Ada Lovelace" }),
+    );
+    fireEvent.change(within(dialog).getByLabelText("Plan"), {
+      target: { value: PLAN_ID },
+    });
+    expect(within(dialog).getByLabelText("Amount")).toHaveValue("1500.00");
+    fireEvent.change(within(dialog).getByLabelText("Payment method"), {
+      target: { value: "BANK_TRANSFER" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start membership" }),
+    );
+
+    await waitFor(() => expect(operationMutation).toHaveBeenCalledTimes(4));
+    expect(operationMutation).toHaveBeenNthCalledWith(
+      1,
+      "memberships/",
+      expect.objectContaining({
+        member_id: MEMBER_ID,
+        plan_id: PLAN_ID,
+      }),
+    );
+    expect(operationMutation).toHaveBeenNthCalledWith(
+      2,
+      "payments/",
+      expect.objectContaining({
+        amount: "1500.00",
+        currency: "THB",
+        description: "Membership fee",
+        member_id: MEMBER_ID,
+        membership_id: MEMBERSHIP_ID,
+        method: "BANK_TRANSFER",
+        purpose: "MEMBERSHIP",
+      }),
+      "POST",
+      expect.any(String),
+    );
+    expect(operationMutation).toHaveBeenNthCalledWith(
+      3,
+      `payments/${PAYMENT_ID}/submit/`,
+      {},
+      "POST",
+      expect.any(String),
+    );
+    expect(operationMutation).toHaveBeenNthCalledWith(
+      4,
+      `payments/${PAYMENT_ID}/approve/`,
+      {},
+      "POST",
+      expect.any(String),
+    );
+    expect(
+      screen.queryByText(
+        "The membership started. The payment is waiting for approval.",
+      ),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leaves the collected fee waiting when this person cannot approve it", async () => {
+    vi.mocked(operationMutation)
+      .mockResolvedValueOnce(membership())
+      .mockResolvedValue({ id: PAYMENT_ID });
+    renderManager({ canRecordPayment: true, canSubmitPayment: true });
+    const dialog = openStartMembershipDialog();
+    await screen.findByRole("option", { name: "Monthly — 1500.00 THB" });
+    fireEvent.change(within(dialog).getByLabelText("Search members"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "MEM-000001 — Ada Lovelace" }),
+    );
+    fireEvent.change(within(dialog).getByLabelText("Plan"), {
+      target: { value: PLAN_ID },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start membership" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "The membership started. The payment is waiting for approval.",
+      ),
+    ).toBeInTheDocument();
+    expect(operationMutation).toHaveBeenCalledTimes(3);
+    expect(operationMutation).not.toHaveBeenCalledWith(
+      `payments/${PAYMENT_ID}/approve/`,
+      {},
+      "POST",
+      expect.any(String),
+    );
+  });
+
+  it("keeps the new membership when the fee cannot be recorded", async () => {
+    vi.mocked(operationMutation)
+      .mockResolvedValueOnce(membership())
+      .mockRejectedValueOnce(new Error("declined"));
+    renderManager({ canRecordPayment: true, canSubmitPayment: true });
+    const dialog = openStartMembershipDialog();
+    await screen.findByRole("option", { name: "Monthly — 1500.00 THB" });
+    fireEvent.change(within(dialog).getByLabelText("Search members"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "MEM-000001 — Ada Lovelace" }),
+    );
+    fireEvent.change(within(dialog).getByLabelText("Plan"), {
+      target: { value: PLAN_ID },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start membership" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "The membership started, but the payment could not be recorded.",
+      ),
+    ).toBeInTheDocument();
+    expect(operationMutation).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts a membership without a payment when the fee is left unpaid", async () => {
+    renderManager({ canRecordPayment: true, canSubmitPayment: true });
+    const dialog = openStartMembershipDialog();
+    await screen.findByRole("option", { name: "Monthly — 1500.00 THB" });
+    fireEvent.change(within(dialog).getByLabelText("Search members"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "MEM-000001 — Ada Lovelace" }),
+    );
+    fireEvent.change(within(dialog).getByLabelText("Plan"), {
+      target: { value: PLAN_ID },
+    });
+    fireEvent.click(within(dialog).getByLabelText("Leave unpaid for now."));
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start membership" }),
+    );
+
+    await waitFor(() => expect(operationMutation).toHaveBeenCalledTimes(1));
+    expect(operationMutation).toHaveBeenCalledWith(
+      "memberships/",
+      expect.objectContaining({ member_id: MEMBER_ID, plan_id: PLAN_ID }),
     );
   });
 });

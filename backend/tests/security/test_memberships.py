@@ -410,6 +410,18 @@ def test_membership_sale_is_scoped_immutable_and_paged() -> None:
     empty_page = api.get(f"/api/v1/memberships/?member_id={empty_member}", **owner_headers)
     assert empty_page.status_code == 200, empty_page.json()
     assert empty_page.json()["data"] == []
+    named = api.get("/api/v1/memberships/?search=Eve", **owner_headers)
+    assert named.status_code == 200, named.json()
+    assert named.json()["data"]
+    assert all(row["member_name"].startswith("Eve") for row in named.json()["data"])
+    missing_name = api.get("/api/v1/memberships/?search=Nobody", **owner_headers)
+    assert missing_name.status_code == 200, missing_name.json()
+    assert missing_name.json()["data"] == []
+    searched_cursor = api.get(
+        f"/api/v1/memberships/?search=Eve&after={cursor}",
+        **owner_headers,
+    )
+    assert searched_cursor.status_code == 400
 
     patched = api.patch(
         f"/api/v1/memberships/{membership_id}/",

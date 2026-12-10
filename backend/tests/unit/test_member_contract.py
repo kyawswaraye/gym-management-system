@@ -42,6 +42,7 @@ READ_FIELDS = WRITE_FIELDS | {
     "normalized_full_name",
     "linked_user_id",
     "is_pt_client",
+    "deletable",
     "authz_version",
     "status",
     "archived_at",
@@ -270,6 +271,7 @@ def test_member_response_contract_hides_tenant_and_actor_ids() -> None:
             notes="",
             profile_photo_asset_id=None,
             linked_user_id=None,
+            has_activity=False,
             authz_version=1,
             status="ACTIVE",
             archived_at=None,
@@ -283,6 +285,7 @@ def test_member_response_contract_hides_tenant_and_actor_ids() -> None:
 
     assert set(payload) == READ_FIELDS
     assert payload["is_pt_client"] is False
+    assert payload["deletable"] is True
     assert payload["authz_version"] == 1
     assert payload["linked_user_id"] is None
     assert payload["phone"] is None

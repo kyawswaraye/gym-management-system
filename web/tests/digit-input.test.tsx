@@ -58,13 +58,13 @@ describe("digit inputs", () => {
         <TextInput aria-label="Sessions" step={1} type="number" />
         <TextInput
           aria-label="Quantity"
-          decimalPlaces={3}
+          decimalPlaces={2}
           inputMode="decimal"
         />
         <TextInput
           allowNegative
           aria-label="Adjustment"
-          decimalPlaces={3}
+          decimalPlaces={2}
           inputMode="decimal"
         />
         <DigitInput aria-label="Code" maxLength={6} mode={{ kind: "code" }} />
@@ -86,7 +86,7 @@ describe("digit inputs", () => {
 
     expect(screen.getByRole("textbox", { name: "Sessions" })).toHaveValue("12");
     expect(screen.getByRole("textbox", { name: "Quantity" })).toHaveValue(
-      "1.234",
+      "1.23",
     );
     expect(screen.getByRole("textbox", { name: "Adjustment" })).toHaveValue(
       "-1.25",

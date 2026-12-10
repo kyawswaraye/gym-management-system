@@ -29,10 +29,10 @@ describe("english digit input", () => {
     expect(englishDigitsInput(" 2000.5 ", money)).toBe("2000.5");
   });
 
-  it("keeps three decimal places for quantities and a leading minus only when signed", () => {
-    const quantity = { kind: "decimal" as const, scale: 3 };
+  it("keeps two decimal places for quantities and a leading minus only when signed", () => {
+    const quantity = { kind: "decimal" as const, scale: 2 };
     const signed = { ...quantity, allowNegative: true };
-    expect(englishDigitsInput("1.2345", quantity)).toBe("1.234");
+    expect(englishDigitsInput("1.2345", quantity)).toBe("1.23");
     expect(englishDigitsInput("-1.5", quantity)).toBe("1.5");
     expect(englishDigitsInput("-1.5", signed)).toBe("-1.5");
     expect(englishDigitsInput("\u22121.5", signed)).toBe("-1.5");
@@ -40,7 +40,7 @@ describe("english digit input", () => {
     expect(englishDigitsInput("-.", signed)).toBe("-0.");
     expect(englishDigitsInput("1-2", signed)).toBe("12");
     expect(englishDigitsInput("--5", signed)).toBe("-5");
-    expect(englishDigitsInput("0.000", quantity)).toBe("0.000");
+    expect(englishDigitsInput("0.00", quantity)).toBe("0.00");
   });
 
   it("keeps whole numbers and stops at a decimal point", () => {

@@ -144,9 +144,9 @@ def test_purchase_is_not_rewritten_as_an_opening_count() -> None:
 def test_a_purchase_without_a_cost_is_not_proposed() -> None:
     from apps.assistant.turns import _stock_cost
 
-    missing = _stock_cost("adjust_stock", {"movement_type": "PURCHASE", "quantity": "6.000"})
+    missing = _stock_cost("adjust_stock", {"movement_type": "PURCHASE", "quantity": "6.00"})
     assert missing == {"error": "missing_fields", "fields": ["unit_cost"]}
-    opening = {"movement_type": "OPENING", "quantity": "6.000", "unit_cost": "2000"}
+    opening = {"movement_type": "OPENING", "quantity": "6.00", "unit_cost": "2000"}
     assert _stock_cost("adjust_stock", opening) is None
     assert "unit_cost" not in opening
 

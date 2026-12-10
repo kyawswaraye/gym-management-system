@@ -296,13 +296,13 @@ def test_inventory_reports_reject_closed_callers_and_bound_cursors(
         "2024-02-29",
         "2024-03-01",
     ]
-    assert empty_stock["rows"][1]["net_quantity"] == "0.000"
+    assert empty_stock["rows"][1]["net_quantity"] == "0.00"
     empty_inventory = _report(api, reception, INVENTORY)
     assert empty_inventory["source_status_policy"] == INVENTORY_SOURCE_STATUS_POLICY
     assert "currency" not in empty_inventory
     assert "range" not in empty_inventory
     assert empty_inventory["totals"]["product_count"] == 0
-    assert empty_inventory["totals"]["total_stock_quantity"] == "0.000"
+    assert empty_inventory["totals"]["total_stock_quantity"] == "0.00"
     assert empty_inventory["meta"] == {"next_after": None, "has_more": False}
     empty_sales = _report(api, owner_headers, SALES, RANGE)
     assert empty_sales["totals"]["product_count"] == 0
@@ -310,10 +310,10 @@ def test_inventory_reports_reject_closed_callers_and_bound_cursors(
     assert empty_sales["currency"] == gym.currency
 
     first = _catalog(
-        api, owner_headers, sku="AAA", price="1.00", cost="1.00", threshold="0.000", name="Alpha"
+        api, owner_headers, sku="AAA", price="1.00", cost="1.00", threshold="0.00", name="Alpha"
     )
     second = _catalog(
-        api, owner_headers, sku="BBB", price="1.00", cost="1.00", threshold="0.000", name="Beta"
+        api, owner_headers, sku="BBB", price="1.00", cost="1.00", threshold="0.00", name="Beta"
     )
     assert first != second
     page = _report(api, owner_headers, SALES, {**RANGE, "limit": "1"})
@@ -379,23 +379,23 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
     desk = _headers(staff["reception"])
     manager = _headers(staff["manager"])
     protein = _catalog(
-        api, owner_headers, sku="PRO", price="10.00", cost="4.00", threshold="1.000", name="Protein"
+        api, owner_headers, sku="PRO", price="10.00", cost="4.00", threshold="1.00", name="Protein"
     )
     shaker = _catalog(
-        api, owner_headers, sku="SHA", price="5.00", cost="1.00", threshold="1.000", name="Shaker"
+        api, owner_headers, sku="SHA", price="5.00", cost="1.00", threshold="1.00", name="Shaker"
     )
     bar = _catalog(
-        api, owner_headers, sku="BAR", price="2.00", cost="1.00", threshold="1.000", name="Bar"
+        api, owner_headers, sku="BAR", price="2.00", cost="1.00", threshold="1.00", name="Bar"
     )
     zero = _catalog(
-        api, owner_headers, sku="ZER", price="3.00", cost="1.00", threshold="1.000", name="Zero"
+        api, owner_headers, sku="ZER", price="3.00", cost="1.00", threshold="1.00", name="Zero"
     )
     for product_id in (protein, shaker, bar):
         _adjust(
             api,
             owner_headers,
             product_id,
-            quantity="5.000",
+            quantity="5.00",
             movement_type="OPENING",
             day="2026-09-30",
         )
@@ -404,7 +404,7 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
         desk,
         manager,
         product_id=protein,
-        quantity="2.000",
+        quantity="2.00",
         day="2026-10-01",
         reference="PRO-KEEP",
         price_body={},
@@ -414,7 +414,7 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
         desk,
         manager,
         product_id=shaker,
-        quantity="1.000",
+        quantity="1.00",
         day="2026-10-01",
         reference="SHA-VOID",
         price_body={},
@@ -424,12 +424,12 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
         desk,
         manager,
         product_id=bar,
-        quantity="1.000",
+        quantity="1.00",
         day="2026-10-01",
         reference="BAR-KEEP",
         price_body={},
     )
-    _return_one(api, owner_headers, kept, quantity="1.000", day="2026-10-02")
+    _return_one(api, owner_headers, kept, quantity="1.00", day="2026-10-02")
     _void(api, owner_headers, voided, "2026-10-04")
     detail = api.get(f"/api/v1/retail-sales/{kept}/", **owner_headers)
     assert detail.json()["data"]["lines"][0]["cost_of_goods_sold"] == "8.00"
@@ -446,14 +446,14 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
         sku="OTH",
         price="50.00",
         cost="10.00",
-        threshold="0.000",
+        threshold="0.00",
         name="Other",
     )
     _adjust(
         other_api,
         other_headers,
         other_product,
-        quantity="5.000",
+        quantity="5.00",
         movement_type="OPENING",
         day="2026-09-30",
     )
@@ -462,7 +462,7 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
         _headers(other_staff["reception"]),
         _headers(other_staff["manager"]),
         product_id=other_product,
-        quantity="1.000",
+        quantity="1.00",
         day="2026-10-01",
         reference="OTH-SALE",
         price_body={},
@@ -475,7 +475,7 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
     assert report["range"] == RANGE
     assert "2026-10-19" in report["generated_at"]
     assert report["totals"] == {
-        "quantity_sold": "2.000",
+        "quantity_sold": "2.00",
         "revenue": "12.00",
         "cogs": "5.00",
         "gross_profit": "7.00",
@@ -486,26 +486,26 @@ def test_product_sales_reuse_correction_snapshots_and_stay_bounded(
     assert [row["sku"] for row in ordered] == ["BAR", "PRO", "SHA", "ZER"]
     rows = {row["sku"]: row for row in ordered}
     assert rows["PRO"]["is_active"] is True
-    assert rows["PRO"]["quantity_sold"] == "1.000"
+    assert rows["PRO"]["quantity_sold"] == "1.00"
     assert rows["PRO"]["revenue"] == "10.00"
     assert rows["PRO"]["cogs"] == "4.00"
     assert rows["PRO"]["gross_profit"] == "6.00"
-    assert rows["SHA"]["quantity_sold"] == "0.000"
+    assert rows["SHA"]["quantity_sold"] == "0.00"
     assert rows["SHA"]["revenue"] == "0.00"
     assert rows["SHA"]["cogs"] == "0.00"
     assert rows["SHA"]["gross_profit"] == "0.00"
     assert rows["BAR"]["is_active"] is False
-    assert rows["BAR"]["quantity_sold"] == "1.000"
+    assert rows["BAR"]["quantity_sold"] == "1.00"
     assert rows["BAR"]["revenue"] == "2.00"
     assert rows["BAR"]["cogs"] == "1.00"
     assert rows["BAR"]["gross_profit"] == "1.00"
     assert rows["ZER"]["product_id"] == zero
-    assert rows["ZER"]["quantity_sold"] == "0.000"
+    assert rows["ZER"]["quantity_sold"] == "0.00"
     assert rows["ZER"]["revenue"] == "0.00"
     assert "99.00" not in str(report)
     assert owner.user.email not in str(report)
     summed = {
-        "quantity_sold": Decimal("0.000"),
+        "quantity_sold": Decimal("0.00"),
         "revenue": Decimal("0.00"),
         "cogs": Decimal("0.00"),
         "gross_profit": Decimal("0.00"),
@@ -597,38 +597,34 @@ def test_stock_movements_keep_signed_quantities_and_one_query(
     api, gym, _owner, owner_headers = _gym("STKMOV")
     staff = _staff(gym)
     product = _catalog(
-        api, owner_headers, sku="STK", price="10.00", cost="4.00", threshold="0.000", name="Stock"
+        api, owner_headers, sku="STK", price="10.00", cost="4.00", threshold="0.00", name="Stock"
     )
     _adjust(
-        api, owner_headers, product, quantity="10.000", movement_type="OPENING", day="2024-02-28"
+        api, owner_headers, product, quantity="10.00", movement_type="OPENING", day="2024-02-28"
     )
     _adjust(
-        api, owner_headers, product, quantity="2.500", movement_type="PURCHASE", day="2024-03-01"
+        api, owner_headers, product, quantity="2.50", movement_type="PURCHASE", day="2024-03-01"
     )
     sale = _sell(
         api,
         _headers(staff["reception"]),
         _headers(staff["manager"]),
         product_id=product,
-        quantity="1.000",
+        quantity="1.00",
         day="2024-03-01",
         reference="STK-SALE",
         price_body={},
     )
+    _adjust(api, owner_headers, product, quantity="-0.10", movement_type="DAMAGE", day="2024-03-01")
+    _adjust(api, owner_headers, product, quantity="-0.05", movement_type="LOSS", day="2024-03-01")
     _adjust(
-        api, owner_headers, product, quantity="-0.100", movement_type="DAMAGE", day="2024-03-01"
-    )
-    _adjust(api, owner_headers, product, quantity="-0.050", movement_type="LOSS", day="2024-03-01")
-    _adjust(
-        api, owner_headers, product, quantity="0.200", movement_type="ADJUSTMENT", day="2024-03-01"
+        api, owner_headers, product, quantity="0.20", movement_type="ADJUSTMENT", day="2024-03-01"
     )
     _adjust(
-        api, owner_headers, product, quantity="-0.025", movement_type="CORRECTION", day="2024-03-01"
+        api, owner_headers, product, quantity="-0.02", movement_type="CORRECTION", day="2024-03-01"
     )
-    _return_one(api, owner_headers, sale, quantity="0.250", day="2024-03-01")
-    _adjust(
-        api, owner_headers, product, quantity="-0.001", movement_type="DAMAGE", day="2024-03-02"
-    )
+    _return_one(api, owner_headers, sale, quantity="0.25", day="2024-03-01")
+    _adjust(api, owner_headers, product, quantity="-0.01", movement_type="DAMAGE", day="2024-03-02")
 
     other_api, _other, _other_owner, other_headers = _gym("STKOTH")
     other_product = _catalog(
@@ -637,14 +633,14 @@ def test_stock_movements_keep_signed_quantities_and_one_query(
         sku="OTH",
         price="1.00",
         cost="1.00",
-        threshold="0.000",
+        threshold="0.00",
         name="Other",
     )
     _adjust(
         other_api,
         other_headers,
         other_product,
-        quantity="50.000",
+        quantity="50.00",
         movement_type="OPENING",
         day="2024-02-28",
     )
@@ -655,31 +651,31 @@ def test_stock_movements_keep_signed_quantities_and_one_query(
     assert "currency" not in report
     assert [row["date"] for row in report["rows"]] == ["2024-02-28", "2024-02-29", "2024-03-01"]
     opening, leap, moved = report["rows"]
-    assert opening["opening_quantity"] == "10.000"
-    assert opening["net_quantity"] == "10.000"
-    assert leap["opening_quantity"] == "0.000"
-    assert leap["net_quantity"] == "0.000"
+    assert opening["opening_quantity"] == "10.00"
+    assert opening["net_quantity"] == "10.00"
+    assert leap["opening_quantity"] == "0.00"
+    assert leap["net_quantity"] == "0.00"
     assert moved == {
         "date": "2024-03-01",
-        "opening_quantity": "0.000",
-        "purchase_quantity": "2.500",
-        "sale_quantity": "-1.000",
-        "sale_return_quantity": "0.250",
-        "damage_quantity": "-0.100",
-        "loss_quantity": "-0.050",
-        "adjustment_quantity": "0.200",
-        "correction_quantity": "-0.025",
-        "net_quantity": "1.775",
+        "opening_quantity": "0.00",
+        "purchase_quantity": "2.50",
+        "sale_quantity": "-1.00",
+        "sale_return_quantity": "0.25",
+        "damage_quantity": "-0.10",
+        "loss_quantity": "-0.05",
+        "adjustment_quantity": "0.20",
+        "correction_quantity": "-0.02",
+        "net_quantity": "1.78",
     }
-    assert report["totals"]["opening_quantity"] == "10.000"
-    assert report["totals"]["purchase_quantity"] == "2.500"
-    assert report["totals"]["sale_quantity"] == "-1.000"
-    assert report["totals"]["sale_return_quantity"] == "0.250"
-    assert report["totals"]["damage_quantity"] == "-0.100"
-    assert report["totals"]["loss_quantity"] == "-0.050"
-    assert report["totals"]["adjustment_quantity"] == "0.200"
-    assert report["totals"]["correction_quantity"] == "-0.025"
-    assert report["totals"]["net_quantity"] == "11.775"
+    assert report["totals"]["opening_quantity"] == "10.00"
+    assert report["totals"]["purchase_quantity"] == "2.50"
+    assert report["totals"]["sale_quantity"] == "-1.00"
+    assert report["totals"]["sale_return_quantity"] == "0.25"
+    assert report["totals"]["damage_quantity"] == "-0.10"
+    assert report["totals"]["loss_quantity"] == "-0.05"
+    assert report["totals"]["adjustment_quantity"] == "0.20"
+    assert report["totals"]["correction_quantity"] == "-0.02"
+    assert report["totals"]["net_quantity"] == "11.78"
     assert _headers(staff["trainer"])
     assert api.get(STOCK, LEAP, **_headers(staff["trainer"])).status_code == 404
 
@@ -704,7 +700,7 @@ def test_stock_movements_keep_signed_quantities_and_one_query(
     assert one_day == full_year == STOCK_MOVEMENT_QUERY_COUNT
     assert len(year["rows"]) == 366
     february = next(row for row in year["rows"] if row["date"] == date(2024, 2, 28))
-    assert february["opening_quantity"] == "10.000"
+    assert february["opening_quantity"] == "10.00"
 
 
 @override_settings(**jwt_settings())
@@ -713,16 +709,16 @@ def test_inventory_snapshot_pages_current_stock(monkeypatch: pytest.MonkeyPatch)
     api, gym, owner, owner_headers = _gym("INVSNP")
     staff = _staff(gym)
     alpha = _catalog(
-        api, owner_headers, sku="AAA", price="1.00", cost="1.00", threshold="2.000", name="Alpha"
+        api, owner_headers, sku="AAA", price="1.00", cost="1.00", threshold="2.00", name="Alpha"
     )
     beta = _catalog(
-        api, owner_headers, sku="BBB", price="1.00", cost="1.00", threshold="1.000", name="Beta"
+        api, owner_headers, sku="BBB", price="1.00", cost="1.00", threshold="1.00", name="Beta"
     )
     gamma = _catalog(
-        api, owner_headers, sku="CCC", price="1.00", cost="1.00", threshold="1.000", name="Gamma"
+        api, owner_headers, sku="CCC", price="1.00", cost="1.00", threshold="1.00", name="Gamma"
     )
-    _adjust(api, owner_headers, alpha, quantity="5.000", movement_type="OPENING", day="2026-10-01")
-    _adjust(api, owner_headers, gamma, quantity="1.000", movement_type="OPENING", day="2026-10-01")
+    _adjust(api, owner_headers, alpha, quantity="5.00", movement_type="OPENING", day="2026-10-01")
+    _adjust(api, owner_headers, gamma, quantity="1.00", movement_type="OPENING", day="2026-10-01")
     _patch(api, owner_headers, gamma, {"is_active": False})
     other_api, _other, _other_owner, other_headers = _gym("INVOTH")
     other_product = _catalog(
@@ -731,14 +727,14 @@ def test_inventory_snapshot_pages_current_stock(monkeypatch: pytest.MonkeyPatch)
         sku="OTH",
         price="1.00",
         cost="1.00",
-        threshold="0.000",
+        threshold="0.00",
         name="Other",
     )
     _adjust(
         other_api,
         other_headers,
         other_product,
-        quantity="100.000",
+        quantity="100.00",
         movement_type="OPENING",
         day="2026-10-01",
     )
@@ -752,19 +748,19 @@ def test_inventory_snapshot_pages_current_stock(monkeypatch: pytest.MonkeyPatch)
         "product_count": 3,
         "active_product_count": 2,
         "low_stock_product_count": 2,
-        "total_stock_quantity": "6.000",
+        "total_stock_quantity": "6.00",
     }
     rows = {row["sku"]: row for row in _pages(api, owner_headers, INVENTORY, {})}
     assert list(rows) == ["AAA", "BBB", "CCC"]
-    assert rows["AAA"]["stock_quantity"] == "5.000"
+    assert rows["AAA"]["stock_quantity"] == "5.00"
     assert rows["AAA"]["is_low_stock"] is False
     assert rows["AAA"]["category_code"] == "AAA"
     assert rows["BBB"]["product_id"] == beta
-    assert rows["BBB"]["stock_quantity"] == "0.000"
-    assert rows["BBB"]["low_stock_threshold"] == "1.000"
+    assert rows["BBB"]["stock_quantity"] == "0.00"
+    assert rows["BBB"]["low_stock_threshold"] == "1.00"
     assert rows["BBB"]["is_low_stock"] is True
     assert rows["CCC"]["is_active"] is False
-    assert rows["CCC"]["stock_quantity"] == "1.000"
+    assert rows["CCC"]["stock_quantity"] == "1.00"
     assert rows["CCC"]["is_low_stock"] is True
     assert owner.user.email not in str(report)
 
@@ -789,7 +785,7 @@ def test_inventory_snapshot_pages_current_stock(monkeypatch: pytest.MonkeyPatch)
         ),
     )
     assert small == large == INVENTORY_QUERY_COUNT
-    assert _large["totals"]["total_stock_quantity"] == "6.000"
+    assert _large["totals"]["total_stock_quantity"] == "6.00"
     assert len(_small["rows"]) == 1
 
 

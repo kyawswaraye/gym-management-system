@@ -80,7 +80,7 @@ def test_rows_zero_fill_and_totals_do_not_sum_unique_attendees() -> None:
     expense.add(None, Decimal("7.00"), 1)
     product = _ProductMetric()
     product.add(
-        quantity=Decimal("2.000"),
+        quantity=Decimal("2.00"),
         revenue=Decimal("20.00"),
         cogs=Decimal("8.00"),
         profit=Decimal("12.00"),
@@ -102,7 +102,7 @@ def test_rows_zero_fill_and_totals_do_not_sum_unique_attendees() -> None:
         _report_row(second, {}, {}, {}, {second: second_ops}),
     ]
     assert rows[1]["total_revenue"] == "0.00"
-    assert rows[1]["product_quantity"] == "0.000"
+    assert rows[1]["product_quantity"] == "0.00"
     assert rows[1]["net_profit"] == "0.00"
     totals = _report_totals(rows, {first: expense}, 1)
     assert totals["unique_attendees"] == 1
@@ -110,7 +110,7 @@ def test_rows_zero_fill_and_totals_do_not_sum_unique_attendees() -> None:
     assert totals["total_revenue"] == "50.00"
     assert totals["class_revenue"] == "30.00"
     assert totals["product_revenue"] == "20.00"
-    assert totals["product_quantity"] == "2.000"
+    assert totals["product_quantity"] == "2.00"
     assert totals["total_expenses"] == "47.00"
     assert totals["net_profit"] == "3.00"
     assert totals["staff_salary_expense"] == "0.00"

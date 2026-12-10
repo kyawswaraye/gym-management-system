@@ -9,13 +9,14 @@ from typing import Any
 from uuid import UUID
 
 from django.core import signing
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Q, QuerySet, Sum, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
 from apps.inventory.quantities import format_quantity, parse_quantity
 from apps.members.models import Membership, Payment, Receipt
+from apps.members.normalization import member_lookup_q
 from apps.members.payment_serializers import money_text
 from apps.sales.models import RetailReturnLine, RetailSale, RetailSaleLine
 
@@ -56,9 +57,16 @@ def page_payments(
     purpose: str,
     method: str,
     business_date: date | None,
+    search: str,
+    sort: str,
     limit: int,
     after: str,
 ) -> tuple[list[Payment], dict[str, Any]]:
+    ordering = {
+        "name": "member_name ASC, id ASC",
+        "amount": "amount DESC, id DESC",
+    }.get(sort, "received_at DESC, id DESC")
+    chosen = "name" if sort == "name" else "amount" if sort == "amount" else "recent"
     scope = {
         "gym_id": str(gym_id),
         "actor_membership_id": str(actor_membership_id),
@@ -68,8 +76,10 @@ def page_payments(
         "purpose": purpose,
         "method": method,
         "business_date": "" if business_date is None else business_date.isoformat(),
+        "search": search,
+        "sort": chosen,
         "limit": str(limit),
-        "ordering": "received_at DESC, id DESC",
+        "ordering": ordering,
     }
     queryset = Payment.objects.select_related("member").filter(gym_id=gym_id)
     if status:
@@ -84,6 +94,34 @@ def page_payments(
         queryset = queryset.filter(method=method)
     if business_date is not None:
         queryset = queryset.filter(business_date=business_date)
+    if search:
+        text = search.strip()
+        queryset = queryset.filter(
+            member_lookup_q(search, prefix="member")
+            | Q(description__icontains=text)
+            | Q(reference_number__icontains=text)
+        )
+    if chosen == "name":
+        queryset = queryset.annotate(
+            sort_name=Coalesce("member__normalized_full_name", Value(""))
+        ).order_by("sort_name", "id")
+        return _page_text(
+            queryset,
+            after=after,
+            limit=limit,
+            scope=scope,
+            salt=_PAYMENT_SALT,
+            field="sort_name",
+        )
+    if chosen == "amount":
+        queryset = queryset.order_by("-amount", "-id")
+        return _page_amount(
+            queryset,
+            after=after,
+            limit=limit,
+            scope=scope,
+            salt=_PAYMENT_SALT,
+        )
     queryset = queryset.order_by("-received_at", "-id")
     return _page(
         queryset,
@@ -103,6 +141,7 @@ def page_receipts(
     payment_id: UUID | None,
     member_id: UUID | None,
     business_date: date | None,
+    search: str = "",
     limit: int,
     after: str,
 ) -> tuple[list[Receipt], dict[str, Any]]:
@@ -113,6 +152,7 @@ def page_receipts(
         "payment": "" if payment_id is None else str(payment_id),
         "member": "" if member_id is None else str(member_id),
         "business_date": "" if business_date is None else business_date.isoformat(),
+        "search": search,
         "limit": str(limit),
         "ordering": "issued_at DESC, id DESC",
     }
@@ -125,6 +165,13 @@ def page_receipts(
         queryset = queryset.filter(payment__member_id=member_id)
     if business_date is not None:
         queryset = queryset.filter(business_date=business_date)
+    if search:
+        text = search.strip()
+        queryset = queryset.filter(
+            Q(member_name__icontains=text)
+            | Q(member_number__icontains=text)
+            | Q(description__icontains=text)
+        )
     queryset = queryset.order_by("-issued_at", "-id")
     return _page(
         queryset,
@@ -203,9 +250,9 @@ def daily_sales(*, gym_id: UUID, business_date: date, currency: str) -> dict[str
     corrections = _retail_lines(gym_id=gym_id, business_date=business_date, correction=True)
     returned = _returned_lines(gym_id=gym_id, business_date=business_date)
     lines = {
-        "quantity": (originals["quantity"] or Decimal("0.000"))
-        - (corrections["quantity"] or Decimal("0.000"))
-        - (returned["quantity"] or Decimal("0.000")),
+        "quantity": (originals["quantity"] or Decimal("0.00"))
+        - (corrections["quantity"] or Decimal("0.00"))
+        - (returned["quantity"] or Decimal("0.00")),
         "revenue": _money(originals["revenue"])
         - _money(corrections["revenue"])
         - _money(returned["revenue"]),
@@ -243,7 +290,7 @@ def daily_sales(*, gym_id: UUID, business_date: date, currency: str) -> dict[str
         "other_total": money_text(
             _money(totals["other_charges"]) - _money(totals["other_returns"])
         ),
-        "product_quantity": format_quantity(parse_quantity(lines["quantity"] or Decimal("0.000"))),
+        "product_quantity": format_quantity(parse_quantity(lines["quantity"] or Decimal("0.00"))),
         "product_revenue": money_text(_money(lines["revenue"])),
         "product_cogs": money_text(_money(lines["cogs"])),
         "product_gross_profit": money_text(_money(lines["profit"])),
@@ -263,7 +310,7 @@ def _retail_lines(*, gym_id: UUID, business_date: date, correction: bool) -> dic
             sale__business_date=business_date,
         )
     return queryset.aggregate(
-        quantity=Coalesce(Sum("quantity"), Decimal("0.000")),
+        quantity=Coalesce(Sum("quantity"), Decimal("0.00")),
         revenue=Coalesce(Sum("line_revenue"), _ZERO),
         cogs=Coalesce(Sum("cost_of_goods_sold"), _ZERO),
         profit=Coalesce(Sum("gross_profit"), _ZERO),
@@ -278,7 +325,7 @@ def _returned_lines(*, gym_id: UUID, business_date: date) -> dict[str, Any]:
         retail_return__gym_id=gym_id,
         retail_return__business_date=business_date,
     ).aggregate(
-        quantity=Coalesce(Sum("quantity"), Decimal("0.000")),
+        quantity=Coalesce(Sum("quantity"), Decimal("0.00")),
         revenue=Coalesce(Sum("refund_revenue"), _ZERO),
         cogs=Coalesce(Sum("cost_of_goods_sold"), _ZERO),
         profit=Coalesce(Sum("gross_profit"), _ZERO),
@@ -293,6 +340,100 @@ def _money(value: object) -> Decimal:
     if not isinstance(value, Decimal):
         return _ZERO
     return value.quantize(Decimal("0.01"))
+
+
+def _page_text(
+    queryset: QuerySet[Any],
+    *,
+    after: str,
+    limit: int,
+    scope: dict[str, str],
+    salt: str,
+    field: str,
+) -> tuple[list[Any], dict[str, Any]]:
+    if after:
+        value, row_id = _decode_text(after, scope=scope, salt=salt, field=field)
+        queryset = queryset.filter(
+            Q(**{f"{field}__gt": value}) | Q(**{field: value, "id__gt": row_id})
+        )
+    return _finish_page(queryset, limit=limit, scope=scope, salt=salt, position=field)
+
+
+def _page_amount(
+    queryset: QuerySet[Any],
+    *,
+    after: str,
+    limit: int,
+    scope: dict[str, str],
+    salt: str,
+) -> tuple[list[Any], dict[str, Any]]:
+    if after:
+        amount, row_id = _decode_amount(after, scope=scope, salt=salt)
+        queryset = queryset.filter(Q(amount__lt=amount) | Q(amount=amount, id__lt=row_id))
+    return _finish_page(
+        queryset,
+        limit=limit,
+        scope=scope,
+        salt=salt,
+        position="amount",
+        render=lambda row: format(row.amount, "f"),
+    )
+
+
+def _finish_page(
+    queryset: QuerySet[Any],
+    *,
+    limit: int,
+    scope: dict[str, str],
+    salt: str,
+    position: str,
+    render: Any = None,
+) -> tuple[list[Any], dict[str, Any]]:
+    rows = list(queryset[: limit + 1])
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    next_after = None
+    if has_more and page:
+        last = page[-1]
+        value = render(last) if render is not None else getattr(last, position)
+        next_after = signing.dumps(
+            {position: value, "id": str(last.id), **scope},
+            salt=salt,
+            compress=True,
+        )
+    return page, {"has_more": has_more, "next_after": next_after}
+
+
+def _decode_text(token: str, *, scope: dict[str, str], salt: str, field: str) -> tuple[str, UUID]:
+    loaded = _load_cursor(token, scope=scope, salt=salt, field=field)
+    value = loaded[field]
+    if not isinstance(value, str):
+        raise ValidationError({"after": ["Invalid cursor."]})
+    return value, uuid.UUID(str(loaded["id"]))
+
+
+def _decode_amount(token: str, *, scope: dict[str, str], salt: str) -> tuple[Decimal, UUID]:
+    loaded = _load_cursor(token, scope=scope, salt=salt, field="amount")
+    try:
+        amount = Decimal(str(loaded["amount"]))
+        row_id = uuid.UUID(str(loaded["id"]))
+    except (ArithmeticError, ValueError) as exc:
+        raise ValidationError({"after": ["Invalid cursor."]}) from exc
+    return amount, row_id
+
+
+def _load_cursor(token: str, *, scope: dict[str, str], salt: str, field: str) -> dict[str, Any]:
+    try:
+        loaded = signing.loads(token, salt=salt, max_age=_CURSOR_MAX_AGE)
+        if not isinstance(loaded, dict):
+            raise signing.BadSignature
+        if set(loaded) != set(scope) | {field, "id"}:
+            raise signing.BadSignature
+        if any(loaded.get(key) != value for key, value in scope.items()):
+            raise signing.BadSignature
+    except (signing.BadSignature, signing.SignatureExpired, TypeError, ValueError) as exc:
+        raise ValidationError({"after": ["Invalid cursor."]}) from exc
+    return loaded
 
 
 def _page(

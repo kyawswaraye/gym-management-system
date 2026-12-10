@@ -1,9 +1,17 @@
 "use client";
 import { useTx } from "@/i18n/use-tx";
 
-import { Fragment, type FormEvent, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 
+import { ToastNotice } from "@/components/toast-notice";
 import {
   getGymSettings,
   listMembers,
@@ -162,6 +170,7 @@ export function MembersManager({
   >(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
+  const [toast, setToast] = useState("");
   const [archiveTarget, setArchiveTarget] = useState<Member | null>(null);
   const [archiving, setArchiving] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<Member | null>(null);
@@ -235,6 +244,21 @@ export function MembersManager({
       if (version === requestVersion.current) setLoading(false);
     }
   }
+
+  const dismissToast = useCallback(() => setToast(""), []);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get("deleted");
+    if (!name) return undefined;
+    const timer = window.setTimeout(() => {
+      setToast(tx("{name} deleted.", { name }));
+      const url = new URL(window.location.href);
+      url.searchParams.delete("deleted");
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState(null, "", next);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [tx]);
 
   useEffect(() => {
     const version = ++requestVersion.current;
@@ -473,7 +497,9 @@ export function MembersManager({
 
   async function confirmDelete() {
     const target = deleteTarget;
-    if (!target || deleteLock.current || deleting || !canDelete) return;
+    if (!target?.deletable || deleteLock.current || deleting || !canDelete) {
+      return;
+    }
     deleteLock.current = true;
     setDeleteTarget(null);
     setDeleting(true);
@@ -486,7 +512,7 @@ export function MembersManager({
         "DELETE",
       );
       setMembers((current) => current.filter((row) => row.id !== target.id));
-      setNotice(tx("{name} deleted.", { name: memberDisplayName(target) }));
+      setToast(tx("{name} deleted.", { name: memberDisplayName(target) }));
     } catch (caught) {
       setError(errorText(caught, tx("The member could not be deleted.")));
       setErrorScope("action");
@@ -891,7 +917,7 @@ export function MembersManager({
                             {tx("Archive")}{" "}
                           </button>
                         ) : null}
-                        {canDelete ? (
+                        {canDelete && member.deletable ? (
                           <button
                             aria-label={tx("Delete {name}", { name })}
                             className="button button-delete button-sm"
@@ -1005,6 +1031,7 @@ export function MembersManager({
           onConfirm={() => void confirmDelete()}
         />
       ) : null}
+      {toast ? <ToastNotice message={toast} onClose={dismissToast} /> : null}
       {restoreTarget ? (
         <RestoreMemberDialog
           identity={memberArchiveIdentity(restoreTarget)}

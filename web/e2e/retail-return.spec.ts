@@ -28,9 +28,9 @@ test("manager returns one unit of a posted card sale", async ({ page }) => {
     .getByRole("button")
     .click();
   await expect(sale.getByText("E2E Bottle")).toBeVisible();
-  await expect(sale.getByRole("listitem")).toContainText("sold 3.000");
-  await expect(sale.getByRole("listitem")).toContainText("returned 0.000");
-  await expect(sale.getByRole("listitem")).toContainText("remaining 3.000");
+  await expect(sale.getByRole("listitem")).toContainText("sold 3.00");
+  await expect(sale.getByRole("listitem")).toContainText("returned 0.00");
+  await expect(sale.getByRole("listitem")).toContainText("remaining 3.00");
   await expect(sale.getByRole("button", { name: "Void sale" })).toBeVisible();
 
   await sale.getByRole("button", { name: "Partial return" }).click();
@@ -49,8 +49,8 @@ test("manager returns one unit of a posted card sale", async ({ page }) => {
   await expect(fact(sale, "Stock returns")).toContainText("1");
   await expect(fact(sale, "Returned amount")).toContainText("10.00");
   await expect(fact(sale, "Returns")).toContainText("1");
-  await expect(sale.getByRole("listitem")).toContainText("returned 1.000");
-  await expect(sale.getByRole("listitem")).toContainText("remaining 2.000");
+  await expect(sale.getByRole("listitem")).toContainText("returned 1.00");
+  await expect(sale.getByRole("listitem")).toContainText("remaining 2.00");
   await expect(sale.getByRole("button", { name: "Void sale" })).toHaveCount(0);
   await expect(
     sale.getByRole("button", { name: "Partial return" }),

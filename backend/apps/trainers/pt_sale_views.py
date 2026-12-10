@@ -163,6 +163,7 @@ class PTSaleListCreateView(PTSaleCommandView):
                 trainer_staff_profile_id=payload.get("trainer_staff_profile_id"),
                 service_date_from=payload.get("service_date_from"),
                 service_date_to=payload.get("service_date_to"),
+                search=str(payload.get("search", "")),
                 limit=int(payload["limit"]),
                 after=str(payload.get("after", "")),
             )

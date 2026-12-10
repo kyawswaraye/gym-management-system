@@ -282,7 +282,7 @@ def test_a_json_line_string_becomes_a_line_list() -> None:
     lines = payload["lines"]
     assert isinstance(lines, list)
     assert lines[0]["product_id"] == "BAR"
-    assert lines[0]["quantity"] == "2.000"
+    assert lines[0]["quantity"] == "2.00"
 
 
 def test_a_period_with_both_stated_days_is_not_a_date_conflict() -> None:
@@ -323,10 +323,10 @@ def test_a_json_number_is_stored_as_decimal_text() -> None:
     _normalize_line_numbers(payload)
 
     assert payload["sale_price"] == "4000"
-    assert payload["low_stock_threshold"] == "2.000"
+    assert payload["low_stock_threshold"] == "2.00"
     lines = payload["lines"]
     assert isinstance(lines, list)
-    assert lines[0]["quantity"] == "2.000"
+    assert lines[0]["quantity"] == "2.00"
     assert lines[0]["discount"] == "0"
     assert lines[0]["amount"] == "10000"
 
@@ -604,7 +604,7 @@ def test_myanmar_digits_in_a_line_quantity_become_arabic() -> None:
 
     lines = payload["lines"]
     assert isinstance(lines, list)
-    assert lines[0]["quantity"] == "2.000"
+    assert lines[0]["quantity"] == "2.00"
     assert lines[0]["discount"] == "0"
 
 

@@ -21,6 +21,7 @@ import {
   Alert,
   CursorControls,
   Field,
+  SortHeading,
   ReasonField,
   SelectInput,
   TextInput,
@@ -208,6 +209,10 @@ export function CashBookManager({
   const [mode, setMode] = useState<"adjust" | "reconcile" | null>(null);
   const [opening, setOpening] = useState(false);
   const [actualClosing, setActualClosing] = useState("");
+  const [movementSort, setMovementSort] = useState<"recent" | "amount">(
+    "recent",
+  );
+  const [movementSearch, setMovementSearch] = useState("");
 
   const sessions = useCursorPages(applied, (after) => {
     const [filterStatus, filterRegister, filterDate] = applied.split("|");
@@ -219,19 +224,25 @@ export function CashBookManager({
       ...(after ? { after } : {}),
     });
   });
-  const movements = useCursorPages(selectedId || "none", (after) => {
-    if (!selectedId) {
-      return Promise.resolve({
-        data: [],
-        meta: { has_more: false, next_after: null },
+  const movements = useCursorPages(
+    `${selectedId || "none"}|${movementSort}|${movementSearch.trim()}`,
+    (after) => {
+      if (!selectedId) {
+        return Promise.resolve({
+          data: [],
+          meta: { has_more: false, next_after: null },
+        });
+      }
+      const search = movementSearch.trim();
+      return listCashTransactions({
+        ...(movementSort === "recent" ? {} : { sort: movementSort }),
+        ...(search ? { search } : {}),
+        cash_session_id: selectedId,
+        limit: PAGE,
+        ...(after ? { after } : {}),
       });
-    }
-    return listCashTransactions({
-      cash_session_id: selectedId,
-      limit: PAGE,
-      ...(after ? { after } : {}),
-    });
-  });
+    },
+  );
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -901,6 +912,18 @@ export function CashBookManager({
                   </p>
                 )}
               </div>
+              <label className="field mx-5 mt-3 max-w-md text-xs font-medium text-slate-500">
+                <span>{tx("Search by name")}</span>
+                <input
+                  aria-label={tx("Search by name")}
+                  className="input"
+                  disabled={!selectedId}
+                  maxLength={100}
+                  onChange={(event) => setMovementSearch(event.target.value)}
+                  placeholder={tx("Search name or number")}
+                  value={movementSearch}
+                />
+              </label>
               {movements.pending && movements.rows.length === 0 ? (
                 <div className="grid gap-3 p-4 sm:p-5" role="status">
                   <p className="text-sm font-medium text-slate-600">
@@ -956,24 +979,58 @@ export function CashBookManager({
                           {tx("Movement")}{" "}
                         </th>
                         <th
-                          className="px-5 py-2.5 text-right text-xs font-semibold"
+                          className="px-5 py-2.5 text-xs font-semibold"
                           scope="col"
                         >
-                          {" "}
-                          {tx("Amount")}{" "}
+                          {tx("Paid by")}
                         </th>
                         <th
                           className="px-5 py-2.5 text-xs font-semibold"
                           scope="col"
                         >
-                          {" "}
-                          {tx("Business date")}{" "}
+                          {tx("Note")}
+                        </th>
+                        <th className="px-5 py-2.5 text-right" scope="col">
+                          <SortHeading
+                            active={movementSort === "amount"}
+                            align="right"
+                            direction="desc"
+                            hint={
+                              movementSort === "amount"
+                                ? "Sorted by amount."
+                                : "Sort by amount."
+                            }
+                            label="Amount"
+                            onSort={() =>
+                              setMovementSort((current) =>
+                                current === "amount" ? "recent" : "amount",
+                              )
+                            }
+                          />
+                        </th>
+                        <th className="px-5 py-2.5" scope="col">
+                          <SortHeading
+                            active={movementSort === "recent"}
+                            direction="desc"
+                            hint={
+                              movementSort === "recent"
+                                ? "Sorted by date."
+                                : "Sort by date."
+                            }
+                            label="Business date"
+                            onSort={() => setMovementSort("recent")}
+                          />
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {movements.rows.map((row) => {
-                        const note = row.description || row.reason;
+                        const note = [row.description.trim(), row.reason.trim()]
+                          .filter(
+                            (part, index, parts) =>
+                              part && parts.indexOf(part) === index,
+                          )
+                          .join(" — ");
                         const outbound = row.direction === "OUT";
                         return (
                           <tr className="hover:bg-slate-50" key={row.id}>
@@ -984,11 +1041,25 @@ export function CashBookManager({
                                   {tx(pretty(row.source_type))}
                                 </span>
                               </div>
-                              {note ? (
-                                <p className="mt-1 max-w-xl text-slate-500">
-                                  {note}
-                                </p>
-                              ) : null}
+                            </td>
+                            <td className="px-5 py-3">
+                              {row.payer_name.trim() ? (
+                                <>
+                                  <span className="block font-semibold text-slate-900">
+                                    {row.payer_name}
+                                  </span>
+                                  {row.payer_number.trim() ? (
+                                    <span className="mt-0.5 block text-xs text-slate-500">
+                                      {row.payer_number}
+                                    </span>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                            <td className="max-w-56 px-5 py-3 text-slate-600">
+                              {note || "—"}
                             </td>
                             <td className="px-5 py-3 text-right whitespace-nowrap">
                               <span

@@ -673,6 +673,7 @@ def page_pt_sales(
     trainer_staff_profile_id: UUID | None,
     service_date_from: date | None,
     service_date_to: date | None,
+    search: str = "",
     limit: int,
     after: str,
 ) -> tuple[list[PTSale], dict[str, Any]]:
@@ -687,6 +688,7 @@ def page_pt_sales(
         ),
         "service_date_from": "" if service_date_from is None else service_date_from.isoformat(),
         "service_date_to": "" if service_date_to is None else service_date_to.isoformat(),
+        "search": search,
         "ordering": "created_at DESC,id DESC",
         **binding,
     }
@@ -700,6 +702,12 @@ def page_pt_sales(
         queryset = queryset.filter(service_date__gte=service_date_from)
     if service_date_to is not None:
         queryset = queryset.filter(service_date__lte=service_date_to)
+    if search:
+        from apps.members.normalization import member_lookup_q
+
+        queryset = queryset.filter(
+            member_lookup_q(search, prefix="member") | Q(description__icontains=search.strip())
+        )
     queryset = queryset.order_by("-created_at", "-id")
     if after:
         loaded = _load_cursor(

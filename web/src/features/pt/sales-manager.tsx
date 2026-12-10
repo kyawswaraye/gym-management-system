@@ -319,6 +319,7 @@ export function SalesManager({
   const commandToken = useRef(0);
   const detailToken = useRef(0);
   const [requestedSaleId, setRequestedSaleId] = useState("");
+  const [saleSearch, setSaleSearch] = useState("");
   const dialogRef = useRef<HTMLFormElement>(null);
   const createButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
@@ -328,14 +329,17 @@ export function SalesManager({
   const voidButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef<SaleMode | null>(null);
   const sales = useCursorPages<PTSale>(
-    `sales:${status}:${memberFilter?.id ?? ""}`,
-    (after) =>
-      listPtSales({
+    `sales:${status}:${memberFilter?.id ?? ""}:${saleSearch.trim()}`,
+    (after) => {
+      const search = saleSearch.trim();
+      return listPtSales({
         limit: PAGE,
         ...(after ? { after } : {}),
         ...(status ? { status } : {}),
         ...(memberFilter ? { member_id: memberFilter.id } : {}),
-      }),
+        ...(search ? { search } : {}),
+      });
+    },
   );
   const trainers = useLookupOptions<TrainerIdentity>(
     "sale-trainers",
@@ -964,6 +968,17 @@ export function SalesManager({
                   selected={memberFilter}
                 />
               </div>
+              <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                {tx("Search by name")}
+                <input
+                  aria-label={tx("Search by name")}
+                  className="input"
+                  maxLength={100}
+                  onChange={(event) => setSaleSearch(event.target.value)}
+                  placeholder={tx("Search name or number")}
+                  value={saleSearch}
+                />
+              </label>
               <label className="grid gap-1 text-xs font-semibold tracking-wide text-slate-500 uppercase sm:w-48 lg:mb-0">
                 {" "}
                 {tx("Sale status")}{" "}
@@ -1074,6 +1089,13 @@ export function SalesManager({
                         {tx("Member")}{" "}
                       </th>
                       <th
+                        className="px-5 py-2.5 text-xs font-semibold"
+                        scope="col"
+                      >
+                        {" "}
+                        {tx("Note")}{" "}
+                      </th>
+                      <th
                         className="hidden px-5 py-2.5 text-xs font-semibold md:table-cell"
                         scope="col"
                       >
@@ -1128,6 +1150,9 @@ export function SalesManager({
                             {row.member_name || (
                               <IdentifierValue value={row.member_id} />
                             )}
+                          </td>
+                          <td className="max-w-56 truncate px-5 py-3 text-slate-600">
+                            {row.description.trim() || row.reason.trim() || "—"}
                           </td>
                           <td className="hidden max-w-[12rem] truncate px-5 py-3 text-slate-700 md:table-cell">
                             {row.trainer_display_name || (

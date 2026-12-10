@@ -653,7 +653,7 @@ def test_burmese_announcements_reports_and_retail_stock(
             "sale_price": "25.00",
             "current_unit_cost": "10.00",
             "default_unit_cost": "9.00",
-            "low_stock_threshold": "2.000",
+            "low_stock_threshold": "2.00",
         },
         conversation,
     )
@@ -668,7 +668,7 @@ def test_burmese_announcements_reports_and_retail_stock(
         "adjust_stock",
         {
             "product_id": str(product.id),
-            "quantity": "5.000",
+            "quantity": "5.00",
             "movement_type": "OPENING",
             "business_date": "2026-01-01",
             "reason": "Opening count",
@@ -684,7 +684,7 @@ def test_burmese_announcements_reports_and_retail_stock(
         on_hand = Product.objects.filter(gym=gym, id=product.id).aggregate(
             total=Sum("stock_movements__quantity")
         )["total"]
-    assert on_hand == Decimal("5.000")
+    assert on_hand == Decimal("5.00")
 
 
 @override_settings(**_settings())

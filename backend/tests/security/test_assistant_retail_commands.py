@@ -129,7 +129,7 @@ def _identity(goal: Goal, tool_name: str, payload: dict[str, object]) -> str:
 def _sale(
     gym: Gym,
     product_id: UUID,
-    quantity: str = "2.000",
+    quantity: str = "2.00",
     reference: str = "  POS-1  ",
 ) -> dict[str, object]:
     return {
@@ -164,7 +164,7 @@ def _stocked_product(gym: Gym, actor: GymMembership) -> UUID:
                 "sale_price": "10.00",
                 "current_unit_cost": "4.00",
                 "default_unit_cost": "4.00",
-                "low_stock_threshold": "0.000",
+                "low_stock_threshold": "0.00",
             },
             request_id="req_retail_tool",
             ip_address=None,
@@ -175,7 +175,7 @@ def _stocked_product(gym: Gym, actor: GymMembership) -> UUID:
             actor=actor,
             fields={
                 "product_id": product.id,
-                "quantity": "5.000",
+                "quantity": "5.00",
                 "movement_type": "OPENING",
                 "business_date": gym_today(gym),
                 "reason": "Opening count",
@@ -321,7 +321,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     assert RetailSale.objects.filter(gym=gym).count() == 0
 
     product_id = _stocked_product(gym, owner)
-    draft = _sale(gym, product_id, "1.000")
+    draft = _sale(gym, product_id, "1.00")
     created = _run(gym, owner, goal, _CREATE, draft, 1, codes=_CREATE_CODES)
     created_again = _run(gym, owner, goal, _CREATE, draft, created.version, codes=_CREATE_CODES)
     sale = RetailSale.objects.get(id=created.effect_reference)
@@ -382,7 +382,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     assert submitted.outcome == "committed"
     assert sale.status == RetailSale.Status.PENDING_APPROVAL
 
-    cancelled_draft = _sale(gym, product_id, "1.000", "  POS-3  ")
+    cancelled_draft = _sale(gym, product_id, "1.00", "  POS-3  ")
     cancelled_created = _run(
         gym, owner, goal, _CREATE, cancelled_draft, submitted.version, codes=_CREATE_CODES
     )
@@ -400,7 +400,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     assert cancelled_sale.status == RetailSale.Status.CANCELLED
     assert cancelled_sale.reason == "Duplicate"
 
-    void_draft = _sale(gym, product_id, "1.000", "  POS-4  ")
+    void_draft = _sale(gym, product_id, "1.00", "  POS-4  ")
     void_created = _run(
         gym, owner, goal, _CREATE, void_draft, cancelled.version, codes=_CREATE_CODES
     )
@@ -456,7 +456,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     assert void_stored.route == command_route(sale_id=posted.id, action="void")
     assert void_stored.actor_member_id is None
 
-    return_draft = _sale(gym, product_id, "2.000", "  POS-5  ")
+    return_draft = _sale(gym, product_id, "2.00", "  POS-5  ")
     return_created = _run(
         gym, owner, goal, _CREATE, return_draft, voided.version, codes=_CREATE_CODES
     )
@@ -480,7 +480,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     return_payload = {
         "retail_sale_id": str(returned_sale.id),
         "reason": "Damaged",
-        "lines": [{"line_id": str(line.id), "quantity": "1.000"}],
+        "lines": [{"line_id": str(line.id), "quantity": "1.00"}],
     }
     returned = _run(
         gym,
@@ -539,7 +539,7 @@ def test_retail_draft_void_and_return_replay() -> None:
     excess = {
         "retail_sale_id": str(returned_sale.id),
         "reason": "Too many",
-        "lines": [{"line_id": str(line.id), "quantity": "2.000"}],
+        "lines": [{"line_id": str(line.id), "quantity": "2.00"}],
     }
     with pytest.raises(RetailPostingConflict):
         _run(gym, owner, goal, _RETURN, excess, returned.version, codes=_VOID_CODES)

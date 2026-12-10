@@ -37,6 +37,7 @@ import { ReceiptPrintLink } from "@/features/finance/receipt-preview";
 import {
   canonicalMoney,
   canonicalQuantity,
+  stockAmount,
   formatCents,
   moneyCents,
   previewLineAmount,
@@ -152,9 +153,9 @@ function quantityScale(value: string): bigint | null {
   return BigInt(canonical.replace(".", ""));
 }
 
-function formatMilli(scale: bigint): string {
-  const whole = scale / 1000n;
-  const fraction = (scale % 1000n).toString().padStart(3, "0");
+function formatQuantity(scale: bigint): string {
+  const whole = scale / 100n;
+  const fraction = (scale % 100n).toString().padStart(2, "0");
   return `${whole}.${fraction}`;
 }
 
@@ -162,7 +163,7 @@ function blankLine(): LineDraft {
   return {
     key: crypto.randomUUID(),
     productId: "",
-    quantity: "1.000",
+    quantity: "1.00",
     discount: "0.00",
   };
 }
@@ -465,6 +466,7 @@ export function RetailSalesManager({
 }) {
   const tx = useTx();
   const [applied, setApplied] = useState("");
+  const [saleSearch, setSaleSearch] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [sale, setSale] = useState<RetailSale | null>(null);
   const [productsById, setProductsById] = useState<
@@ -496,13 +498,15 @@ export function RetailSalesManager({
   const [formError, setFormError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const sales = useCursorPages(applied, (after) =>
-    listRetailSales({
+  const sales = useCursorPages(`${applied}|${saleSearch.trim()}`, (after) => {
+    const search = saleSearch.trim();
+    return listRetailSales({
       ...(applied ? { status: applied } : {}),
+      ...(search ? { search } : {}),
       limit: PAGE,
       ...(after ? { after } : {}),
-    }),
-  );
+    });
+  });
   const sessions = useOpenCashSessions(
     action === "approve" && sale
       ? sale.business_date
@@ -640,7 +644,7 @@ export function RetailSalesManager({
         const scale = quantityScale(existing.quantity) ?? 0n;
         return current.map((line) =>
           line.productId === product.id
-            ? { ...line, quantity: formatMilli(scale + 1000n) }
+            ? { ...line, quantity: formatQuantity(scale + 100n) }
             : line,
         );
       }
@@ -665,7 +669,7 @@ export function RetailSalesManager({
         return rest.length > 0 ? rest : [blankLine()];
       }
       return current.map((item) =>
-        item.key === key ? { ...item, quantity: formatMilli(next) } : item,
+        item.key === key ? { ...item, quantity: formatQuantity(next) } : item,
       );
     });
   }
@@ -693,8 +697,7 @@ export function RetailSalesManager({
       const discount = canonicalMoney(line.discount, { allowZero: true });
       if (!quantity || !discount) {
         setFields({
-          quantity:
-            "Enter quantity with three decimals and discount with two decimals.",
+          quantity: "Enter quantity and discount with two decimals.",
         });
         return null;
       }
@@ -961,9 +964,9 @@ export function RetailSalesManager({
                       (line) => line.productId === item.id,
                     );
                     const badge = inCart
-                      ? (quantityScale(inCart.quantity) ?? 0n) % 1000n === 0n
+                      ? (quantityScale(inCart.quantity) ?? 0n) % 100n === 0n
                         ? (
-                            (quantityScale(inCart.quantity) ?? 0n) / 1000n
+                            (quantityScale(inCart.quantity) ?? 0n) / 100n
                           ).toString()
                         : inCart.quantity
                       : "";
@@ -999,7 +1002,8 @@ export function RetailSalesManager({
                             </span>
                           </span>
                           <span className="mt-0.5 block text-xs text-slate-500">
-                            {tx("On hand")} {item.quantity_on_hand}
+                            {tx("In stock")}{" "}
+                            {stockAmount(item.quantity_on_hand)}
                           </span>
                         </span>
                       </button>
@@ -1066,14 +1070,14 @@ export function RetailSalesManager({
                             <button
                               aria-label={tx("Remove one")}
                               className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-slate-100 text-lg font-bold text-slate-800 ring-1 ring-slate-200"
-                              onClick={() => stepLine(line.key, -1000n)}
+                              onClick={() => stepLine(line.key, -100n)}
                               type="button"
                             >
                               −
                             </button>
                             <div className="min-w-0 flex-1">
                               <TextInput
-                                decimalPlaces={3}
+                                decimalPlaces={2}
                                 id={`quantity-${line.key}`}
                                 inputMode="decimal"
                                 onChange={(event) =>
@@ -1088,13 +1092,13 @@ export function RetailSalesManager({
                                     ),
                                   )
                                 }
-                                value={line.quantity}
+                                value={stockAmount(line.quantity)}
                               />
                             </div>
                             <button
                               aria-label={tx("Add one")}
                               className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-slate-900 text-lg font-bold text-white"
-                              onClick={() => stepLine(line.key, 1000n)}
+                              onClick={() => stepLine(line.key, 100n)}
                               type="button"
                             >
                               +
@@ -1274,7 +1278,18 @@ export function RetailSalesManager({
                 </button>
               ) : null}
             </div>
-            <div className="mt-4">
+            <div className="mt-4 grid gap-3 md:grid-cols-2 md:items-end">
+              <label className="field text-xs font-medium text-slate-500">
+                <span>{tx("Search by name")}</span>
+                <input
+                  aria-label={tx("Search by name")}
+                  className="input"
+                  maxLength={100}
+                  onChange={(event) => setSaleSearch(event.target.value)}
+                  placeholder={tx("Search name or number")}
+                  value={saleSearch}
+                />
+              </label>
               <StatusFilter onChange={setApplied} value={applied} />
             </div>
           </div>
@@ -1326,6 +1341,20 @@ export function RetailSalesManager({
                       {tx("Sale")}{" "}
                     </th>
                     <th
+                      className="px-5 py-2.5 text-xs font-semibold"
+                      scope="col"
+                    >
+                      {" "}
+                      {tx("Member")}{" "}
+                    </th>
+                    <th
+                      className="px-5 py-2.5 text-xs font-semibold"
+                      scope="col"
+                    >
+                      {" "}
+                      {tx("Note")}{" "}
+                    </th>
+                    <th
                       className="px-5 py-2.5 text-right text-xs font-semibold"
                       scope="col"
                     >
@@ -1375,6 +1404,23 @@ export function RetailSalesManager({
                               {lineSummary(row, tx)}
                             </span>
                           </button>
+                        </td>
+                        <td className="px-5 py-3">
+                          <span className="block font-semibold text-slate-900">
+                            {row.member_name.trim()
+                              ? row.member_name
+                              : tx("Walk-in")}
+                          </span>
+                          {row.member_number.trim() ? (
+                            <span className="mt-0.5 block text-xs text-slate-500">
+                              {row.member_number}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="max-w-56 truncate px-5 py-3 text-slate-600">
+                          {row.reference_number.trim() ||
+                            row.reason.trim() ||
+                            "—"}
                         </td>
                         <td className="px-5 py-3 text-right font-semibold whitespace-nowrap text-slate-900 tabular-nums">
                           {row.total_amount}{" "}
@@ -1540,11 +1586,12 @@ export function RetailSalesManager({
                           {line.sku}
                         </p>
                         <p className="mt-2 text-xs leading-5 text-slate-600">
-                          {tx("sold")} {line.quantity}
+                          {tx("sold")} {stockAmount(line.quantity)}
                           <span className="px-1.5 text-slate-300">·</span>
-                          {tx("returned")} {line.returned_quantity}
+                          {tx("returned")} {stockAmount(line.returned_quantity)}
                           <span className="px-1.5 text-slate-300">·</span>
-                          {tx("remaining")} {line.remaining_quantity}
+                          {tx("remaining")}{" "}
+                          {stockAmount(line.remaining_quantity)}
                         </p>
                       </li>
                     ))}
@@ -1900,14 +1947,14 @@ export function RetailSalesManager({
                           remaining === null
                         ) {
                           nextFields[line.id] =
-                            "Enter a positive quantity with up to three decimal places.";
+                            "Enter a positive quantity with up to two decimal places.";
                           continue;
                         }
                         if (entered > remaining) {
                           nextFields[line.id] = tx(
                             "Enter no more than the remaining {quantity}.",
                             {
-                              quantity: line.remaining_quantity,
+                              quantity: stockAmount(line.remaining_quantity),
                             },
                           );
                           continue;
@@ -1980,9 +2027,11 @@ export function RetailSalesManager({
                             id={descriptionId}
                           >
                             {" "}
-                            {tx("Sold")} {line.quantity}
-                            {tx(", returned")} {line.returned_quantity}
-                            {tx(", remaining")} {line.remaining_quantity}
+                            {tx("Sold")} {stockAmount(line.quantity)}
+                            {tx(", returned")}{" "}
+                            {stockAmount(line.returned_quantity)}
+                            {tx(", remaining")}{" "}
+                            {stockAmount(line.remaining_quantity)}
                           </p>
                           <label className="field mt-3" htmlFor={inputId}>
                             {" "}
@@ -1995,7 +2044,7 @@ export function RetailSalesManager({
                                 : descriptionId
                             }
                             aria-invalid={error ? true : undefined}
-                            decimalPlaces={3}
+                            decimalPlaces={2}
                             disabled={remaining === 0n}
                             id={inputId}
                             inputMode="decimal"

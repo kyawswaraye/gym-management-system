@@ -196,6 +196,8 @@ class PaymentListCreateView(PaymentCommandView):
                 purpose=str(payload.get("purpose", "")),
                 method=str(payload.get("method", "")),
                 business_date=payload.get("business_date"),
+                search=str(payload.get("search", "")),
+                sort=str(payload.get("sort", "recent")),
                 limit=int(payload["limit"]),
                 after=str(payload.get("after", "")),
             )
@@ -595,6 +597,7 @@ class ReceiptListView(PaymentAPIView):
             payment_id=payload.get("payment"),
             member_id=payload.get("member"),
             business_date=payload.get("business_date"),
+            search=str(payload.get("search", "")),
             limit=int(payload["limit"]),
             after=str(payload.get("after", "")),
         )

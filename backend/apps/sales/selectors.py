@@ -18,6 +18,7 @@ from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
 from apps.cashbook.selectors import reception_record_scope_applies
+from apps.members.normalization import member_lookup_q
 from apps.sales.models import RetailSale
 
 _SALT = "retail-sale-list"
@@ -28,6 +29,7 @@ _HIDDEN_FROM_RECEPTION = (RetailSale.Status.POSTED, RetailSale.Status.VOID)
 def get_sale(*, gym_id: UUID, sale_id: UUID, actor_membership_id: UUID) -> RetailSale:
     sale = (
         visible_sales(gym_id=gym_id, actor_membership_id=actor_membership_id)
+        .select_related("member")
         .filter(id=sale_id)
         .first()
     )
@@ -53,6 +55,7 @@ def page_sales(
     status: str,
     business_date: date | None,
     member_id: UUID | None,
+    search: str = "",
     limit: int,
     after: str,
 ) -> tuple[list[RetailSale], dict[str, Any]]:
@@ -62,6 +65,7 @@ def page_sales(
         "status": status,
         "business_date": "" if business_date is None else business_date.isoformat(),
         "member": "" if member_id is None else str(member_id),
+        "search": search,
         "limit": str(limit),
         "ordering": "created_at DESC, id DESC",
     }
@@ -72,7 +76,14 @@ def page_sales(
         queryset = queryset.filter(business_date=business_date)
     if member_id is not None:
         queryset = queryset.filter(member_id=member_id)
-    queryset = queryset.order_by("-created_at", "-id")
+    if search:
+        text = search.strip()
+        queryset = queryset.filter(
+            member_lookup_q(search, prefix="member")
+            | Q(reference_number__icontains=text)
+            | Q(reason__icontains=text)
+        )
+    queryset = queryset.select_related("member").order_by("-created_at", "-id")
     return _page(queryset, after=after, limit=limit, scope=scope)
 
 

@@ -482,6 +482,9 @@ def test_cash_commands_replay_scope_and_roles() -> None:
     )
     assert visible_txns.status_code == 200
     assert {row["direction"] for row in visible_txns.json()["data"]} == {"IN", "OUT"}
+    assert all(
+        row["payer_name"] == "" and row["payer_number"] == "" for row in visible_txns.json()["data"]
+    )
     filtered = api.get(
         "/api/v1/cash-sessions/?status=OPEN&register_code=REC-2",
         **owner_headers,
@@ -1221,6 +1224,7 @@ def test_cash_movement_lock_commit_totals_and_list_queries() -> None:
                     business_date=filters.get("business_date"),  # type: ignore[arg-type]
                     source_type=str(filters.get("source_type", "")),
                     direction=str(filters.get("direction", "")),
+                    sort="recent",
                     limit=10,
                     after="",
                 )
@@ -1246,5 +1250,5 @@ def test_cash_movement_lock_commit_totals_and_list_queries() -> None:
         )
     after_owner = transaction_queries(**owner_filters)
     after_reception = transaction_queries(**reception_filters)
-    assert before_owner == after_owner <= 8
-    assert before_reception == after_reception <= 8
+    assert before_owner == after_owner <= 9
+    assert before_reception == after_reception <= 9

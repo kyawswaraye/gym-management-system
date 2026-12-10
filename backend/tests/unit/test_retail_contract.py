@@ -34,7 +34,8 @@ SALES_VOID = ("sales", "0003_retail_sale_void")
 SALES_RETURN = ("sales", "0004_retail_return_foundation")
 SALES_OWNER = ("sales", "0005_owner_or_desk_may_approve_own_retail_sale")
 SALES_DETACH = ("sales", "0006_catalog_product_detach")
-SALES_LEAF = ("sales", "0007_any_open_cash_session")
+SALES_SESSION = ("sales", "0007_any_open_cash_session")
+SALES_LEAF = ("sales", "0008_quantity_two_decimals")
 
 
 def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
@@ -75,7 +76,7 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
     classes_guards = ("classes", "0004_class_schedule_guards")
     classes_booking = ("classes", "0006_class_booking_guards")
     classes_terminal = ("classes", "0008_member_self_actors")
-    assert loader.graph.leaf_nodes("inventory") == [("inventory", "0007_catalog_delete")]
+    assert loader.graph.leaf_nodes("inventory") == [("inventory", "0008_quantity_two_decimals")]
     assert loader.graph.leaf_nodes("members") == [members_delete]
     assert loader.graph.leaf_nodes("trainers") == [trainers_payout_window]
     assert loader.graph.leaf_nodes("classes") == [classes_terminal]
@@ -119,11 +120,12 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
     ]
     assert loader.disk_migrations[SALES_OWNER].dependencies == [SALES_RETURN]
     assert loader.disk_migrations[SALES_DETACH].dependencies == [SALES_OWNER]
-    assert loader.disk_migrations[SALES_LEAF].dependencies == [
+    assert loader.disk_migrations[SALES_SESSION].dependencies == [
         SALES_DETACH,
         ("expenses", "0006_owner_or_desk_may_approve_own_expense"),
         ("salaries", "0004_owner_or_desk_may_approve_own_salary"),
     ]
+    assert loader.disk_migrations[SALES_LEAF].dependencies == [SALES_SESSION]
     assert loader.disk_migrations[inventory_return].dependencies == [
         inventory_runtime,
         SALES_RETURN,
@@ -249,18 +251,18 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
 
 
 def test_quantity_times_money_rounds_half_up_to_minor_units() -> None:
-    assert extend_money(Decimal("1.250"), Decimal("0.10")) == Decimal("0.13")
-    assert extend_money(Decimal("1.250"), Decimal("10.00")) == Decimal("12.50")
+    assert extend_money(Decimal("1.25"), Decimal("0.10")) == Decimal("0.13")
+    assert extend_money(Decimal("1.25"), Decimal("10.00")) == Decimal("12.50")
     assert extend_money(Decimal("1.005"), Decimal("0.10")) == Decimal("0.10")
     assert extend_money(Decimal("0.001"), Decimal("0.01")) == Decimal("0.00")
 
 
 def test_return_allocation_uses_half_up_and_keeps_the_final_remainder() -> None:
-    whole = Decimal("3.000")
+    whole = Decimal("3.00")
     total = Decimal("10.00")
-    first = allocate_return_slice(total, Decimal("0"), Decimal("1.000"), whole)
-    second = allocate_return_slice(total, Decimal("1.000"), Decimal("1.000"), whole)
-    third = allocate_return_slice(total, Decimal("2.000"), Decimal("1.000"), whole)
+    first = allocate_return_slice(total, Decimal("0"), Decimal("1.00"), whole)
+    second = allocate_return_slice(total, Decimal("1.00"), Decimal("1.00"), whole)
+    third = allocate_return_slice(total, Decimal("2.00"), Decimal("1.00"), whole)
     assert (first, second, third) == (Decimal("3.33"), Decimal("3.34"), Decimal("3.33"))
     assert first + second + third == total
     assert allocate_cumulative_money(total, whole, whole) == total
@@ -333,7 +335,7 @@ def test_retail_write_rejects_server_owned_fields_and_duplicate_lines() -> None:
         data={
             "business_date": "2026-10-18",
             "payment_method": "CASH",
-            "lines": [{"product_id": product_id, "quantity": "1.000", "discount": "0.00"}],
+            "lines": [{"product_id": product_id, "quantity": "1.00", "discount": "0.00"}],
             "gym_id": str(uuid4()),
             "status": "POSTED",
             "currency": "MMK",
@@ -357,8 +359,8 @@ def test_retail_write_rejects_server_owned_fields_and_duplicate_lines() -> None:
             "business_date": "2026-10-18",
             "payment_method": "CARD",
             "lines": [
-                {"product_id": product_id, "quantity": "2.000", "discount": "1.00"},
-                {"product_id": product_id, "quantity": "1.000", "discount": "0.00"},
+                {"product_id": product_id, "quantity": "2.00", "discount": "1.00"},
+                {"product_id": product_id, "quantity": "1.00", "discount": "0.00"},
             ],
         }
     )
@@ -384,7 +386,7 @@ def test_retail_write_rejects_server_owned_fields_and_duplicate_lines() -> None:
                 },
                 {
                     "product_id": "00000000-0000-0000-0000-000000000001",
-                    "quantity": "1.500",
+                    "quantity": "1.50",
                     "discount": "0.50",
                 },
             ],
@@ -395,7 +397,7 @@ def test_retail_write_rejects_server_owned_fields_and_duplicate_lines() -> None:
         "00000000000000000000000000000001",
         "00000000000000000000000000000002",
     ]
-    assert ordered.validated_data["lines"][0]["quantity"] == Decimal("1.500")
+    assert ordered.validated_data["lines"][0]["quantity"] == Decimal("1.50")
     assert ordered.validated_data["reference_number"] == "REF"
     assert not RetailSaleUpdateSerializer(data={}).is_valid()
 
@@ -453,8 +455,8 @@ def test_retail_return_request_sorts_unique_lines_and_rejects_server_fields() ->
         data={
             "reason": "Damaged",
             "lines": [
-                {"line_id": str(first), "quantity": "1.000"},
-                {"line_id": str(first), "quantity": "1.000"},
+                {"line_id": str(first), "quantity": "1.00"},
+                {"line_id": str(first), "quantity": "1.00"},
             ],
         }
     )
@@ -463,7 +465,7 @@ def test_retail_return_request_sorts_unique_lines_and_rejects_server_fields() ->
         data={
             "reason": "Damaged",
             "refund_amount": "1.00",
-            "lines": [{"line_id": str(first), "quantity": "1.000"}],
+            "lines": [{"line_id": str(first), "quantity": "1.00"}],
         }
     )
     assert not extra.is_valid()
@@ -471,8 +473,8 @@ def test_retail_return_request_sorts_unique_lines_and_rejects_server_fields() ->
         data={
             "reason": "  Damaged bottle  ",
             "lines": [
-                {"line_id": str(second), "quantity": "1.000"},
-                {"line_id": str(first), "quantity": "2.500"},
+                {"line_id": str(second), "quantity": "1.00"},
+                {"line_id": str(first), "quantity": "2.50"},
             ],
         }
     )

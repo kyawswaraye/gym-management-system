@@ -124,6 +124,7 @@ class MemberSerializer(serializers.Serializer):
     profile_photo_asset_id = serializers.UUIDField(allow_null=True)
     linked_user_id = serializers.UUIDField(allow_null=True)
     is_pt_client = serializers.SerializerMethodField()
+    deletable = serializers.SerializerMethodField()
     authz_version = serializers.IntegerField()
     status = serializers.ChoiceField(choices=Member.Status.choices)
     archived_at = serializers.DateTimeField(allow_null=True)
@@ -132,6 +133,11 @@ class MemberSerializer(serializers.Serializer):
 
     def get_is_pt_client(self, obj: object) -> bool:
         return member_is_pt_client(obj)
+
+    def get_deletable(self, obj: Member) -> bool:
+        from apps.members.services import member_is_deletable
+
+        return member_is_deletable(obj)
 
 
 class MemberCreateSerializer(StrictSerializer):
@@ -512,6 +518,9 @@ class MembershipListQuerySerializer(StrictSerializer):
         choices=Membership.PaymentStatus.choices, required=False
     )
     sort = serializers.ChoiceField(choices=("recent", "name"), required=False)
+    search = serializers.CharField(
+        required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
+    )
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=False, max_length=2048)
 

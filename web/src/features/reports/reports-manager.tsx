@@ -3,6 +3,7 @@ import { useTx } from "@/i18n/use-tx";
 
 import { useState } from "react";
 
+import { stockAmount } from "@/features/finance/money";
 import { CursorControls } from "@/features/finance/ui";
 import { operationGet } from "@/features/operations/client";
 import { formatAppDate, formatAppDateTime } from "@/lib/date";
@@ -1473,10 +1474,15 @@ function CatalogTable<Row extends { product_id: string; sku: string }>({
   );
 }
 
+function reportAmount(key: string, value: unknown): string {
+  const text = String(value);
+  return key.includes("quantity") ? stockAmount(text) : text;
+}
+
 function catalogCell(key: string, value: unknown): string {
   if (key === "is_active") return value ? "Active" : "Archived";
   if (key === "is_low_stock") return value ? "Yes" : "No";
-  return String(value);
+  return reportAmount(key, value);
 }
 
 function RowsTable<Row extends { date: string }>({
@@ -1519,7 +1525,9 @@ function RowsTable<Row extends { date: string }>({
                     className="whitespace-nowrap px-4 py-3 text-slate-600"
                     key={column.key}
                   >
-                    <IdentifierValue value={String(row[column.key])} />
+                    <IdentifierValue
+                      value={reportAmount(column.key, row[column.key])}
+                    />
                   </td>
                 ))}
               </tr>
@@ -1558,7 +1566,7 @@ function TotalsList<Key extends string>({
               {tx(field.label)}
             </dt>
             <dd className="mt-1 font-bold text-slate-900">
-              {totals[field.key]}
+              {reportAmount(field.key, totals[field.key])}
             </dd>
           </div>
         ))}

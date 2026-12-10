@@ -29,14 +29,14 @@ def test_csv_prefixes_formula_characters_and_quotes_rfc4180() -> None:
                     "sku": "EQ1",
                     "name": "=1+1",
                     "is_active": True,
-                    "quantity_sold": "1.000",
+                    "quantity_sold": "1.00",
                     "revenue": "-1.00",
                     "cogs": "+2.00",
                     "gross_profit": "@SUM(A1)",
                 }
             ],
             "totals": {
-                "quantity_sold": "1.000",
+                "quantity_sold": "1.00",
                 "revenue": "-1.00",
                 "cogs": "+2.00",
                 "gross_profit": "@SUM(A1)",
