@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from django.db import transaction
@@ -249,7 +249,7 @@ class CashSessionDetailView(CashCommandView):
     def dispatch(self, request: Any, *args: Any, **kwargs: Any) -> HttpResponse:
         if request.method == "DELETE":
             return CashCommandView.dispatch(self, request, *args, **kwargs)
-        return CashbookAPIView.dispatch(self, request, *args, **kwargs)
+        return cast(HttpResponse, CashbookAPIView.dispatch(self, request, *args, **kwargs))
 
     def get_throttles(self) -> list[Any]:
         if self.request.method == "DELETE":
