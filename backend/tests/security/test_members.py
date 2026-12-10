@@ -781,3 +781,46 @@ def test_member_last_name_is_optional_and_can_be_cleared() -> None:
     )
     assert still_required.status_code == 400
     assert "first_name" in still_required.json()["error"]["fields"]
+
+
+@override_settings(**jwt_settings())
+def test_owner_deletes_a_member_with_no_later_activity() -> None:
+    client, platform_access = platform_token("member-delete-platform@example.test")
+    payload = provision(
+        client,
+        platform_access,
+        code="MEMDEL",
+        owner_email="member-delete-owner@example.test",
+    )
+    gym = Gym.objects.get(id=payload["gym"]["id"])
+    owner = GymMembership.objects.select_related("user").get(
+        id=payload["owner"]["gym_membership"]["id"]
+    )
+    receptionist = add_staff(gym, email="member-delete-desk@example.test", role_key="RECEPTIONIST")
+    owner_headers = auth_headers(staff_token(owner))
+    reception_headers = auth_headers(staff_token(receptionist))
+    api = _client()
+    created = api.post(
+        "/api/v1/members/", _body(first_name="Unused"), format="json", **owner_headers
+    )
+    assert created.status_code == 201, created.content
+    member_id = created.json()["data"]["id"]
+    denied = api.delete(f"/api/v1/members/{member_id}/", **reception_headers)
+    assert denied.status_code == 403
+    removed = api.delete(f"/api/v1/members/{member_id}/", **owner_headers)
+    assert removed.status_code == 200, removed.content
+    assert removed.json()["data"]["id"] == member_id
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        assert Member.objects.filter(id=member_id).count() == 0
+
+    active = api.post(
+        "/api/v1/members/", _body(first_name="Linked"), format="json", **owner_headers
+    )
+    assert active.status_code == 201, active.content
+    active_id = active.json()["data"]["id"]
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        Member.objects.filter(id=active_id).update(linked_user_id=owner.user_id)
+    blocked = api.delete(f"/api/v1/members/{active_id}/", **owner_headers)
+    assert blocked.status_code == 400, blocked.content

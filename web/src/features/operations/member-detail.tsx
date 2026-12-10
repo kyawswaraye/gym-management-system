@@ -31,6 +31,7 @@ import {
 } from "@/features/operations/member-profile";
 import {
   ArchiveMemberDialog,
+  DeleteMemberDialog,
   memberArchiveIdentity,
   RestoreMemberDialog,
 } from "@/features/operations/member-restore-dialog";
@@ -255,6 +256,7 @@ function PaymentHistory({
 export function MemberDetail({
   memberId,
   canArchive,
+  canDelete = false,
   canRestore = false,
   canUpdate,
   canViewPayments,
@@ -265,6 +267,7 @@ export function MemberDetail({
 }: {
   memberId: string;
   canArchive: boolean;
+  canDelete?: boolean;
   canRestore?: boolean;
   canUpdate: boolean;
   canViewPayments: boolean;
@@ -280,6 +283,8 @@ export function MemberDetail({
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [activeMemberId, setActiveMemberId] = useState(memberId);
@@ -289,6 +294,7 @@ export function MemberDetail({
   } | null>(null);
   const archiveLocked = useRef(false);
   const restoreLocked = useRef(false);
+  const deleteLocked = useRef(false);
   const saveLocked = useRef(false);
   const loadGeneration = useRef(0);
 
@@ -302,6 +308,8 @@ export function MemberDetail({
     setArchiveOpen(false);
     setRestoring(false);
     setRestoreOpen(false);
+    setDeleteOpen(false);
+    setDeleting(false);
   }
 
   const load = useCallback(async () => {
@@ -387,7 +395,42 @@ export function MemberDetail({
     payments.total_charged === "0.00" && payments.total_refunded === "0.00";
   const showArchive = canArchive && member.status !== "ARCHIVED";
   const showRestore = canRestore && member.status === "ARCHIVED";
-  const commandPending = archiving || restoring || saving;
+  const noRecordedActivity =
+    !summary.current_membership &&
+    summary.membership_history.length === 0 &&
+    !summary.membership_history_has_more &&
+    !summary.is_pt_client &&
+    !summary.check_in_summary.currently_checked_in &&
+    summary.check_in_summary.last_check_in_at == null &&
+    (!payments.available ||
+      (payments.total_charged === "0.00" &&
+        payments.total_refunded === "0.00"));
+  const showDelete = canDelete && noRecordedActivity;
+  const commandPending = archiving || restoring || saving || deleting;
+
+  async function deleteMember() {
+    if (deleteLocked.current || !showDelete) return;
+    deleteLocked.current = true;
+    setDeleteOpen(false);
+    setDeleting(true);
+    setError("");
+    try {
+      await operationMutation<{ id: string }>(
+        `members/${memberId}/`,
+        {},
+        "DELETE",
+      );
+      window.location.assign("/members");
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "The member could not be deleted.",
+      );
+      deleteLocked.current = false;
+      setDeleting(false);
+    }
+  }
 
   async function archiveMember() {
     if (archiveLocked.current || !showArchive) return;
@@ -503,6 +546,19 @@ export function MemberDetail({
                     type="button"
                   >
                     {tx("Edit profile")}
+                  </button>
+                ) : null}
+                {showDelete ? (
+                  <button
+                    className="button button-delete"
+                    disabled={commandPending}
+                    onClick={() => {
+                      if (deleteLocked.current || commandPending) return;
+                      setDeleteOpen(true);
+                    }}
+                    type="button"
+                  >
+                    {tx("Delete member")}
                   </button>
                 ) : null}
                 {showArchive ? (
@@ -737,6 +793,13 @@ export function MemberDetail({
           </section>
         </div>
       </div>
+      {deleteOpen ? (
+        <DeleteMemberDialog
+          identity={memberArchiveIdentity(member)}
+          onCancel={() => setDeleteOpen(false)}
+          onConfirm={() => void deleteMember()}
+        />
+      ) : null}
       {archiveOpen ? (
         <ArchiveMemberDialog
           identity={memberArchiveIdentity(member)}

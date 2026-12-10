@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from apps.expenses.views import ExpenseVoidView
 from apps.members.payment_serializers import (
+    PaymentSerializer,
     PaymentWriteSerializer,
     RefundPaymentSerializer,
     VoidPaymentSerializer,
@@ -128,3 +129,15 @@ def test_receipt_html_escapes_values_and_sets_download_headers() -> None:
     assert response["X-Content-Type-Options"] == "nosniff"
     assert "sandbox" in response["Content-Security-Policy"]
     assert response["Content-Disposition"].startswith("attachment;")
+
+
+def test_payment_names_the_member_it_was_collected_from() -> None:
+    serializer = PaymentSerializer()
+    named = SimpleNamespace(
+        member=SimpleNamespace(display_name="Ada Trainer", member_number="M-14")
+    )
+    assert serializer.get_member_name(named) == "Ada Trainer"
+    assert serializer.get_member_number(named) == "M-14"
+    unnamed = SimpleNamespace(member=None)
+    assert serializer.get_member_name(unnamed) == ""
+    assert serializer.get_member_number(unnamed) == ""

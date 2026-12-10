@@ -228,6 +228,15 @@ class StaffEnvelopeSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
+class StaffDeleteSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+
+
+class StaffDeleteEnvelopeSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    data = StaffDeleteSerializer()
+
+
 class StaffInvitationEnvelopeSerializer(serializers.Serializer):
     success = serializers.BooleanField(default=True)
     data = StaffInvitationSerializer()

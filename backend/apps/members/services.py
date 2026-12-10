@@ -8,7 +8,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from django.core import signing
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import (
     Case,
     DecimalField,
@@ -25,7 +25,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, Greatest, Replace
 from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit.services import write_tenant_audit
 from apps.common.codes import resolve_code
@@ -54,6 +54,8 @@ PLAN_LIST_CURSOR_ORDERING = "code,id"
 _PLAN_CURSOR_MAX_AGE = 24 * 60 * 60
 MEMBERSHIP_LIST_CURSOR_SALT = "membership-list"
 MEMBERSHIP_LIST_ORDERING = "start_date DESC,id DESC"
+MEMBERSHIP_RECENT_ORDERING = "created_at DESC,id DESC"
+MEMBERSHIP_NAME_ORDERING = "member_name ASC,id ASC"
 MEMBERSHIP_EXPIRY_CURSOR_SALT = "membership-expiry"
 MEMBERSHIP_EXPIRY_ORDERING = "expiry_date ASC,id ASC"
 _MEMBERSHIP_CURSOR_MAX_AGE = 24 * 60 * 60
@@ -749,6 +751,88 @@ def archive_member(*, gym: Gym, actor: GymMembership, member_id: UUID) -> Member
     return member
 
 
+_UNUSED_MEMBER_ERROR = "This member already has activity and cannot be deleted."
+
+
+def _member_has_activity(member: Member) -> bool:
+    if member.linked_user_id is not None:
+        return True
+    if (
+        member.memberships.exists()
+        or member.payments.exists()
+        or member.check_ins.exists()
+        or member.devices.exists()
+        or member.retail_sales.exists()
+        or member.trainer_assignments.exists()
+        or member.pt_sales.exists()
+        or member.service_packages.exists()
+        or member.pt_bookings.exists()
+        or member.class_bookings.exists()
+        or member.notifications.exists()
+    ):
+        return True
+    if FileAsset.objects.filter(gym_id=member.gym_id, uploaded_by_member_id=member.id).exists():
+        return True
+    from apps.users.models import RefreshSession
+
+    return RefreshSession.objects.filter(member_id=member.id).exists()
+
+
+@transaction.atomic
+def delete_member(
+    *,
+    gym: Gym,
+    actor: GymMembership,
+    member_id: UUID,
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str,
+) -> UUID:
+    """Remove a member row that has no membership, payment, visit, or sale."""
+
+    from apps.cashbook.selectors import holds_protected_role
+
+    set_gym_context(gym_id=gym.id)
+    _deny_trainer_member_command(gym_id=gym.id, actor=actor)
+    if not holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER"):
+        raise PermissionDenied()
+    member = _locked_member(gym=gym, member_id=member_id)
+    if _member_has_activity(member):
+        raise ValidationError({"id": [_UNUSED_MEMBER_ERROR]})
+    removed_id = member.id
+    snapshot = {
+        "member_number": member.member_number,
+        "first_name": member.first_name,
+        "last_name": member.last_name,
+        "status": member.status,
+    }
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM members_member WHERE gym_id = %s AND id = %s",
+                [gym.id, removed_id],
+            )
+            if cursor.rowcount != 1:
+                raise Http404
+    except IntegrityError as exc:
+        raise ValidationError({"id": [_UNUSED_MEMBER_ERROR]}) from exc
+    write_tenant_audit(
+        gym=gym,
+        actor_user=actor.user,
+        actor_membership_id=actor.id,
+        action="MEMBER_DELETED",
+        module="members",
+        target_type="Member",
+        target_id=removed_id,
+        request_id=request_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        old_values=snapshot,
+        new_values={"deleted": True},
+    )
+    return removed_id
+
+
 @transaction.atomic
 def restore_member(
     *,
@@ -999,33 +1083,62 @@ def _membership_integrity(exc: IntegrityError) -> MembershipOverlap | Membership
     return MembershipStateConflict("The membership could not be saved.")
 
 
+def _membership_ordering(sort: str) -> str:
+    if sort == "recent":
+        return MEMBERSHIP_RECENT_ORDERING
+    if sort == "name":
+        return MEMBERSHIP_NAME_ORDERING
+    return MEMBERSHIP_LIST_ORDERING
+
+
 def _membership_list_scope(
     *,
     gym_id: UUID,
     status: str,
     member_id: UUID | None,
     payment_status: str,
+    sort: str,
 ) -> dict[str, str]:
     return {
         "gym_id": str(gym_id),
         "status": status,
         "member_id": "" if member_id is None else str(member_id),
         "payment_status": payment_status,
-        "ordering": MEMBERSHIP_LIST_ORDERING,
+        "ordering": _membership_ordering(sort),
     }
 
 
 def encode_membership_cursor(
-    *, start_date: date, membership_id: UUID, scope: dict[str, str]
+    *,
+    membership_id: UUID,
+    scope: dict[str, str],
+    start_date: date | None = None,
+    created_at: datetime | None = None,
+    member_name: str | None = None,
 ) -> str:
+    ordering = scope["ordering"]
+    if ordering == MEMBERSHIP_RECENT_ORDERING:
+        if created_at is None:
+            raise ValueError
+        position: dict[str, str] = {"created_at": created_at.isoformat(), "id": str(membership_id)}
+    elif ordering == MEMBERSHIP_NAME_ORDERING:
+        if member_name is None:
+            raise ValueError
+        position = {"member_name": member_name, "id": str(membership_id)}
+    else:
+        if start_date is None:
+            raise ValueError
+        position = {"start_date": start_date.isoformat(), "id": str(membership_id)}
     return signing.dumps(
-        {"start_date": start_date.isoformat(), "id": str(membership_id), **scope},
+        {**position, **scope},
         salt=MEMBERSHIP_LIST_CURSOR_SALT,
         compress=True,
     )
 
 
-def decode_membership_cursor(token: str, *, scope: dict[str, str]) -> tuple[date, UUID]:
+def decode_membership_cursor(
+    token: str, *, scope: dict[str, str]
+) -> tuple[date, UUID] | tuple[datetime, UUID] | tuple[str, UUID]:
     try:
         cursor = signing.loads(
             token, salt=MEMBERSHIP_LIST_CURSOR_SALT, max_age=_MEMBERSHIP_CURSOR_MAX_AGE
@@ -1034,8 +1147,16 @@ def decode_membership_cursor(token: str, *, scope: dict[str, str]) -> tuple[date
             cursor.get(key) != value for key, value in scope.items()
         ):
             raise signing.BadSignature
-        start_date = date.fromisoformat(str(cursor["start_date"]))
         membership_id = UUID(str(cursor["id"]))
+        ordering = scope["ordering"]
+        if ordering == MEMBERSHIP_RECENT_ORDERING:
+            created_at = datetime.fromisoformat(str(cursor["created_at"]))
+            if created_at.tzinfo is None:
+                raise ValueError
+            return created_at, membership_id
+        if ordering == MEMBERSHIP_NAME_ORDERING:
+            return str(cursor["member_name"]), membership_id
+        start_date = date.fromisoformat(str(cursor["start_date"]))
     except (signing.BadSignature, KeyError, TypeError, ValueError) as exc:
         raise ValidationError({"after": ["Invalid cursor."]}) from exc
     return start_date, membership_id
@@ -1048,6 +1169,7 @@ def page_memberships(
     status: str,
     member_id: UUID | None,
     payment_status: str,
+    sort: str,
     limit: int,
     after: str,
 ) -> tuple[list[Membership], dict[str, Any]]:
@@ -1056,8 +1178,14 @@ def page_memberships(
         status=status,
         member_id=member_id,
         payment_status=payment_status,
+        sort=sort,
     )
-    queryset = queryset.select_related("member").order_by("-start_date", "-id")
+    if sort == "name":
+        queryset = queryset.select_related("member").order_by("member__normalized_full_name", "id")
+    elif sort == "recent":
+        queryset = queryset.select_related("member").order_by("-created_at", "-id")
+    else:
+        queryset = queryset.select_related("member").order_by("-start_date", "-id")
     if status:
         queryset = queryset.filter(status=status)
     if member_id is not None:
@@ -1065,10 +1193,20 @@ def page_memberships(
     if payment_status:
         queryset = queryset.filter(payment_status=payment_status)
     if after:
-        cursor_start, cursor_id = decode_membership_cursor(after, scope=scope)
-        queryset = queryset.filter(
-            Q(start_date__lt=cursor_start) | Q(start_date=cursor_start, id__lt=cursor_id)
-        )
+        cursor_value, cursor_id = decode_membership_cursor(after, scope=scope)
+        if sort == "name":
+            queryset = queryset.filter(
+                Q(member__normalized_full_name__gt=cursor_value)
+                | Q(member__normalized_full_name=cursor_value, id__gt=cursor_id)
+            )
+        elif sort == "recent":
+            queryset = queryset.filter(
+                Q(created_at__lt=cursor_value) | Q(created_at=cursor_value, id__lt=cursor_id)
+            )
+        else:
+            queryset = queryset.filter(
+                Q(start_date__lt=cursor_value) | Q(start_date=cursor_value, id__lt=cursor_id)
+            )
     rows = list(queryset[: limit + 1])
     has_more = len(rows) > limit
     rows = rows[:limit]
@@ -1076,7 +1214,11 @@ def page_memberships(
     if has_more and rows:
         last = rows[-1]
         next_after = encode_membership_cursor(
-            start_date=last.start_date, membership_id=last.id, scope=scope
+            membership_id=last.id,
+            scope=scope,
+            start_date=last.start_date,
+            created_at=last.created_at,
+            member_name=last.member.normalized_full_name,
         )
     return rows, {"has_more": has_more, "next_after": next_after}
 

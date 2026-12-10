@@ -1171,11 +1171,32 @@ export function InventoryManager({
                               </td>
                             )}
                             <td className="px-5 py-2">
-                              <StatusPill
-                                status={
-                                  row.is_active ? tx("Active") : tx("Inactive")
-                                }
-                              />
+                              <div className="flex flex-wrap items-center gap-2">
+                                <StatusPill
+                                  status={
+                                    row.is_active
+                                      ? tx("Active")
+                                      : tx("Inactive")
+                                  }
+                                />
+                                {canDelete ? (
+                                  <button
+                                    className="button button-delete button-sm"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setSelectedId(row.id);
+                                      setProduct(row);
+                                      setConfirmProductDelete(true);
+                                      setEditing(false);
+                                      setAdjusting(false);
+                                      clearFeedback();
+                                    }}
+                                    type="button"
+                                  >
+                                    {tx("Delete product")}
+                                  </button>
+                                ) : null}
+                              </div>
                             </td>
                           </tr>
                         );

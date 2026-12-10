@@ -88,6 +88,8 @@ function payment(overrides: Partial<Payment> = {}): Payment {
   return {
     id: PAYMENT_ID,
     member_id: null,
+    member_name: "",
+    member_number: "",
     membership_id: null,
     pt_sale_id: null,
     original_payment_id: null,
@@ -312,6 +314,27 @@ describe("payments manager", () => {
 
   afterEach(() => {
     if (vi.isMockFunction(window.open)) vi.mocked(window.open).mockRestore();
+  });
+
+  it("shows the member a payment was collected from", async () => {
+    const collected = payment({
+      member_id: MEMBER_ID,
+      member_name: "Ada Trainer",
+      member_number: "M-14",
+    });
+    vi.mocked(listPayments).mockResolvedValue({
+      data: [collected],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(getPayment).mockResolvedValue(collected);
+    renderPayments();
+
+    expect(await screen.findByText("Ada Trainer")).toBeVisible();
+    expect(screen.getByText("M-14")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Locker key" }));
+    expect(
+      await screen.findByRole("region", { name: "Payment detail" }),
+    ).toHaveTextContent("M-14 · Ada Trainer");
   });
 
   it("requires a cash session on cash approval and sends none for other methods", async () => {

@@ -2326,6 +2326,14 @@ describe("browser credential boundary", () => {
       }
     }
 
+    for (const sort of ["recent", "name"]) {
+      await expectForwarded("/api/v1/memberships/", `sort=${sort}`);
+      await expectForwarded(
+        "/api/v1/memberships/",
+        `status=ACTIVE&sort=${sort}&limit=25`,
+      );
+    }
+
     for (const limit of [undefined, "1", "100"]) {
       for (const after of [undefined, cursor]) {
         const params = new URLSearchParams();
@@ -2380,6 +2388,8 @@ describe("browser credential boundary", () => {
       "/api/v1/members/?after=bad%20cursor",
       "/api/v1/membership-plans/?ordering=code",
       `/api/v1/membership-plans/?after=%00${secret}`,
+      "/api/v1/memberships/?sort=created",
+      "/api/v1/memberships/?sort=",
       "/api/v1/memberships/?status=ARCHIVED",
       `/api/v1/memberships/?member_id=${memberId.toUpperCase()}`,
       "/api/v1/memberships/?member_id=not-a-uuid",

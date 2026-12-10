@@ -8,6 +8,7 @@ import {
   listActiveRoleCatalog,
   listStaff,
   OperationError,
+  deleteStaff,
   suspendStaff,
   updateStaff,
 } from "@/features/operations/client";
@@ -53,8 +54,9 @@ describe("staff browser client", () => {
     await updateStaff(staffId, { display_name: "Ada Coach" });
     await activateStaff(staffId, "Returned from leave");
     await suspendStaff(staffId, "Seasonal leave");
+    await deleteStaff(staffId);
 
-    expect(getCsrfToken).toHaveBeenCalledTimes(4);
+    expect(getCsrfToken).toHaveBeenCalledTimes(5);
     expect(
       fetchMock.mock.calls.map(([url, init]) => [url, init?.method]),
     ).toEqual([
@@ -65,6 +67,7 @@ describe("staff browser client", () => {
       [`/api/operations/staff/${staffId}`, "PATCH"],
       [`/api/operations/staff/${staffId}/activate`, "POST"],
       [`/api/operations/staff/${staffId}/suspend`, "POST"],
+      [`/api/operations/staff/${staffId}`, "DELETE"],
     ]);
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.credentials).toBe("same-origin");

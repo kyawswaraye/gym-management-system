@@ -963,6 +963,13 @@ export function PaymentsManager({
                           scope="col"
                         >
                           {" "}
+                          {tx("Member")}{" "}
+                        </th>
+                        <th
+                          className="px-5 py-2.5 text-xs font-semibold"
+                          scope="col"
+                        >
+                          {" "}
                           {tx("Description")}{" "}
                         </th>
                         <th
@@ -1005,6 +1012,18 @@ export function PaymentsManager({
                             }
                             key={row.id}
                           >
+                            <td className="px-5 py-3">
+                              <span className="block font-semibold text-slate-900">
+                                {row.member_name.trim()
+                                  ? row.member_name
+                                  : tx("Walk-in")}
+                              </span>
+                              {row.member_number.trim() ? (
+                                <span className="mt-0.5 block text-xs font-medium text-slate-500">
+                                  {row.member_number}
+                                </span>
+                              ) : null}
+                            </td>
                             <td className="px-5 py-3">
                               <button
                                 aria-current={selected ? "true" : undefined}
@@ -1071,6 +1090,11 @@ export function PaymentsManager({
                       {tx("Payment detail")}{" "}
                     </h2>
                     <p className="mt-1 text-lg font-bold break-words text-slate-900">
+                      {payment.member_name.trim()
+                        ? payment.member_name
+                        : tx("Walk-in")}
+                    </p>
+                    <p className="mt-0.5 text-sm text-slate-600">
                       {tx(payment.description)}
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-slate-600 tabular-nums">
@@ -1091,6 +1115,14 @@ export function PaymentsManager({
                 <div className="px-5 pt-1 pb-4">
                   <FactGrid
                     rows={[
+                      {
+                        label: tx("Member"),
+                        value: payment.member_name.trim()
+                          ? payment.member_number.trim()
+                            ? `${payment.member_number} · ${payment.member_name}`
+                            : payment.member_name
+                          : "Walk-in",
+                      },
                       { label: tx("Purpose"), value: payment.purpose },
                       { label: tx("Method"), value: payment.method },
                       {

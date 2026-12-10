@@ -35,7 +35,6 @@ from apps.cashbook.selectors import (
     restricts_to_own_sessions,
 )
 from apps.common.finance.money import parse_money
-from apps.members.services import gym_today
 from apps.tenants.models import Gym, GymFeatureEntitlement, GymMembership
 
 _AUTOMATIC = {
@@ -43,11 +42,6 @@ _AUTOMATIC = {
     CashTransaction.SourceType.EXPENSE,
     CashTransaction.SourceType.COMMISSION,
 }
-
-
-def assert_current_business_date(*, gym: Gym, business_date: date) -> None:
-    if business_date != gym_today(gym):
-        raise ValidationError({"business_date": ["Use the gym's current business date."]})
 
 
 def revalidate_cash_actor(
@@ -137,7 +131,6 @@ def open_cash_session(
         membership_id=actor.id,
         permission_code="cashbook.open",
     )
-    assert_current_business_date(gym=gym, business_date=business_date)
     opening = parse_money(opening_cash)
     if opening < 0:
         raise ValidationError({"opening_cash": ["Enter a non-negative amount."]})

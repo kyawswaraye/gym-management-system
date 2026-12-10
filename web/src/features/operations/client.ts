@@ -616,6 +616,10 @@ export function activateStaff(
   });
 }
 
+export function deleteStaff(staffId: string): Promise<{ id: string }> {
+  return operationMutation<{ id: string }>(`staff/${staffId}`, {}, "DELETE");
+}
+
 export function suspendStaff(
   staffId: string,
   reason: string,
@@ -671,6 +675,10 @@ const MEMBERSHIP_STATUSES = Object.values({
   NonNullable<MembershipListQuery["status"]>,
   NonNullable<MembershipListQuery["status"]>
 >);
+const MEMBERSHIP_SORTS = [
+  "recent",
+  "name",
+] as const satisfies readonly NonNullable<MembershipListQuery["sort"]>[];
 const MEMBERSHIP_PAYMENT_STATUSES = Object.values({
   UNPAID: "UNPAID",
   PARTIAL: "PARTIAL",
@@ -1061,6 +1069,12 @@ export async function listMemberships(
     "payment_status",
     "Payment status is invalid.",
   );
+  const sort = assertEnum(
+    query.sort,
+    MEMBERSHIP_SORTS,
+    "sort",
+    "Sort is invalid.",
+  );
   let memberId: string | undefined;
   if (query.member_id !== undefined) {
     memberId = query.member_id.toLowerCase();
@@ -1076,6 +1090,7 @@ export async function listMemberships(
   if (status) params.set("status", status);
   if (memberId) params.set("member_id", memberId);
   if (paymentStatus) params.set("payment_status", paymentStatus);
+  if (sort) params.set("sort", sort);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.after !== undefined) params.set("after", query.after);
   return collectionGet<Membership>("memberships", params);

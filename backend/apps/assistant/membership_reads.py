@@ -136,6 +136,7 @@ def search_memberships(call: ReadCall) -> dict[str, object]:
         status=str(query.get("status", "")),
         member_id=member_id if isinstance(member_id, UUID) else None,
         payment_status=str(query.get("payment_status", "")),
+        sort="",
         limit=int(query["limit"]),
         after=str(query.get("after") or ""),
     )

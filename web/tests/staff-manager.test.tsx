@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   activateStaff,
+  deleteStaff,
   getMembershipRoles,
   getStaff,
   inviteStaff,
@@ -24,6 +25,7 @@ import type { Role, StaffRecord } from "@/types/api";
 
 vi.mock("@/features/operations/client", () => ({
   activateStaff: vi.fn(),
+  deleteStaff: vi.fn(),
   getMembershipRoles: vi.fn(),
   getStaff: vi.fn(),
   inviteStaff: vi.fn(),
@@ -209,6 +211,7 @@ describe("Staff manager", () => {
     );
     vi.mocked(suspendStaff).mockResolvedValue(staff());
     vi.mocked(activateStaff).mockResolvedValue(staff());
+    vi.mocked(deleteStaff).mockResolvedValue({ id: staff().id });
   });
 
   it("shows a loading status and then an empty staff list", async () => {
@@ -452,6 +455,34 @@ describe("Staff manager", () => {
       ).not.toBeInTheDocument(),
     );
     expect(document.body.textContent).not.toContain("cursor.page");
+  });
+
+  it("deletes a staff record that is still only invited", async () => {
+    const invited = staff({
+      membership: {
+        ...staff().membership,
+        status: "INVITED",
+        activated_at: null,
+      },
+    });
+    vi.mocked(listStaff).mockResolvedValue(staffPage([invited]));
+    vi.mocked(getStaff).mockResolvedValue(invited);
+    render(<StaffManager {...manager} />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "View details for Ada Trainer",
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Delete invitation" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Delete Ada Trainer" });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete invitation" }),
+    );
+
+    await waitFor(() => expect(deleteStaff).toHaveBeenCalledWith(invited.id));
+    expect(await screen.findByText("Ada Trainer deleted.")).toBeInTheDocument();
   });
 
   it("saves profile fields and suspends only after a reason", async () => {

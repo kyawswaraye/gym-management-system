@@ -130,7 +130,10 @@ export const operationsEn = {
   "Default commission percent": "Default commission percent",
   "Define the price and membership duration. A code is assigned from the name.":
     "Define the price and membership duration. A code is assigned from the name.",
+  "Delete invitation": "Delete invitation",
+  "Delete member": "Delete member",
   "Delete unattached profile photo": "Delete unattached profile photo",
+  "Delete {name}": "Delete {name}",
   "Directory view": "Directory view",
   "Discard note changes": "Discard note changes",
   "Display location": "Display location",
@@ -257,6 +260,10 @@ export const operationsEn = {
   "Max 1 MB · PNG, JPEG, WebP.": "Max 1 MB · PNG, JPEG, WebP.",
   "Member activity": "Member activity",
   "Member directory": "Member directory",
+  "Showing newest first. Sort by member name.":
+    "Showing newest first. Sort by member name.",
+  "Sorted by member name. Show newest first.":
+    "Sorted by member name. Show newest first.",
   "Member lookup": "Member lookup",
   "Member number prefix": "Member number prefix",
   "Member numbers": "Member numbers",
@@ -475,6 +482,8 @@ export const operationsEn = {
   "THB or MMK. It must match the subscription plan.":
     "THB or MMK. It must match the subscription plan.",
   "The check-in code is not valid.": "The check-in code is not valid.",
+  "The invitation could not be deleted.":
+    "The invitation could not be deleted.",
   "The invitation link stops working, and this person leaves the list.":
     "The invitation link stops working, and this person leaves the list.",
   "The owner list could not be loaded.": "The owner list could not be loaded.",
@@ -519,7 +528,13 @@ export const operationsEn = {
     "Try another name, key, or permission.",
   "Try selecting a different status or expiry range.":
     "Try selecting a different status or expiry range.",
+  "The member could not be deleted.": "The member could not be deleted.",
+  "This removes the person only when they have not accepted the invitation.":
+    "This removes the person only when they have not accepted the invitation.",
+  "This removes the member only when no membership, payment, check-in, or sale exists.":
+    "This removes the member only when no membership, payment, check-in, or sale exists.",
   "Unable to archive member.": "Unable to archive member.",
+  "{name} deleted.": "{name} deleted.",
   "Unable to archive plan.": "Unable to archive plan.",
   "Unable to attach the profile photo.": "Unable to attach the profile photo.",
   "Unable to create member.": "Unable to create member.",
@@ -741,7 +756,10 @@ export const operationsMm = {
   "Default commission percent": "ပုံသေကော်မရှင် ရာခိုင်နှုန်း",
   "Define the price and membership duration. A code is assigned from the name.":
     "ဈေးနှုန်းနှင့် အသင်းဝင်မှုကြာချိန်ကို သတ်မှတ်ပါ။ အမည်မှ ကုဒ်ကို သတ်မှတ်ပါသည်။",
+  "Delete invitation": "ဖိတ်ကြားချက်ကို ဖျက်ရန်",
+  "Delete member": "အဖွဲ့ဝင်ကို ဖျက်ရန်",
   "Delete unattached profile photo": "မတွဲရသေးသည့် ပရိုဖိုင်ဓာတ်ပုံကို ဖျက်ရန်",
+  "Delete {name}": "{name} ကို ဖျက်ရန်",
   "Directory view": "အမည်စာရင်း",
   "Discard note changes": "မှတ်ချက်ပြင်ဆင်မှုများကို ပယ်ဖျက်ရန်",
   "Display location": "ပြသမည့်တည်နေရာ",
@@ -870,6 +888,10 @@ export const operationsMm = {
   "Max 1 MB · PNG, JPEG, WebP.": "အများဆုံး 1 MB · PNG၊ JPEG၊ WebP။",
   "Member activity": "အဖွဲ့ဝင်လှုပ်ရှားမှု",
   "Member directory": "အဖွဲ့ဝင်အမည်စာရင်း",
+  "Showing newest first. Sort by member name.":
+    "နောက်ဆုံးသွင်းထားသည်ကို အရင်ပြထားသည်။ အမည်အလိုက် စီရန်။",
+  "Sorted by member name. Show newest first.":
+    "အမည်အလိုက် စီထားသည်။ နောက်ဆုံးသွင်းထားသည်ကို ပြရန်။",
   "Member lookup": "အဖွဲ့ဝင်ရှာဖွေမှု",
   "Member number prefix": "အဖွဲ့ဝင်နံပါတ်ရှေ့ဆက်",
   "Member numbers": "အဖွဲ့ဝင်နံပါတ်များ",
@@ -1095,6 +1117,7 @@ export const operationsMm = {
   "THB or MMK. It must match the subscription plan.":
     "THB သို့မဟုတ် MMK။ စာရင်းသွင်း အစီအစဉ်နှင့် ကိုက်ညီရပါမည်။",
   "The check-in code is not valid.": "ဝင်ရောက်မှု ကုဒ် မမှန်ကန်ပါ။",
+  "The invitation could not be deleted.": "ဖိတ်ကြားချက်ကို ဖျက်၍မရပါ။",
   "The invitation link stops working, and this person leaves the list.":
     "ဖိတ်ကြားချက် လင့်ခ် အလုပ်မလုပ်တော့ပါ။ ဤသူသည် စာရင်းမှ ထွက်သွားပါသည်။",
   "The owner list could not be loaded.": "ပိုင်ရှင် စာရင်းကို မရယူနိုင်ပါ။",
@@ -1140,7 +1163,13 @@ export const operationsMm = {
     "အခြား အမည်၊ သော့ သို့မဟုတ် ခွင့်ပြုချက်ကို စမ်းကြည့်ပါ။",
   "Try selecting a different status or expiry range.":
     "အခြား အခြေအနေ သို့မဟုတ် သက်တမ်းကုန် အပိုင်းအခြားကို ရွေးကြည့်ပါ။",
+  "The member could not be deleted.": "အဖွဲ့ဝင်ကို ဖျက်၍ မရပါ။",
+  "This removes the person only when they have not accepted the invitation.":
+    "ဖိတ်ကြားချက်ကို မလက်ခံရသေးမှသာ ဤသူကို ဖယ်ပါသည်။",
+  "This removes the member only when no membership, payment, check-in, or sale exists.":
+    "အသင်းဝင်မှု၊ ငွေပေးချေမှု၊ ဝင်ရောက်မှု သို့မဟုတ် အရောင်း မရှိသေးမှသာ ဤအဖွဲ့ဝင်ကို ဖျက်ပါသည်။",
   "Unable to archive member.": "အဖွဲ့ဝင်ကို မှတ်တမ်းသိမ်း၍ မရပါ။",
+  "{name} deleted.": "{name} ကို ဖျက်ပြီးပါပြီ။",
   "Unable to archive plan.": "အစီအစဉ်ကို မှတ်တမ်းသိမ်း၍ မရပါ။",
   "Unable to attach the profile photo.": "ကိုယ်ရေးဓာတ်ပုံကို တွဲထည့်၍ မရပါ။",
   "Unable to create member.": "အဖွဲ့ဝင် ဖန်တီး၍ မရပါ။",

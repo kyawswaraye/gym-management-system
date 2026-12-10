@@ -20,6 +20,7 @@ from django.core import signing
 from django.core.mail import send_mail
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Prefetch, Q, QuerySet
+from django.db.models.deletion import RestrictedError
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -72,6 +73,7 @@ STAFF_LIST_CURSOR_SALT = "staff-list"
 STAFF_LIST_CURSOR_ORDERING = "display_name,id"
 STAFF_LIST_CURSOR_MAX_AGE = 24 * 60 * 60
 _COMMISSION_QUANTUM = Decimal("0.01")
+_UNUSED_STAFF_ERROR = "This staff invitation already has activity and cannot be deleted."
 
 
 def staff_queryset(gym: Gym) -> QuerySet[StaffProfile]:
@@ -655,6 +657,91 @@ def suspend_staff(
         user_agent=user_agent,
         target_status=GymMembership.Status.SUSPENDED,
     )
+
+
+@transaction.atomic
+def delete_invited_staff(
+    *,
+    gym_id: uuid.UUID,
+    staff_id: uuid.UUID,
+    actor: Any,
+    actor_membership_id: uuid.UUID,
+    request_id: str,
+    ip_address: str | None = None,
+    user_agent: str = "",
+) -> uuid.UUID:
+    """Remove a staff profile that is still only an unaccepted invitation."""
+
+    gym = Gym.objects.select_for_update().get(id=gym_id)
+    set_gym_context(gym_id=gym.id)
+    caller = _lock_active_caller(
+        gym_id=gym.id, actor=actor, actor_membership_id=actor_membership_id
+    )
+    if "staff.manage" not in _membership_permission_codes(gym_id=gym.id, membership_id=caller.id):
+        raise PermissionDenied()
+    profile = _lock_manageable_profile(gym_id=gym.id, staff_id=staff_id)
+    membership = profile.gym_membership
+    if membership.is_owner or membership.gym_id != gym.id:
+        raise StaffProfile.DoesNotExist()
+    if (
+        membership.status != GymMembership.Status.INVITED
+        or membership.activated_at is not None
+        or GymMembershipRole.objects.filter(gym_id=gym.id, gym_membership_id=membership.id).exists()
+        or StaffInvitation.objects.filter(
+            gym_id=gym.id,
+            gym_membership_id=membership.id,
+            status=StaffInvitation.Status.ACCEPTED,
+        ).exists()
+    ):
+        raise StaffWorkflowConflict(_UNUSED_STAFF_ERROR)
+    now = timezone.now()
+    pending = StaffInvitation.objects.select_for_update().filter(
+        gym_id=gym.id,
+        gym_membership_id=membership.id,
+        status=StaffInvitation.Status.PENDING,
+    )
+    for invitation in pending:
+        invitation.status = StaffInvitation.Status.REVOKED
+        invitation.revoked_at = now
+        invitation.revoked_by_membership_id = caller.id
+        invitation.revocation_reason = "Removed before acceptance."
+        invitation.save(
+            update_fields=[
+                "status",
+                "revoked_at",
+                "revoked_by_membership_id",
+                "revocation_reason",
+                "updated_at",
+            ]
+        )
+    removed_id = profile.id
+    try:
+        profile.delete()
+    except (RestrictedError, IntegrityError) as exc:
+        raise StaffWorkflowConflict(_UNUSED_STAFF_ERROR) from exc
+    membership.status = GymMembership.Status.REVOKED
+    membership.revoked_at = now
+    membership.authz_version += 1
+    membership.save(update_fields=["status", "revoked_at", "authz_version", "updated_at"])
+    RefreshSession.objects.filter(
+        gym_membership_id=membership.id,
+        revoked_at__isnull=True,
+    ).update(revoked_at=now, revocation_reason="STAFF_INVITATION_REMOVED")
+    write_tenant_audit(
+        gym=gym,
+        actor_user=actor,
+        actor_membership_id=caller.id,
+        action="STAFF_INVITATION_REMOVED",
+        module="staff",
+        target_type="GymMembership",
+        target_id=membership.id,
+        request_id=request_id,
+        old_values={"status": GymMembership.Status.INVITED, "staff_profile_id": str(removed_id)},
+        new_values={"status": membership.status, "staff_profile_id": None},
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return removed_id
 
 
 def _transition_staff_access(

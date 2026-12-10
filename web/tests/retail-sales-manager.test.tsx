@@ -185,6 +185,8 @@ describe("retail sales", () => {
       payment: {
         id: PAYMENT_ID,
         member_id: null,
+        member_name: "",
+        member_number: "",
         membership_id: null,
         pt_sale_id: null,
         original_payment_id: null,
@@ -342,6 +344,8 @@ describe("retail sales", () => {
       original_payment: {
         id: PAYMENT_ID,
         member_id: null,
+        member_name: "",
+        member_number: "",
         membership_id: null,
         pt_sale_id: null,
         original_payment_id: null,
@@ -382,6 +386,8 @@ describe("retail sales", () => {
       reversal_payment: {
         id: "77777777-7777-4777-8777-777777777777",
         member_id: null,
+        member_name: "",
+        member_number: "",
         membership_id: null,
         pt_sale_id: null,
         original_payment_id: PAYMENT_ID,
@@ -622,6 +628,8 @@ describe("retail sales", () => {
       refund_payment: {
         id: "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd",
         member_id: null,
+        member_name: "",
+        member_number: "",
         membership_id: null,
         pt_sale_id: null,
         original_payment_id: PAYMENT_ID,

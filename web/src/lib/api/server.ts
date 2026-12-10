@@ -209,9 +209,11 @@ const MEMBERSHIP_LIST_FILTERS = new Set([
   "status",
   "member_id",
   "payment_status",
+  "sort",
   "limit",
   "after",
 ]);
+const MEMBERSHIP_SORTS = new Set(["recent", "name"]);
 const MEMBERSHIP_LIST_STATUSES = new Set([
   "PENDING",
   "ACTIVE",
@@ -562,6 +564,8 @@ function allowsMembershipListQuery(search: string): boolean {
   ) {
     return false;
   }
+  const sort = values.get("sort");
+  if (sort !== undefined && !MEMBERSHIP_SORTS.has(sort)) return false;
   return (
     allowsLimitValue(values.get("limit")) &&
     allowsCursorValue(values.get("after"))
@@ -1780,6 +1784,13 @@ export function updateTenantStaff(
   staffId: string,
 ): Promise<NextResponse> {
   return authenticatedMutation(request, `/api/v1/staff/${staffId}/`, "PATCH");
+}
+
+export function deleteTenantStaff(
+  request: NextRequest,
+  staffId: string,
+): Promise<NextResponse> {
+  return authenticatedMutation(request, `/api/v1/staff/${staffId}/`, "DELETE");
 }
 
 export function inviteTenantStaff(request: NextRequest): Promise<NextResponse> {

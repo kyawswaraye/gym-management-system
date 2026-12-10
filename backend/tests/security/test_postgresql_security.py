@@ -281,7 +281,7 @@ def test_runtime_retail_return_access_is_insert_only() -> None:
     }
 
 
-def test_runtime_staff_profile_access_excludes_delete() -> None:
+def test_runtime_staff_profile_access_includes_unused_invite_delete() -> None:
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -296,7 +296,7 @@ def test_runtime_staff_profile_access_excludes_delete() -> None:
             """
         )
         privileges = cursor.fetchone()
-    assert privileges == (True, True, True, False, True)
+    assert privileges == (True, True, True, True, True)
 
 
 def test_runtime_has_only_required_provisioning_table_privileges() -> None:

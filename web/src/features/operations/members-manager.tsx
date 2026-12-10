@@ -22,6 +22,7 @@ import {
 } from "@/features/operations/member-profile";
 import {
   ArchiveMemberDialog,
+  DeleteMemberDialog,
   memberArchiveIdentity,
   memberDisplayName,
   RestoreMemberDialog,
@@ -137,12 +138,14 @@ const UNAVAILABLE_MEMBER_NUMBER: MemberNumberPreview = {
 export function MembersManager({
   canArchive = false,
   canCreate,
+  canDelete = false,
   canPreviewMemberNumber = false,
   canRestore = false,
   defaultDate,
 }: {
   canArchive?: boolean;
   canCreate: boolean;
+  canDelete?: boolean;
   canPreviewMemberNumber?: boolean;
   canRestore?: boolean;
   defaultDate: string;
@@ -163,6 +166,9 @@ export function MembersManager({
   const [archiving, setArchiving] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<Member | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Member | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteLock = useRef(false);
   const [showCreate, setShowCreate] = useState(false);
   const [memberNumberPreview, setMemberNumberPreview] =
     useState<MemberNumberPreview>(UNAVAILABLE_MEMBER_NUMBER);
@@ -465,12 +471,37 @@ export function MembersManager({
     }
   }
 
+  async function confirmDelete() {
+    const target = deleteTarget;
+    if (!target || deleteLock.current || deleting || !canDelete) return;
+    deleteLock.current = true;
+    setDeleteTarget(null);
+    setDeleting(true);
+    setError("");
+    setErrorScope(null);
+    try {
+      await operationMutation<{ id: string }>(
+        `members/${target.id}/`,
+        {},
+        "DELETE",
+      );
+      setMembers((current) => current.filter((row) => row.id !== target.id));
+      setNotice(tx("{name} deleted.", { name: memberDisplayName(target) }));
+    } catch (caught) {
+      setError(errorText(caught, tx("The member could not be deleted.")));
+      setErrorScope("action");
+    } finally {
+      deleteLock.current = false;
+      setDeleting(false);
+    }
+  }
+
   const showingArchived = status === "ARCHIVED";
   const archivedDirectoryEmpty =
     showingArchived && !search && !joinedFrom && !joinedTo && !ptClient;
-  const showActions = canArchive || canRestore;
+  const showActions = canArchive || canRestore || canDelete;
   const tableColumns = showActions ? 5 : 4;
-  const commandPending = archiving || restoring;
+  const commandPending = archiving || restoring || deleting;
 
   return (
     <div className="grid gap-5">
@@ -860,6 +891,33 @@ export function MembersManager({
                             {tx("Archive")}{" "}
                           </button>
                         ) : null}
+                        {canDelete ? (
+                          <button
+                            aria-label={tx("Delete {name}", { name })}
+                            className="button button-delete button-sm"
+                            disabled={
+                              commandPending ||
+                              archiveTarget !== null ||
+                              restoreTarget !== null ||
+                              deleteTarget !== null
+                            }
+                            onClick={() => {
+                              if (
+                                deleteLock.current ||
+                                commandPending ||
+                                archiveTarget ||
+                                restoreTarget ||
+                                deleteTarget
+                              ) {
+                                return;
+                              }
+                              setDeleteTarget(member);
+                            }}
+                            type="button"
+                          >
+                            {tx("Delete member")}
+                          </button>
+                        ) : null}
                         {archived && canRestore ? (
                           <button
                             aria-label={tx("Restore {name}", { name })}
@@ -938,6 +996,13 @@ export function MembersManager({
           identity={memberArchiveIdentity(archiveTarget)}
           onCancel={() => setArchiveTarget(null)}
           onConfirm={() => void confirmArchive()}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <DeleteMemberDialog
+          identity={memberArchiveIdentity(deleteTarget)}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => void confirmDelete()}
         />
       ) : null}
       {restoreTarget ? (

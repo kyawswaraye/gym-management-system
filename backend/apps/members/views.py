@@ -35,6 +35,7 @@ from apps.members.serializers import (
     CheckInSerializer,
     MemberArchiveSerializer,
     MemberCreateSerializer,
+    MemberDeleteEnvelopeSerializer,
     MemberEnvelopeSerializer,
     MemberListEnvelopeSerializer,
     MemberListQuerySerializer,
@@ -71,6 +72,7 @@ from apps.members.services import (
     create_member,
     create_membership,
     create_plan,
+    delete_member,
     gym_today,
     member_summary,
     page_member_payments,
@@ -203,6 +205,8 @@ class MemberDetailView(MemberFeatureAPIView):
     def get_permissions(self):
         if self.request.method == "PATCH":
             self.required_permission = "members.update"
+        elif self.request.method == "DELETE":
+            self.required_permission = "members.archive"
         return super().get_permissions()
 
     def get_object(self) -> Member:
@@ -256,6 +260,29 @@ class MemberDetailView(MemberFeatureAPIView):
             changes=dict(serializer.validated_data),
         )
         return success_response(MemberSerializer(member).data, message="Member updated")
+
+    @extend_schema(
+        operation_id="members_delete",
+        request=None,
+        responses={
+            200: MemberDeleteEnvelopeSerializer,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, id: UUID) -> Response:
+        address = request.META.get("REMOTE_ADDR")
+        removed_id = delete_member(
+            gym=request.gym,
+            actor=request.gym_membership,
+            member_id=id,
+            request_id=str(getattr(request, "request_id", "") or "req_unknown"),
+            ip_address=str(address) if address else None,
+            user_agent=str(request.META.get("HTTP_USER_AGENT", "")),
+        )
+        return success_response({"id": str(removed_id)}, message="Member deleted")
 
 
 class MemberArchiveView(MemberFeatureAPIView):
@@ -556,6 +583,7 @@ class MembershipListCreateView(MembershipFeatureAPIView):
             status=str(filters.get("status", "")),
             member_id=member_id,
             payment_status=str(filters.get("payment_status", "")),
+            sort=str(filters.get("sort", "")),
             limit=int(filters["limit"]),
             after=str(filters.get("after", "")),
         )

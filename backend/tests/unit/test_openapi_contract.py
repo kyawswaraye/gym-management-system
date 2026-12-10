@@ -916,7 +916,7 @@ def test_openapi_documents_memberships() -> None:
     assert "gym_id" not in membership
     assert "revenue_source" not in membership
     assert "paid_amount" not in membership
-    assert set(query) == {"after", "limit", "member_id", "payment_status", "status"}
+    assert set(query) == {"after", "limit", "member_id", "payment_status", "sort", "status"}
     assert query["limit"]["schema"]["default"] == 25
     assert query["limit"]["schema"]["maximum"] == 100
     assert set(expiry_query) == {"after", "bucket", "limit"}

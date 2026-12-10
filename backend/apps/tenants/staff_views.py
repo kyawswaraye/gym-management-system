@@ -19,6 +19,7 @@ from apps.common.api.schema import ErrorEnvelopeSerializer
 from apps.tenants.models import Gym, GymMembership, StaffProfile
 from apps.tenants.staff_serializers import (
     StaffAcceptInputSerializer,
+    StaffDeleteEnvelopeSerializer,
     StaffEnvelopeSerializer,
     StaffInvitationEnvelopeSerializer,
     StaffInviteInputSerializer,
@@ -31,6 +32,7 @@ from apps.tenants.staff_serializers import (
 from apps.tenants.staff_services import (
     accept_staff_invitation,
     activate_staff,
+    delete_invited_staff,
     invite_staff,
     page_staff_profiles,
     staff_profile_data,
@@ -242,7 +244,7 @@ class StaffDetailView(APIView):
 
     def get_permissions(self) -> list[BasePermission]:
         self.required_permission = (
-            "staff.manage" if self.request.method == "PATCH" else "staff.view"
+            "staff.manage" if self.request.method in {"PATCH", "DELETE"} else "staff.view"
         )
         return [permission() for permission in self.permission_classes]
 
@@ -291,6 +293,33 @@ class StaffDetailView(APIView):
         except StaffProfile.DoesNotExist as exc:
             raise Http404 from exc
         return success_response(staff_profile_data(updated), message="Staff profile updated")
+
+    @extend_schema(
+        operation_id="staff_delete",
+        request=None,
+        responses={
+            200: StaffDeleteEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+            409: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, id: uuid.UUID) -> Response:
+        gym, membership = _staff_actor(request)
+        profile = _load_staff(gym, id)
+        self.check_object_permissions(request, profile)
+        try:
+            removed_id = delete_invited_staff(
+                gym_id=gym.id,
+                staff_id=profile.id,
+                actor=request.user,
+                actor_membership_id=membership.id,
+                **_request_context(request),
+            )
+        except StaffProfile.DoesNotExist as exc:
+            raise Http404 from exc
+        return success_response({"id": str(removed_id)}, message="Staff invitation removed")
 
 
 class StaffLifecycleView(APIView):

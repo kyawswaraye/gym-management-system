@@ -285,6 +285,15 @@ class MemberEnvelopeSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
+class MemberDeleteSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+
+
+class MemberDeleteEnvelopeSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    data = MemberDeleteSerializer()
+
+
 class MemberListEnvelopeSerializer(serializers.Serializer):
     success = serializers.BooleanField(default=True)
     data = MemberSerializer(many=True)
@@ -502,6 +511,7 @@ class MembershipListQuerySerializer(StrictSerializer):
     payment_status = serializers.ChoiceField(
         choices=Membership.PaymentStatus.choices, required=False
     )
+    sort = serializers.ChoiceField(choices=("recent", "name"), required=False)
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, allow_blank=False, max_length=2048)
 

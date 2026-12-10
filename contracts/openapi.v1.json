@@ -12034,6 +12034,80 @@
                         "description": ""
                     }
                 }
+            },
+            "delete": {
+                "operationId": "members_delete",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "members"
+                ],
+                "security": [
+                    {
+                        "staffBearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MemberDeleteEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v1/members/{id}/archive/": {
@@ -12904,6 +12978,19 @@
                             "minLength": 1
                         },
                         "description": "* `UNPAID` - Unpaid\n* `PARTIAL` - Partial\n* `PAID` - Paid\n* `PARTIALLY_REFUNDED` - Partially Refunded\n* `REFUNDED` - Refunded"
+                    },
+                    {
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "enum": [
+                                "recent",
+                                "name"
+                            ],
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "description": "* `recent` - recent\n* `name` - name"
                     },
                     {
                         "in": "query",
@@ -23723,6 +23810,80 @@
                         "description": ""
                     }
                 }
+            },
+            "delete": {
+                "operationId": "staff_delete",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "staff"
+                ],
+                "security": [
+                    {
+                        "staffBearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffDeleteEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
             }
         },
         "/api/v1/staff/{id}/activate/": {
@@ -31863,6 +32024,33 @@
                     "join_date"
                 ]
             },
+            "MemberDelete": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "MemberDeleteEnvelope": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/MemberDelete"
+                    }
+                },
+                "required": [
+                    "data",
+                    "success"
+                ]
+            },
             "MemberDevice": {
                 "type": "object",
                 "properties": {
@@ -36645,6 +36833,14 @@
                         "format": "uuid",
                         "nullable": true
                     },
+                    "member_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "member_number": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "membership_id": {
                         "type": "string",
                         "format": "uuid",
@@ -36818,6 +37014,8 @@
                     "entry_type",
                     "id",
                     "member_id",
+                    "member_name",
+                    "member_number",
                     "membership_id",
                     "method",
                     "original_payment_id",
@@ -40706,6 +40904,33 @@
                     "invitation_token",
                     "password",
                     "password_confirmation"
+                ]
+            },
+            "StaffDelete": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "StaffDeleteEnvelope": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/StaffDelete"
+                    }
+                },
+                "required": [
+                    "data",
+                    "success"
                 ]
             },
             "StaffEnvelope": {

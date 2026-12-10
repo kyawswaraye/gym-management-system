@@ -170,6 +170,8 @@ class DailySalesQuerySerializer(StrictSerializer):
 class PaymentSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     member_id = serializers.UUIDField(allow_null=True)
+    member_name = serializers.SerializerMethodField()
+    member_number = serializers.SerializerMethodField()
     membership_id = serializers.UUIDField(allow_null=True)
     original_payment_id = serializers.UUIDField(allow_null=True)
     reversal_payment_id = serializers.UUIDField(allow_null=True)
@@ -206,6 +208,18 @@ class PaymentSerializer(serializers.Serializer):
     updated_by_membership_id = serializers.UUIDField()
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
+
+    def get_member_name(self, payment: Payment) -> str:
+        member = getattr(payment, "member", None)
+        if member is None:
+            return ""
+        return str(member.display_name)
+
+    def get_member_number(self, payment: Payment) -> str:
+        member = getattr(payment, "member", None)
+        if member is None:
+            return ""
+        return str(member.member_number)
 
 
 class ReceiptSerializer(serializers.Serializer):

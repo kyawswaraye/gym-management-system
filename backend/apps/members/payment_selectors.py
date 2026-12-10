@@ -33,7 +33,7 @@ _METHODS = (
 
 
 def get_payment(*, gym_id: UUID, payment_id: UUID) -> Payment:
-    payment = Payment.objects.filter(gym_id=gym_id, id=payment_id).first()
+    payment = Payment.objects.select_related("member").filter(gym_id=gym_id, id=payment_id).first()
     if payment is None:
         raise Http404
     return payment
@@ -71,7 +71,7 @@ def page_payments(
         "limit": str(limit),
         "ordering": "received_at DESC, id DESC",
     }
-    queryset = Payment.objects.filter(gym_id=gym_id)
+    queryset = Payment.objects.select_related("member").filter(gym_id=gym_id)
     if status:
         queryset = queryset.filter(status=status)
     if member_id is not None:

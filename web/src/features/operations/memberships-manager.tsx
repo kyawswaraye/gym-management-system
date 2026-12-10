@@ -69,10 +69,13 @@ const EXPIRY_LABELS: Record<ExpiryBucket, string> = {
   within_30_days: "Within 30 days",
 };
 
+type MembershipSort = "recent" | "name";
+
 type MembershipFilters = {
   listMode: ListMode;
   status: "" | MembershipStatus;
   paymentStatus: "" | PaymentStatus;
+  sort: MembershipSort;
 };
 
 function isMembershipStatus(value: string): value is MembershipStatus {
@@ -308,7 +311,7 @@ function requestMembershipPage(
     if (after) query.after = after;
     return listMembershipExpiry(query);
   }
-  const query: MembershipListQuery = { limit: PAGE_LIMIT };
+  const query: MembershipListQuery = { limit: PAGE_LIMIT, sort: filters.sort };
   if (filters.status) query.status = filters.status;
   if (filters.paymentStatus) query.payment_status = filters.paymentStatus;
   if (after) query.after = after;
@@ -362,6 +365,7 @@ export function MembershipsManager({
   const [listMode, setListMode] = useState<ListMode>("all");
   const [status, setStatus] = useState<"" | MembershipStatus>("");
   const [paymentStatus, setPaymentStatus] = useState<"" | PaymentStatus>("");
+  const [sort, setSort] = useState<MembershipSort>("recent");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const requestVersion = useRef(0);
   const appliedCursors = useRef(new Set<string>());
@@ -379,7 +383,7 @@ export function MembershipsManager({
   const newPlanTitleId = useId();
   const startMembershipTitleId = useId();
   const canManagePlans = canCreate || canUpdate;
-  const filters = { listMode, status, paymentStatus };
+  const filters = { listMode, status, paymentStatus, sort };
   const membershipActionsLocked = pending || membershipBusyId !== null;
 
   function publishPage(
@@ -475,7 +479,7 @@ export function MembershipsManager({
 
   useEffect(() => {
     const version = ++requestVersion.current;
-    const currentFilters = { listMode, status, paymentStatus };
+    const currentFilters = { listMode, status, paymentStatus, sort };
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
@@ -506,7 +510,7 @@ export function MembershipsManager({
       requestVersion.current += 1;
       listEpoch.current += 1;
     };
-  }, [listMode, paymentStatus, status, tx]);
+  }, [listMode, paymentStatus, sort, status, tx]);
 
   useEffect(() => {
     if (showMembershipForm) {
@@ -1302,8 +1306,28 @@ export function MembershipsManager({
             <thead>
               <tr>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Member")}{" "}
+                  <button
+                    aria-pressed={sort === "name"}
+                    className="inline-flex items-center gap-1 font-semibold text-slate-700"
+                    disabled={listMode !== "all"}
+                    onClick={() => {
+                      setSort((current) =>
+                        current === "name" ? "recent" : "name",
+                      );
+                      resetMembershipPage();
+                    }}
+                    type="button"
+                  >
+                    {tx("Member")}
+                    <span aria-hidden="true">
+                      {sort === "name" ? "↑" : "↓"}
+                    </span>
+                    <span className="sr-only">
+                      {sort === "name"
+                        ? tx("Sorted by member name. Show newest first.")
+                        : tx("Showing newest first. Sort by member name.")}
+                    </span>
+                  </button>
                 </th>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
                   {" "}

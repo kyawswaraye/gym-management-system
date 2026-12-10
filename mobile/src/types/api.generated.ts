@@ -1804,7 +1804,7 @@ export interface paths {
     get: operations["members_retrieve"];
     put?: never;
     post?: never;
-    delete?: never;
+    delete: operations["members_delete"];
     options?: never;
     head?: never;
     patch: operations["members_update"];
@@ -3420,7 +3420,7 @@ export interface paths {
     get: operations["staff_retrieve"];
     put?: never;
     post?: never;
-    delete?: never;
+    delete: operations["staff_delete"];
     options?: never;
     head?: never;
     patch: operations["staff_update"];
@@ -5550,6 +5550,14 @@ export interface components {
       /** Format: uuid */
       profile_photo_asset_id?: string | null;
     };
+    MemberDelete: {
+      /** Format: uuid */
+      id: string;
+    };
+    MemberDeleteEnvelope: {
+      success: boolean;
+      data: components["schemas"]["MemberDelete"];
+    };
     MemberDevice: {
       /** Format: uuid */
       id: string;
@@ -6973,6 +6981,8 @@ export interface components {
       id: string;
       /** Format: uuid */
       member_id: string | null;
+      readonly member_name: string;
+      readonly member_number: string;
       /** Format: uuid */
       membership_id: string | null;
       /** Format: uuid */
@@ -8117,6 +8127,14 @@ export interface components {
       last_name?: string;
       phone?: string;
       display_name?: string;
+    };
+    StaffDelete: {
+      /** Format: uuid */
+      id: string;
+    };
+    StaffDeleteEnvelope: {
+      success: boolean;
+      data: components["schemas"]["StaffDelete"];
     };
     StaffEnvelope: {
       /** @default true */
@@ -16392,6 +16410,59 @@ export interface operations {
       };
     };
   };
+  members_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MemberDeleteEnvelope"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
   members_update: {
     parameters: {
       query?: never;
@@ -17013,6 +17084,11 @@ export interface operations {
          */
         payment_status?:
           "UNPAID" | "PARTIAL" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
+        /**
+         * @description * `recent` - recent
+         *     * `name` - name
+         */
+        sort?: "recent" | "name";
         /**
          * @description * `PENDING` - Pending
          *     * `ACTIVE` - Active
@@ -23793,6 +23869,59 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  staff_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaffDeleteEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      409: {
         headers: {
           [name: string]: unknown;
         };

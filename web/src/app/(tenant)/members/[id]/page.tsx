@@ -30,6 +30,7 @@ export default async function MemberDetailPage({
       />
       <MemberDetail
         canArchive={session.permissions.includes("members.archive")}
+        canDelete={Boolean(session.gym_membership?.is_owner)}
         canRestore={session.permissions.includes("members.restore")}
         canUpdate={session.permissions.includes("members.update")}
         canViewCheckIns={canOpenCheckIns(session)}

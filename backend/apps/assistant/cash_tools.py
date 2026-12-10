@@ -1,7 +1,7 @@
 """Cash-session commands through the existing finance runner.
 
 Handlers do not call ``run_idempotent``. The executor does, outside the
-assistant transaction. Open checks the gym business date before that claim.
+assistant transaction. Open accepts the business date on the command.
 Adjustment checks the session currency, business date, and owner rule before
 the claim. The finance body is the view body, with money as ``money_text``.
 """
@@ -34,7 +34,6 @@ from apps.cashbook.serializers import (
     money_text,
 )
 from apps.cashbook.services import (
-    assert_current_business_date,
     assert_owner_may_adjust,
     open_cash_session,
     reconcile_cash_session,
@@ -244,11 +243,7 @@ def _required_uuid(value: object) -> UUID:
 
 
 def _preclaim_open(request: Request, command: Mapping[str, object]) -> None:
-    gym, _actor = _session(request)
-    business_date = date.fromisoformat(str(command["business_date"]))
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        assert_current_business_date(gym=gym, business_date=business_date)
+    del request, command
 
 
 def _preclaim_adjust(request: Request, command: Mapping[str, object]) -> None:

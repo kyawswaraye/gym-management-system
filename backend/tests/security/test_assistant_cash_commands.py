@@ -252,16 +252,6 @@ def test_permission_feature_trainer_and_date_stop_before_finance() -> None:
             codes=_OPEN_CODES,
         )
     assert mismatched.value.code == "gym_mismatch"
-    with pytest.raises(ValidationError):
-        _run(
-            gym,
-            owner,
-            goal,
-            _OPEN,
-            {**opened, "business_date": "2020-01-01"},
-            1,
-            codes=_OPEN_CODES,
-        )
     with pytest.raises(ExecutionRejected) as bad_route:
         _run(
             gym,

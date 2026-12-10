@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 
 import {
+  deleteTenantStaff,
   getTenantStaff,
   normalizeStaffId,
   unknownStaffResponse,
@@ -23,4 +24,10 @@ export async function PATCH(request: NextRequest, context: Context) {
   const id = await staffId(context);
   if (!id) return unknownStaffResponse(request);
   return updateTenantStaff(request, id);
+}
+
+export async function DELETE(request: NextRequest, context: Context) {
+  const id = await staffId(context);
+  if (!id) return unknownStaffResponse(request);
+  return deleteTenantStaff(request, id);
 }

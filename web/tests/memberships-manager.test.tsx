@@ -224,7 +224,10 @@ describe("Memberships manager", () => {
     expect(screen.getByText("ACTIVE / UNPAID")).toBeInTheDocument();
     expect(screen.queryByText("ada lovelace")).not.toBeInTheDocument();
     expect(listMembers).not.toHaveBeenCalled();
-    expect(listMemberships).toHaveBeenCalledWith({ limit: 25 });
+    expect(listMemberships).toHaveBeenCalledWith({
+      limit: 25,
+      sort: "recent",
+    });
     expect(listMembershipPlans).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText("Search members"), {
@@ -270,6 +273,7 @@ describe("Memberships manager", () => {
     );
     expect(vi.mocked(listMemberships).mock.calls.at(-1)?.[0]).toEqual({
       limit: 25,
+      sort: "recent",
     });
   });
 
@@ -565,6 +569,29 @@ describe("Memberships manager", () => {
         limit: 25,
         status: "ACTIVE",
         payment_status: "UNPAID",
+        sort: "recent",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Showing newest first/ }),
+    );
+    await waitFor(() =>
+      expect(listMemberships).toHaveBeenLastCalledWith({
+        limit: 25,
+        status: "ACTIVE",
+        payment_status: "UNPAID",
+        sort: "name",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Sorted by member name/ }),
+    );
+    await waitFor(() =>
+      expect(listMemberships).toHaveBeenLastCalledWith({
+        limit: 25,
+        status: "ACTIVE",
+        payment_status: "UNPAID",
+        sort: "recent",
       }),
     );
     expect(screen.queryByText("Annual")).not.toBeInTheDocument();

@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
   activateStaff,
+  deleteStaff,
   getMembershipRoles,
   getStaff,
   inviteStaff,
@@ -717,6 +718,7 @@ export function StaffManager({
     action: LifecycleAction;
   } | null>(null);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<StaffRecord | null>(null);
 
   useEffect(() => {
     const requestId = ++listRequest.current;
@@ -1038,6 +1040,31 @@ export function StaffManager({
     } catch (failure) {
       const state = failureState(failure, "Unable to update staff access.");
       setLifecycleError(state.fields.reason ?? state.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    setPending(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      await deleteStaff(removing.id);
+      setSuccess(tx("{name} deleted.", { name: removing.display_name }));
+      setRemoving(null);
+      setSelected(null);
+      setEditingProfile(false);
+      setEditingRoles(false);
+      await reload();
+    } catch (failure) {
+      const state = failureState(
+        failure,
+        "The invitation could not be deleted.",
+      );
+      setError(state.message);
+      setRemoving(null);
     } finally {
       setPending(false);
     }
@@ -1411,6 +1438,22 @@ export function StaffManager({
                     >
                       {" "}
                       {tx("Suspend access")}{" "}
+                    </button>
+                  ) : null}
+                  {allowMutations &&
+                  !locked &&
+                  selected.membership.status === "INVITED" ? (
+                    <button
+                      className="button button-delete"
+                      disabled={pending}
+                      onClick={() => {
+                        setError(null);
+                        setRemoving(selected);
+                      }}
+                      type="button"
+                    >
+                      {" "}
+                      {tx("Delete invitation")}{" "}
                     </button>
                   ) : null}
                   {allowMutations &&
@@ -1878,6 +1921,64 @@ export function StaffManager({
               </div>
             ) : null}
           </form>
+        </div>
+      ) : null}
+
+      {removing ? (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !pending)
+              setRemoving(null);
+          }}
+          role="presentation"
+        >
+          <section
+            aria-labelledby="delete-invitation-title"
+            aria-modal="true"
+            className="w-full max-w-md overflow-hidden"
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !pending) setRemoving(null);
+            }}
+            role="dialog"
+          >
+            <div className="border-b border-slate-200 px-5 py-4">
+              <p className="text-xs font-bold tracking-[0.16em] text-red-600 uppercase">
+                {tx("Delete invitation")}
+              </p>
+              <h2
+                className="mt-1 text-xl font-black tracking-tight text-slate-900"
+                id="delete-invitation-title"
+              >
+                {tx("Delete {name}", { name: removing.display_name })}
+              </h2>
+            </div>
+            <div className="p-5">
+              <p className="text-sm leading-6 text-slate-600">
+                {tx(
+                  "This removes the person only when they have not accepted the invitation.",
+                )}
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  className="button button-cancel"
+                  disabled={pending}
+                  onClick={() => setRemoving(null)}
+                  type="button"
+                >
+                  {tx("Cancel")}
+                </button>
+                <button
+                  className="button button-delete"
+                  disabled={pending}
+                  onClick={() => void confirmRemove()}
+                  type="button"
+                >
+                  {tx("Delete invitation")}
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       ) : null}
 

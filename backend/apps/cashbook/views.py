@@ -39,7 +39,6 @@ from apps.cashbook.serializers import (
     transaction_payload,
 )
 from apps.cashbook.services import (
-    assert_current_business_date,
     assert_owner_may_adjust,
     audit_context,
     command_route,
@@ -192,9 +191,6 @@ class OpenCashSessionView(CashCommandView):
         serializer.is_valid(raise_exception=True)
         payload = serializer.validated_data
         key = require_idempotency_key(request.headers.get("Idempotency-Key"))
-        with transaction.atomic():
-            set_gym_context(gym_id=request.gym.id)
-            assert_current_business_date(gym=request.gym, business_date=payload["business_date"])
         body = {
             "register_code": payload["register_code"],
             "business_date": payload["business_date"].isoformat(),
