@@ -23,8 +23,8 @@ class RetailSale(TenantModel):
 
     ``created_with_reception_scope`` and ``submitted_with_reception_scope``
     snapshot the protected Reception assignment at create and submit. Cash
-    approval must use that membership's own open till. A posted sale can be
-    voided once. The correction names its own business date and, for cash,
+    approval can use any open session for that date and currency. A posted
+    sale can be voided once. The correction names its own business date and, for cash,
     an open destination session.
     """
 

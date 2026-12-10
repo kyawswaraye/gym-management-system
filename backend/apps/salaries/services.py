@@ -287,7 +287,6 @@ def approve_period(
                     ]
                 }
             )
-        _assert_period_till(period=period, session=session)
     expenses: list[Expense] = []
     movements: list[CashTransaction] = []
     posted_lines: list[tuple[StaffSalaryLine, Expense, UUID | None]] = []
@@ -652,24 +651,6 @@ def _holds_reception(*, gym_id: UUID, membership_id: UUID) -> bool:
         membership_id=membership_id,
         role_key="RECEPTIONIST",
     )
-
-
-def _assert_period_till(*, period: SalaryPeriod, session: CashSession) -> None:
-    scoped = (
-        (period.created_with_reception_scope, period.created_by_membership_id),
-        (period.submitted_with_reception_scope, period.submitted_by_membership_id),
-    )
-    for required, membership_id in scoped:
-        if not required or membership_id is None:
-            continue
-        if session.opened_by_membership_id != membership_id:
-            raise ValidationError(
-                {
-                    "cash_sessions": [
-                        "The cash session must be opened by the responsible receptionist."
-                    ]
-                }
-            )
 
 
 def _correction_date(*, gym: Gym, original_date: date, requested: date | None) -> date:

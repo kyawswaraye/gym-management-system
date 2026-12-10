@@ -26,8 +26,8 @@ compare those snapshots with the current active product and fail when they
 differ. They do not rewrite the submitted totals.
 
 ``mutate()`` reloads the actor, the finance entitlement, and the live
-permission before it locks or writes. Reception-origin cash uses the
-originating Reception membership's own open till.
+permission before it locks or writes. Cash uses any open session for that
+date and currency.
 """
 
 from __future__ import annotations
@@ -256,8 +256,6 @@ def approve_sale(
         ip_address=ip_address,
         user_agent=user_agent,
     )
-    if movement is not None:
-        _assert_sale_till(sale=sale, session=movement.cash_session)
     now = timezone.now()
     sale.status = RetailSale.Status.POSTED
     sale.approved_at = now
@@ -1051,24 +1049,6 @@ def _holds_reception(*, gym_id: UUID, membership_id: UUID) -> bool:
         membership_id=membership_id,
         role_key="RECEPTIONIST",
     )
-
-
-def _assert_sale_till(*, sale: RetailSale, session: CashSession) -> None:
-    scoped = (
-        (sale.created_with_reception_scope, sale.created_by_membership_id),
-        (sale.submitted_with_reception_scope, sale.submitted_by_membership_id),
-    )
-    for required, membership_id in scoped:
-        if not required or membership_id is None:
-            continue
-        if session.opened_by_membership_id != membership_id:
-            raise ValidationError(
-                {
-                    "cash_session_id": [
-                        "The cash session must be opened by the responsible receptionist."
-                    ]
-                }
-            )
 
 
 def _return_guard_conflict(exc: DatabaseError) -> bool:

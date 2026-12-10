@@ -318,7 +318,6 @@ def approve_expense(
             reason="",
             reversal_of_id=None,
         )
-        _assert_reception_till(expense=expense, session=movement.cash_session)
     elif cash_session_id is not None:
         raise ValidationError({"cash_session_id": ["Only a cash expense can use a cash session."]})
     now = timezone.now()
@@ -430,7 +429,6 @@ def post_staff_salary_expense(
             reason="",
             reversal_of_id=None,
         )
-        _assert_reception_till(expense=expense, session=movement.cash_session)
     posted_at = timezone.now()
     expense.status = Expense.Status.POSTED
     expense.approved_at = posted_at
@@ -545,7 +543,6 @@ def post_pt_commission_expense(
             reason="",
             reversal_of_id=None,
         )
-        _assert_reception_till(expense=expense, session=movement.cash_session)
     posted_at = timezone.now()
     expense.status = Expense.Status.POSTED
     expense.approved_at = posted_at
@@ -1114,24 +1111,6 @@ def _holds_reception(*, gym_id: UUID, membership_id: UUID) -> bool:
         membership_id=membership_id,
         role_key="RECEPTIONIST",
     )
-
-
-def _assert_reception_till(*, expense: Expense, session: CashSession) -> None:
-    scoped = (
-        (expense.created_with_reception_scope, expense.created_by_membership_id),
-        (expense.submitted_with_reception_scope, expense.submitted_by_membership_id),
-    )
-    for required, membership_id in scoped:
-        if not required or membership_id is None:
-            continue
-        if session.opened_by_membership_id != membership_id:
-            raise ValidationError(
-                {
-                    "cash_session_id": [
-                        "The cash session must be opened by the responsible receptionist."
-                    ]
-                }
-            )
 
 
 def _sources(

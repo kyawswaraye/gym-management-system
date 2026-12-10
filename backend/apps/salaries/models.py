@@ -10,9 +10,9 @@ class SalaryPeriod(TenantModel):
     """One gym-local pay period. Business fields freeze at submission.
 
     ``created_with_reception_scope`` and ``submitted_with_reception_scope``
-    snapshot the protected Reception assignment at create and submit. They stay
-    immutable so a later role change cannot move a cash posting onto another
-    till. A posted period can be voided once. The correction names its own
+    snapshot the protected Reception assignment at create and submit. Cash
+    approval can use any open session for that date and currency. A posted
+    period can be voided once. The correction names its own
     business date and, for cash, an open destination session.
     """
 

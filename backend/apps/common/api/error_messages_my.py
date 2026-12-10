@@ -219,7 +219,6 @@ MESSAGES: dict[str, str] = {
     "The business date cannot be before the original business date.": "လုပ်ငန်းရက်သည် မူလလုပ်ငန်းရက်ထက် စောမရ။",
     "The calendar range is at most 42 days.": "ပြက္ခဒိန်ကာလသည် ရက် ၄၂ ထက် မပိုရ။",
     "The caller cannot assign the requested roles.": "တောင်းဆိုသူသည် တောင်းဆိုထားသော အခန်းကဏ္ဍများကို ပေးအပ်၍မရပါ။",
-    "The cash session must be opened by the responsible receptionist.": "ငွေသားစာရင်းကာလကို တာဝန်ရှိ ကြိုဆိုရေးဝန်ထမ်းက ဖွင့်ထားရမည်။",
     "The check-in cannot change from its current state.": "ဝင်ရောက်မှတ်တမ်းသည် လက်ရှိအခြေအနေမှ ပြောင်း၍မရပါ။",
     "The check-in challenge could not be issued.": "ဝင်ရောက်စိန်ခေါ်မှုကို ထုတ်၍မရပါ။",
     "The check-in code is not valid.": "ဝင်ရောက်ကုဒ် မမှန်ကန်ပါ။",

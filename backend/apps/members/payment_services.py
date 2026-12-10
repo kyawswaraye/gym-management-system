@@ -227,7 +227,6 @@ def approve_payment(
             reason="",
             reversal_of_id=None,
         )
-        _assert_reception_till(payment=payment, session=movement.cash_session)
     elif cash_session_id is not None:
         raise ValidationError({"cash_session_id": ["Only a cash payment can use a cash session."]})
     number, sequence_value, sequence_year = _allocate_receipt_number(
@@ -483,24 +482,6 @@ def _holds_reception(*, gym_id: UUID, membership_id: UUID) -> bool:
         membership_id=membership_id,
         role_key="RECEPTIONIST",
     )
-
-
-def _assert_reception_till(*, payment: Payment, session: CashSession) -> None:
-    scoped = (
-        (payment.created_with_reception_scope, payment.created_by_membership_id),
-        (payment.submitted_with_reception_scope, payment.submitted_by_membership_id),
-    )
-    for required, membership_id in scoped:
-        if not required or membership_id is None:
-            continue
-        if session.opened_by_membership_id != membership_id:
-            raise ValidationError(
-                {
-                    "cash_session_id": [
-                        "The cash session must be opened by the responsible receptionist."
-                    ]
-                }
-            )
 
 
 def _allocate_receipt_number(
@@ -826,7 +807,6 @@ def _post_pending_charge(
             reason="",
             reversal_of_id=None,
         )
-        _assert_reception_till(payment=payment, session=movement.cash_session)
     elif cash_session_id is not None:
         raise ValidationError({"cash_session_id": ["Only a cash payment can use a cash session."]})
     number, sequence_value, sequence_year = _allocate_receipt_number(
@@ -1570,8 +1550,7 @@ def reverse_pt_sale_payment(
 
     Public payment void and refund still reject a sale-owned payment. The
     reversal does not copy ``pt_sale_id``; the original charge keeps that link
-    and points at the reversal. A cash original uses the supplied open session,
-    including the reception till that created or submitted the charge.
+    and points at the reversal. A cash original uses the supplied open session.
     """
 
     if (
@@ -1600,7 +1579,6 @@ def reverse_pt_sale_payment(
                     ]
                 }
             )
-        _assert_reception_till(payment=original, session=session)
     return _reverse_locked_posted_charge(
         gym=gym,
         actor=actor,
