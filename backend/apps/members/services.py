@@ -806,7 +806,6 @@ def annotate_member_deletable(queryset: QuerySet[Member]) -> QuerySet[Member]:
         PTSale,
         TrainerAssignment,
     )
-    from apps.users.models import RefreshSession
 
     member_id = OuterRef("pk")
     gym_id = OuterRef("gym_id")
@@ -823,7 +822,6 @@ def annotate_member_deletable(queryset: QuerySet[Member]) -> QuerySet[Member]:
         Exists(ClassBooking.objects.filter(gym_id=gym_id, member_id=member_id)),
         Exists(Notification.objects.filter(gym_id=gym_id, recipient_member_id=member_id)),
         Exists(FileAsset.objects.filter(gym_id=gym_id, uploaded_by_member_id=member_id)),
-        Exists(RefreshSession.objects.filter(selected_gym_id=gym_id, member_id=member_id)),
     )
     recorded: Any = checks[0]
     for check in checks[1:]:

@@ -9,8 +9,8 @@ the name/id keyset. An anchored prefix comparison is not the published search.
 The same statement carries a correlated active-assignment badge subquery. That
 probe may use the assignment badge index, the active-range exclusion index, or
 the assignment actor index, and it does not replace the member name index.
-The deletable check looks up a member login session through
-``refresh_member_ctx_idx`` on ``(selected_gym, member_id)``.
+A linked login is already on the member row, so this list does not read
+``users_refresh_session``. Deletion still refuses a leftover session.
 """
 
 from __future__ import annotations
