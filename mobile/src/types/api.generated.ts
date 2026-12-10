@@ -592,10 +592,12 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** @description Authenticate in a short transaction, then let the idempotency runner commit. */
     get: operations["cash_sessions_retrieve"];
     put?: never;
     post?: never;
-    delete?: never;
+    /** @description Authenticate in a short transaction, then let the idempotency runner commit. */
+    delete: operations["cash_sessions_delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -4233,6 +4235,7 @@ export interface components {
       readonly difference: string | null;
       difference_reason: string;
       status: string;
+      readonly deletable: boolean;
       /** Format: uuid */
       opened_by_membership_id: string;
       /** Format: uuid */
@@ -4241,6 +4244,15 @@ export interface components {
       closed_at: string | null;
       /** Format: date-time */
       created_at: string;
+    };
+    CashSessionDeleteData: {
+      /** Format: uuid */
+      id: string;
+    };
+    CashSessionDeleteEnvelope: {
+      success: boolean;
+      data: components["schemas"]["CashSessionDeleteData"];
+      message: string;
     };
     CashSessionEnvelope: {
       success: boolean;
@@ -10917,6 +10929,70 @@ export interface operations {
         };
       };
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+    };
+  };
+  cash_sessions_delete: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description High-entropy key reused only for retries of this cash command. */
+        "Idempotency-Key": string;
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CashSessionDeleteEnvelope"];
+        };
+      };
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorEnvelope"];
+        };
+      };
+      429: {
         headers: {
           [name: string]: unknown;
         };

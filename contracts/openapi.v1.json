@@ -3387,6 +3387,7 @@
         "/api/v1/cash-sessions/{id}/": {
             "get": {
                 "operationId": "cash_sessions_retrieve",
+                "description": "Authenticate in a short transaction, then let the idempotency runner commit.",
                 "parameters": [
                     {
                         "in": "path",
@@ -3438,6 +3439,100 @@
                         "description": ""
                     },
                     "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "cash_sessions_delete",
+                "description": "Authenticate in a short transaction, then let the idempotency runner commit.",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Idempotency-Key",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "High-entropy key reused only for retries of this cash command.",
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "cash-sessions"
+                ],
+                "security": [
+                    {
+                        "staffBearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CashSessionDeleteEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "429": {
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -27517,6 +27612,10 @@
                     "status": {
                         "type": "string"
                     },
+                    "deletable": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "opened_by_membership_id": {
                         "type": "string",
                         "format": "uuid"
@@ -27545,6 +27644,7 @@
                     "closed_by_membership_id",
                     "created_at",
                     "currency",
+                    "deletable",
                     "difference",
                     "difference_reason",
                     "expected_closing",
@@ -27554,6 +27654,37 @@
                     "opening_cash",
                     "register_code",
                     "status"
+                ]
+            },
+            "CashSessionDeleteData": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "id"
+                ]
+            },
+            "CashSessionDeleteEnvelope": {
+                "type": "object",
+                "properties": {
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "data": {
+                        "$ref": "#/components/schemas/CashSessionDeleteData"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "data",
+                    "message",
+                    "success"
                 ]
             },
             "CashSessionEnvelope": {

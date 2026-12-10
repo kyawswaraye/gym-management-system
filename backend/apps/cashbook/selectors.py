@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from django.core import signing
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
@@ -92,6 +92,31 @@ def membership_has_permission(*, membership: GymMembership, code: str) -> bool:
     ).exists()
 
 
+def cash_activity_exists() -> Q:
+    """True when money outside an empty closed till still points at the session."""
+
+    from apps.expenses.models import Expense
+    from apps.members.models import Payment
+    from apps.salaries.models import StaffSalaryLine
+    from apps.sales.models import RetailReturn
+    from apps.trainers.models import PTCommissionPayment
+
+    session_id = OuterRef("pk")
+    gym_id = OuterRef("gym_id")
+    return (
+        Exists(CashTransaction.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+        | Exists(Payment.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+        | Exists(Expense.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+        | Exists(RetailReturn.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+        | Exists(StaffSalaryLine.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+        | Exists(PTCommissionPayment.objects.filter(gym_id=gym_id, cash_session_id=session_id))
+    )
+
+
+def annotate_cash_activity(queryset: QuerySet[CashSession]) -> QuerySet[CashSession]:
+    return queryset.annotate(has_cash_activity=cash_activity_exists())
+
+
 def visible_sessions(
     *,
     gym_id: UUID,
@@ -105,7 +130,7 @@ def visible_sessions(
         permission_code=permission_code,
     ):
         queryset = queryset.filter(opened_by_membership_id=actor.id)
-    return queryset
+    return annotate_cash_activity(queryset)
 
 
 def get_visible_session(

@@ -433,7 +433,7 @@ def test_cashbook_runtime_grants_are_append_only_for_movements() -> None:
               has_table_privilege('gym_runtime', 'cashbook_cash_transaction', 'DELETE')
             """
         )
-        assert cursor.fetchone() == (True, True, True, False, True, True, False, False)
+        assert cursor.fetchone() == (True, True, True, True, True, True, False, False)
 
 
 def test_security_definer_catalog_matches_least_privilege() -> None:

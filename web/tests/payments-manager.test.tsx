@@ -145,6 +145,7 @@ function till(): CashSession {
     difference: null,
     difference_reason: "",
     status: "OPEN",
+    deletable: false,
     opened_by_membership_id: "55555555-5555-4555-8555-555555555555",
     closed_by_membership_id: null,
     closed_at: null,

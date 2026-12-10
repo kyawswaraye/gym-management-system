@@ -572,7 +572,10 @@ def test_cash_database_guards_races_and_recompute() -> None:
                     "UPDATE cashbook_cash_transaction SET description = 'changed' WHERE id = %s",
                     [movement_id],
                 )
-            with pytest.raises(DatabaseError, match="permission denied"), transaction.atomic():
+            with (
+                pytest.raises(DatabaseError, match="cash session cannot be deleted"),
+                transaction.atomic(),
+            ):
                 cursor.execute("DELETE FROM cashbook_cash_session WHERE id = %s", [session_id])
 
     with transaction.atomic():

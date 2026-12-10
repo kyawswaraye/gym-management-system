@@ -713,12 +713,13 @@ Salary list/detail/create/update/submit/approve/void require `salaries.view/crea
 GET  /api/v1/cash-sessions/
 POST /api/v1/cash-sessions/open/
 GET  /api/v1/cash-sessions/{id}/
+DELETE /api/v1/cash-sessions/{id}/
 POST /api/v1/cash-sessions/{id}/adjustments/
 POST /api/v1/cash-sessions/{id}/reconcile/
 GET  /api/v1/cash-transactions/
 ```
 
-The reconcile request supplies actual closing cash and an optional reason. Expected closing and difference are server-calculated. A non-zero difference without a reason is rejected.
+The reconcile request supplies actual closing cash and an optional reason. Expected closing and difference are server-calculated. A non-zero difference without a reason is rejected. `DELETE` requires `cashbook.reconcile`, the finance entitlement, `Idempotency-Key`, and the protected Owner role. It removes a `CLOSED` session only when that day has no cash movement, payment, expense, retail return, salary line, or commission payout. A session with recorded money stays. The list and detail include `deletable` for that owner.
 
 ```text
 expected_closing = opening_cash + cash_sales - cash_expenses + manual_net

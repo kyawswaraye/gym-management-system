@@ -22,6 +22,11 @@ export default async function MembershipsPage() {
       />
       <MembershipsManager
         canApprovePayment={session.permissions.includes("payments.approve")}
+        canViewReceipts={hasTenantCapability(
+          session,
+          "receipts.view",
+          "finance",
+        )}
         canCancel={session.permissions.includes("memberships.cancel")}
         canCreate={session.permissions.includes("memberships.create")}
         canRecordPayment={session.permissions.includes("payments.create")}

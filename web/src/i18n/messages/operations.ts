@@ -538,6 +538,8 @@ export const operationsEn = {
   "Enter an amount greater than zero.": "Enter an amount greater than zero.",
   "Leave unpaid for now.": "Leave unpaid for now.",
   "Membership fee": "Membership fee",
+  "The membership started. The receipt is ready.":
+    "The membership started. The receipt is ready.",
   "Mobile payment": "Mobile payment",
   "The membership started, but the payment could not be recorded.":
     "The membership started, but the payment could not be recorded.",
@@ -1187,6 +1189,8 @@ export const operationsMm = {
   "Enter an amount greater than zero.": "သုညထက်ကြီးသော ပမာဏ ထည့်ပါ။",
   "Leave unpaid for now.": "ယခု မပေးရသေးဟု ထားပါ။",
   "Membership fee": "အသင်းဝင်ကြေး",
+  "The membership started. The receipt is ready.":
+    "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ပြေစာ ထုတ်လို့ရပါပြီ။",
   "Mobile payment": "မိုဘိုင်းငွေပေးချေမှု",
   "The membership started, but the payment could not be recorded.":
     "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ငွေပေးချေမှုကို မမှတ်သားနိုင်ပါ။",

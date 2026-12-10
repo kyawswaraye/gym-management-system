@@ -124,10 +124,18 @@ class CashSessionSerializer(serializers.Serializer):
     )
     difference_reason = serializers.CharField()
     status = serializers.CharField()
+    deletable = serializers.SerializerMethodField()
     opened_by_membership_id = serializers.UUIDField()
     closed_by_membership_id = serializers.UUIDField(allow_null=True)
     closed_at = serializers.DateTimeField(allow_null=True)
     created_at = serializers.DateTimeField()
+
+    def get_deletable(self, session: CashSession) -> bool:
+        if not self.context.get("cash_delete"):
+            return False
+        if session.status != CashSession.Status.CLOSED:
+            return False
+        return not bool(getattr(session, "has_cash_activity", True))
 
 
 class CashTransactionSerializer(serializers.Serializer):
@@ -159,6 +167,16 @@ class CashTransactionSerializer(serializers.Serializer):
 class CashCollectionMetaSerializer(serializers.Serializer):
     has_more = serializers.BooleanField()
     next_after = serializers.CharField(allow_null=True)
+
+
+class CashSessionDeleteDataSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+
+
+class CashSessionDeleteEnvelopeSerializer(serializers.Serializer):
+    success = serializers.BooleanField()
+    data = CashSessionDeleteDataSerializer()
+    message = serializers.CharField()
 
 
 class CashSessionEnvelopeSerializer(serializers.Serializer):

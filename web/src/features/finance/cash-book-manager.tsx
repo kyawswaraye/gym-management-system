@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   adjustCashSession,
+  deleteCashSession,
   getCashSession,
   listCashSessions,
   listCashTransactions,
@@ -12,6 +13,7 @@ import {
   reconcileCashSession,
 } from "@/features/finance/client";
 import { FormDialog } from "@/components/form-dialog";
+import { ToastNotice } from "@/components/toast-notice";
 import { fieldMap, financeError } from "@/features/finance/errors";
 import { OperationError } from "@/features/operations/client";
 import { canonicalMoney, subtractMoney } from "@/features/finance/money";
@@ -208,6 +210,8 @@ export function CashBookManager({
   const [pending, setPending] = useState(false);
   const [mode, setMode] = useState<"adjust" | "reconcile" | null>(null);
   const [opening, setOpening] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<CashSession | null>(null);
+  const [toast, setToast] = useState("");
   const [actualClosing, setActualClosing] = useState("");
   const [movementSort, setMovementSort] = useState<"recent" | "amount">(
     "recent",
@@ -527,7 +531,22 @@ export function CashBookManager({
                           </span>
                         </td>
                         <td className="px-5 py-3">
-                          <StatusPill status={row.status} />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <StatusPill status={row.status} />
+                            {row.deletable ? (
+                              <button
+                                aria-label={`${tx("Delete cash day")} ${row.register_code} ${formatAppDate(row.business_date)}`}
+                                className="button button-delete button-sm"
+                                onClick={() => {
+                                  setDeleteTarget(row);
+                                  setFormError("");
+                                }}
+                                type="button"
+                              >
+                                {tx("Delete cash day")}
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1196,6 +1215,67 @@ export function CashBookManager({
             </button>
           </div>
         </FormDialog>
+      ) : null}
+      {deleteTarget ? (
+        <FormDialog
+          onClose={() => {
+            if (pending) return;
+            setDeleteTarget(null);
+            setFormError("");
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            const target = deleteTarget;
+            setPending(true);
+            setFormError("");
+            void deleteCashSession(target.id)
+              .then(() => {
+                setDeleteTarget(null);
+                if (selectedId === target.id) {
+                  setSelectedId("");
+                  setSession(null);
+                }
+                setToast(
+                  tx("{register} on {date} deleted.", {
+                    register: target.register_code,
+                    date: formatAppDate(target.business_date),
+                  }),
+                );
+                sessions.reload();
+              })
+              .catch((caught: unknown) => {
+                setFormError(
+                  financeError(
+                    caught,
+                    tx("This cash day could not be deleted."),
+                  ),
+                );
+              })
+              .finally(() => setPending(false));
+          }}
+          pending={pending}
+          pendingLabel="Deleting…"
+          title={tx("Delete this cash day?")}
+        >
+          <p className="text-sm text-slate-700">
+            {deleteTarget.register_code} ·{" "}
+            {formatAppDate(deleteTarget.business_date)} ·{" "}
+            {deleteTarget.expected_closing} {tx(deleteTarget.currency)}
+          </p>
+          {formError ? <Alert message={formError} /> : null}
+          <div>
+            <button
+              className="button button-delete"
+              disabled={pending}
+              type="submit"
+            >
+              {tx("Delete cash day")}
+            </button>
+          </div>
+        </FormDialog>
+      ) : null}
+      {toast ? (
+        <ToastNotice message={toast} onClose={() => setToast("")} />
       ) : null}
     </div>
   );

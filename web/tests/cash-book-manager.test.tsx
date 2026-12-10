@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   adjustCashSession,
+  deleteCashSession,
   getCashSession,
   listCashSessions,
   listCashTransactions,
@@ -21,6 +22,7 @@ import type { CashSession } from "@/types/api";
 
 vi.mock("@/features/finance/client", () => ({
   adjustCashSession: vi.fn(),
+  deleteCashSession: vi.fn(),
   getCashSession: vi.fn(),
   listCashSessions: vi.fn(),
   listCashTransactions: vi.fn(),
@@ -49,6 +51,7 @@ function session(overrides: Partial<CashSession> = {}): CashSession {
     closed_by_membership_id: null,
     closed_at: null,
     created_at: "2026-10-18T01:00:00Z",
+    deletable: false,
     ...overrides,
   };
 }

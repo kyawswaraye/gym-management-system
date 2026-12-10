@@ -19,12 +19,14 @@ from rest_framework.views import APIView
 
 from apps.cashbook.selectors import (
     get_visible_session,
+    holds_protected_role,
     page_cash_sessions,
     page_cash_transactions,
 )
 from apps.cashbook.serializers import (
     AdjustCashSessionSerializer,
     CashCommandEnvelopeSerializer,
+    CashSessionDeleteEnvelopeSerializer,
     CashSessionEnvelopeSerializer,
     CashSessionListEnvelopeSerializer,
     CashSessionListQuerySerializer,
@@ -42,6 +44,7 @@ from apps.cashbook.services import (
     assert_owner_may_adjust,
     audit_context,
     command_route,
+    delete_unused_cash_session,
     open_cash_session,
     reconcile_cash_session,
     record_manual_adjustment,
@@ -100,6 +103,16 @@ def _render_command(
         resource_type="CashSession",
         resource_id=session.id,
     )
+
+
+def _cash_delete_context(request: Request) -> dict[str, bool]:
+    return {
+        "cash_delete": holds_protected_role(
+            gym_id=request.gym.id,
+            membership_id=request.gym_membership.id,
+            role_key="OWNER",
+        )
+    }
 
 
 def _stored_response(result: IdempotentResult) -> HttpResponse:
@@ -167,7 +180,10 @@ class CashSessionListView(CashbookAPIView):
             limit=int(payload["limit"]),
             after=str(payload.get("after", "")),
         )
-        return success_response(CashSessionSerializer(rows, many=True).data, meta=meta)
+        return success_response(
+            CashSessionSerializer(rows, many=True, context=_cash_delete_context(request)).data,
+            meta=meta,
+        )
 
 
 class OpenCashSessionView(CashCommandView):
@@ -222,7 +238,18 @@ class OpenCashSessionView(CashCommandView):
         return _stored_response(result)
 
 
-class CashSessionDetailView(CashbookAPIView):
+class CashSessionDetailView(CashCommandView):
+    def get_throttles(self) -> list[Any]:
+        if self.request.method == "DELETE":
+            return super().get_throttles()
+        return []
+
+    def get_permissions(self):
+        self.required_permission = (
+            "cashbook.reconcile" if self.request.method == "DELETE" else "cashbook.view"
+        )
+        return super().get_permissions()
+
     @extend_schema(
         operation_id="cash_sessions_retrieve",
         responses={
@@ -239,7 +266,57 @@ class CashSessionDetailView(CashbookAPIView):
             session_id=id,
             permission_code="cashbook.view",
         )
-        return success_response(CashSessionSerializer(session).data)
+        return success_response(
+            CashSessionSerializer(session, context=_cash_delete_context(request)).data
+        )
+
+    @extend_schema(
+        operation_id="cash_sessions_delete",
+        parameters=[IDEMPOTENCY_HEADER],
+        request=None,
+        responses={
+            200: CashSessionDeleteEnvelopeSerializer,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            404: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
+        },
+    )
+    def delete(self, request: Request, id: UUID) -> HttpResponse:
+        key = require_idempotency_key(request.headers.get("Idempotency-Key"))
+        context = audit_context(request)
+
+        def mutate() -> IdempotentResponse:
+            removed_id = delete_unused_cash_session(
+                gym=request.gym,
+                actor=request.gym_membership,
+                session_id=id,
+                **context,
+            )
+            rendered = {
+                "success": True,
+                "data": {"id": str(removed_id)},
+                "message": "Cash session deleted",
+            }
+            return IdempotentResponse(
+                status=200,
+                body=JSONRenderer().render(rendered),
+                resource_type="CashSession",
+                resource_id=removed_id,
+            )
+
+        result = run_idempotent(
+            gym_id=request.gym.id,
+            actor_membership_id=request.gym_membership.id,
+            http_method="DELETE",
+            route=f"/api/v1/cash-sessions/{id}/",
+            idempotency_key=key,
+            body={},
+            mutate=mutate,
+            request=request,
+        )
+        return _stored_response(result)
 
 
 class AdjustCashSessionView(CashCommandView):

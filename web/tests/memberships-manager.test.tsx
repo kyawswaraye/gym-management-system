@@ -1887,6 +1887,9 @@ describe("Memberships manager", () => {
       target: { value: PLAN_ID },
     });
     expect(within(dialog).getByLabelText("Amount")).toHaveValue("1500.00");
+    expect(within(dialog).getByLabelText("Description")).toHaveValue(
+      "Membership payment for Monthly",
+    );
     fireEvent.change(within(dialog).getByLabelText("Payment method"), {
       target: { value: "BANK_TRANSFER" },
     });
@@ -1909,7 +1912,7 @@ describe("Memberships manager", () => {
       expect.objectContaining({
         amount: "1500.00",
         currency: "THB",
-        description: "Membership fee",
+        description: "Membership payment for Monthly",
         member_id: MEMBER_ID,
         membership_id: MEMBERSHIP_ID,
         method: "BANK_TRANSFER",

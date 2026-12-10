@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db import IntegrityError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Q
 from django.http import Http404
 from django.utils import timezone
@@ -30,6 +30,7 @@ from apps.cashbook.exceptions import (
 )
 from apps.cashbook.models import CashSession, CashTransaction
 from apps.cashbook.selectors import (
+    annotate_cash_activity,
     holds_protected_role,
     membership_has_permission,
     restricts_to_own_sessions,
@@ -430,6 +431,71 @@ def _store_open_totals(
             "updated_at",
         ]
     )
+
+
+_UNUSED_DAY = "This cash day has recorded money and cannot be deleted."
+
+
+def delete_unused_cash_session(
+    *,
+    gym: Gym,
+    actor: GymMembership,
+    session_id: UUID,
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str,
+) -> UUID:
+    """Remove a closed till that never received a payment, expense, or movement."""
+
+    gym, actor = revalidate_cash_actor(
+        gym_id=gym.id,
+        membership_id=actor.id,
+        permission_code="cashbook.reconcile",
+    )
+    if not holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER"):
+        raise PermissionDenied()
+    session = (
+        annotate_cash_activity(CashSession.objects.select_for_update())
+        .filter(gym_id=gym.id, id=session_id)
+        .first()
+    )
+    if session is None:
+        raise Http404
+    if session.status != CashSession.Status.CLOSED or getattr(session, "has_cash_activity", True):
+        raise ValidationError(_UNUSED_DAY)
+    removed_id = session.id
+    before = {
+        "business_date": session.business_date.isoformat(),
+        "register_code": session.register_code,
+        "currency": session.currency,
+        "expected_closing": format(session.expected_closing, "f"),
+        "status": session.status,
+    }
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM cashbook_cash_session WHERE gym_id = %s AND id = %s",
+                [gym.id, removed_id],
+            )
+            if cursor.rowcount != 1:
+                raise Http404
+    except DatabaseError as exc:
+        raise ValidationError(_UNUSED_DAY) from exc
+    write_tenant_audit(
+        gym=gym,
+        actor_user=actor.user,
+        actor_membership_id=actor.id,
+        action="CASH_SESSION_DELETED",
+        module="cashbook",
+        target_type="CashSession",
+        target_id=removed_id,
+        request_id=request_id,
+        old_values=before,
+        new_values={"deleted": True},
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return removed_id
 
 
 def _lock_open_session(

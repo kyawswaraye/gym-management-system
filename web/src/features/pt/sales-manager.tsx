@@ -17,6 +17,12 @@ import {
 import { listReceipts } from "@/features/finance/client";
 import { ReceiptPrintLink } from "@/features/finance/receipt-preview";
 import {
+  closePrintWindow,
+  navigatePrintWindow,
+  openBlankPrintWindow,
+  receiptPrintHref,
+} from "@/features/finance/receipt-print";
+import {
   Alert,
   CursorControls,
   Field,
@@ -502,7 +508,9 @@ export function SalesManager({
     if (!pack) return;
     paymentDescriptionTouched.current = false;
     setDraftAmount(pack.price);
-    setSaleDescription(pack.name);
+    const description = `PT payment for ${pack.name.trim()}`;
+    setDraftDescription(description);
+    setDraftPaymentDescription(description);
   }
 
   async function openSale(saleId: string) {
@@ -706,6 +714,7 @@ export function SalesManager({
       return;
     }
     const body = cashPayment ? { cash_session_id: cashSessionId } : {};
+    const printWindow = canViewReceipts ? openBlankPrintWindow() : null;
     const token = beginCommand();
     setDialogError("");
     void approvePtSale(
@@ -715,9 +724,21 @@ export function SalesManager({
     )
       .then(async (result) => {
         key.current = null;
-        if (canViewReceipts && result.receipt?.status === "ISSUED") {
-          setActionReceiptIds([result.receipt.id]);
+        const receiptId =
+          canViewReceipts && result.receipt?.status === "ISSUED"
+            ? result.receipt.id
+            : "";
+        const href = receiptId
+          ? receiptPrintHref(receiptId, { autoPrint: true })
+          : null;
+        if (receiptId && href && printWindow) {
+          if (!navigatePrintWindow(printWindow, href)) {
+            closePrintWindow(printWindow);
+          }
+        } else {
+          closePrintWindow(printWindow);
         }
+        if (receiptId) setActionReceiptIds([receiptId]);
         setNotice(tx("Sale approved."));
         setDialogError("");
         setMode(null);
@@ -725,6 +746,7 @@ export function SalesManager({
         sales.reload();
       })
       .catch((caught: unknown) => {
+        closePrintWindow(printWindow);
         setDialogError(
           phase5Error(caught, tx("The sale could not be approved.")),
         );

@@ -12,6 +12,13 @@ import {
   createPayment,
   submitPayment,
 } from "@/features/finance/client";
+import { ReceiptPrintLink } from "@/features/finance/receipt-preview";
+import {
+  closePrintWindow,
+  navigatePrintWindow,
+  openBlankPrintWindow,
+  receiptPrintHref,
+} from "@/features/finance/receipt-print";
 import { canonicalMoney } from "@/features/finance/money";
 import {
   listAllMembershipPlans,
@@ -376,6 +383,7 @@ export function MembershipsManager({
   canRecordPayment = false,
   canSubmitPayment = false,
   canApprovePayment = false,
+  canViewReceipts = false,
   currency,
   defaultDate,
 }: {
@@ -385,6 +393,7 @@ export function MembershipsManager({
   canRecordPayment?: boolean;
   canSubmitPayment?: boolean;
   canApprovePayment?: boolean;
+  canViewReceipts?: boolean;
   currency: string;
   defaultDate: string;
 }) {
@@ -419,6 +428,7 @@ export function MembershipsManager({
   const [draftNote, setDraftNote] = useState("");
   const [membershipFormError, setMembershipFormError] = useState("");
   const [notice, setNotice] = useState("");
+  const [issuedReceiptId, setIssuedReceiptId] = useState<string | null>(null);
   const [collectFee, setCollectFee] = useState(false);
   const [feeTouched, setFeeTouched] = useState(false);
   const [feeAmount, setFeeAmount] = useState("");
@@ -455,9 +465,12 @@ export function MembershipsManager({
     ? feeDue(selectedPlan.price, draftDiscount)
     : "";
   const feeAmountValue = feeTouched ? feeAmount : suggestedFee;
+  const suggestedDescription = selectedPlan
+    ? `Membership payment for ${selectedPlan.name.trim()}`
+    : "";
   const feeDescriptionValue = feeDescriptionTouched
     ? feeDescription
-    : tx("Membership fee");
+    : suggestedDescription;
   const openSessions = useOpenCashSessions(
     showMembershipForm &&
       collectFee &&
@@ -822,6 +835,10 @@ export function MembershipsManager({
     }
     if (!beginSharedPending()) return;
     setMembershipFormError("");
+    const printWindow =
+      recordingFee && canApprovePayment && canViewReceipts
+        ? openBlankPrintWindow()
+        : null;
     const body = {
       member_id: selectedMember.id,
       plan_id: String(form.get("plan_id") ?? ""),
@@ -830,28 +847,44 @@ export function MembershipsManager({
       note: String(form.get("note") ?? "").trim(),
     } satisfies MembershipCreateRequest;
     let feeFailed = false;
+    let receiptId: string | null = null;
     try {
       const created = await operationMutation<Membership>("memberships/", body);
       if (recordingFee && amount) {
-        feeFailed = !(await recordMembershipFee(created, {
+        const recorded = await recordMembershipFee(created, {
           amount,
           description,
           sessionId,
-        }));
+        });
+        feeFailed = !recorded.ok;
+        receiptId = recorded.receiptId;
       } else if (mountedRef.current) {
         setNotice("");
       }
-      if (!mountedRef.current) return;
+      if (!mountedRef.current) {
+        closePrintWindow(printWindow);
+        return;
+      }
       setShowMembershipForm(false);
       setCollectFee(false);
       await refreshMemberships();
       if (feeFailed && mountedRef.current) {
+        setIssuedReceiptId(null);
         setError(
           "The membership started, but the payment could not be recorded.",
         );
         setErrorScope(null);
+      } else if (mountedRef.current) {
+        setIssuedReceiptId(receiptId);
+      }
+      const href = receiptId
+        ? receiptPrintHref(receiptId, { autoPrint: true })
+        : null;
+      if (!printWindow || !href || !navigatePrintWindow(printWindow, href)) {
+        closePrintWindow(printWindow);
       }
     } catch (caught) {
+      closePrintWindow(printWindow);
       if (!mountedRef.current) return;
       setMembershipFormError(
         errorText(caught, tx("Unable to create membership.")),
@@ -864,7 +897,7 @@ export function MembershipsManager({
   async function recordMembershipFee(
     created: Membership,
     draft: { amount: string; description: string; sessionId: string },
-  ): Promise<boolean> {
+  ): Promise<{ ok: boolean; receiptId: string | null }> {
     const paymentBody = {
       member_id: created.member_id,
       membership_id: created.id,
@@ -884,7 +917,7 @@ export function MembershipsManager({
             "The membership started. The payment is waiting for approval.",
           );
         }
-        return true;
+        return { ok: true, receiptId: null };
       }
       const submitted = await submitPayment(payment.id);
       if (!canApprovePayment) {
@@ -893,26 +926,28 @@ export function MembershipsManager({
             "The membership started. The payment is waiting for approval.",
           );
         }
-        return true;
+        return { ok: true, receiptId: null };
       }
       try {
-        await approvePayment(
+        const approved = await approvePayment(
           submitted.id,
           feeMethod === "CASH" ? { cash_session_id: draft.sessionId } : {},
         );
+        const issued =
+          approved.receipt?.status === "ISSUED" ? approved.receipt.id : null;
         if (mountedRef.current) setNotice("");
-        return true;
+        return { ok: true, receiptId: issued };
       } catch {
         if (mountedRef.current) {
           setNotice(
             "The membership started. The payment is waiting for approval.",
           );
         }
-        return true;
+        return { ok: true, receiptId: null };
       }
     } catch {
       if (mountedRef.current) setNotice("");
-      return false;
+      return { ok: false, receiptId: null };
     }
   }
 
@@ -1019,13 +1054,19 @@ export function MembershipsManager({
 
   return (
     <div className="grid gap-5">
-      {notice ? (
-        <p
-          className="order-1 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"
+      {notice || issuedReceiptId ? (
+        <div
+          className="order-1 grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900"
           role="status"
         >
-          {tx(notice)}
-        </p>
+          {notice ? <p>{tx(notice)}</p> : null}
+          {issuedReceiptId ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p>{tx("The membership started. The receipt is ready.")}</p>
+              <ReceiptPrintLink receiptId={issuedReceiptId} />
+            </div>
+          ) : null}
+        </div>
       ) : null}
       {error ? (
         <div className="order-1 grid gap-3 rounded-xl border border-red-200 bg-red-50 p-4">

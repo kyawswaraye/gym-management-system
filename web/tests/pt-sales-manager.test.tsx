@@ -703,10 +703,10 @@ describe("create and edit draft dialogs", () => {
       target: { value: PACKAGE },
     });
     expect(within(dialog).getByLabelText("Description")).toHaveValue(
-      "Ten sessions",
+      "PT payment for Ten sessions",
     );
     expect(within(dialog).getByLabelText("Payment description")).toHaveValue(
-      "Ten sessions",
+      "PT payment for Ten sessions",
     );
     expect(within(dialog).getByLabelText("Payment amount")).toHaveValue(
       "200000.00",

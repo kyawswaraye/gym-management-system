@@ -272,6 +272,36 @@ export function receiptPrintHref(
   return `/receipts/${id}/print${query}`;
 }
 
+export function openBlankPrintWindow(): Window | null {
+  const opened = window.open("about:blank", "_blank");
+  if (!opened || opened.closed) return null;
+  return opened;
+}
+
+export function navigatePrintWindow(opened: Window, href: string): boolean {
+  try {
+    opened.location.replace(href);
+  } catch {
+    closePrintWindow(opened);
+    return false;
+  }
+  try {
+    opened.opener = null;
+  } catch {
+    // The receipt page is already loading.
+  }
+  return true;
+}
+
+export function closePrintWindow(opened: Window | null): void {
+  if (!opened) return;
+  try {
+    opened.close();
+  } catch {
+    // The payment still stands when the spare window cannot close.
+  }
+}
+
 export function receiptTestPrintHref(options?: {
   autoPrint?: boolean;
 }): string {

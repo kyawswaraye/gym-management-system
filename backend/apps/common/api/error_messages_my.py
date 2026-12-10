@@ -309,6 +309,7 @@ MESSAGES: dict[str, str] = {
     "This file type is not allowed.": "ဤဖိုင်အမျိုးအစားကို ခွင့်မပြုပါ။",
     "This idempotency key has expired.": "ဤ idempotency သော့ သက်တမ်းကုန်ပါပြီ။",
     "This idempotency key is already being processed.": "ဤ idempotency သော့ကို ဆောင်ရွက်နေဆဲဖြစ်သည်။",
+    "This cash day has recorded money and cannot be deleted.": "ဤငွေစာရင်းရက်တွင် ငွေမှတ်တမ်း ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",
     "This member already has activity and cannot be deleted.": "ဤအဖွဲ့ဝင်တွင် လုပ်ဆောင်ချက် ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",
     "This member account is already linked to a different login.": "ဤအဖွဲ့ဝင်အကောင့်ကို အခြားအကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။",
     "This member account is not active.": "ဤအဖွဲ့ဝင်အကောင့်သည် အသုံးပြုနေခြင်း မရှိပါ။",

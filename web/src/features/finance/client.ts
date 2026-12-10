@@ -132,6 +132,14 @@ export function adjustCashSession(
   );
 }
 
+export function deleteCashSession(sessionId: string): Promise<{ id: string }> {
+  return command<{ id: string }>(
+    `cash-sessions/${resourceId(sessionId, "Cash session")}/`,
+    {},
+    "DELETE",
+  );
+}
+
 export function reconcileCashSession(
   sessionId: string,
   body: ReconcileCashSessionRequest,

@@ -66,6 +66,8 @@ export const financeEn = {
   "Default unit cost": "Default unit cost",
   "Delete category": "Delete category",
   "Delete product": "Delete product",
+  "Delete this cash day?": "Delete this cash day?",
+  "Delete cash day": "Delete cash day",
   "Delete this category?": "Delete this category?",
   "Delete this product?": "Delete this product?",
   "Deleting…": "Deleting…",
@@ -334,6 +336,10 @@ export const financeEn = {
   "The printer setup could not be loaded.":
     "The printer setup could not be loaded.",
   "The product could not be deleted.": "The product could not be deleted.",
+  "This cash day could not be deleted.": "This cash day could not be deleted.",
+  "This cash day has recorded money and cannot be deleted.":
+    "This cash day has recorded money and cannot be deleted.",
+  "{register} on {date} deleted.": "{register} on {date} deleted.",
   "The product could not be loaded.": "The product could not be loaded.",
   "The receipt could not be printed.": "The receipt could not be printed.",
   "The receipt upload origin is not allowed.":
@@ -461,6 +467,8 @@ export const financeMm = {
   "Default unit cost": "ပုံသေ တစ်ခုလျှင် ကုန်ကျစရိတ်",
   "Delete category": "အမျိုးအစား ဖျက်ရန်",
   "Delete product": "ကုန်ပစ္စည်း ဖျက်ရန်",
+  "Delete this cash day?": "ဤငွေစာရင်းရက်ကို ဖျက်မလား။",
+  "Delete cash day": "ငွေစာရင်းရက် ဖျက်ရန်",
   "Delete this category?": "ဤအမျိုးအစားကို ဖျက်မလား။",
   "Delete this product?": "ဤကုန်ပစ္စည်းကို ဖျက်မလား။",
   "Deleting…": "ဖျက်နေသည်…",
@@ -729,6 +737,10 @@ export const financeMm = {
   "The print window was blocked.": "ပုံနှိပ်ဝင်းဒိုးကို ပိတ်ထားပါသည်။",
   "The printer setup could not be loaded.": "ပရင်တာပြင်ဆင်ချက်ကို မရယူနိုင်ပါ။",
   "The product could not be deleted.": "ကုန်ပစ္စည်းကို ဖျက်၍ မရပါ။",
+  "This cash day could not be deleted.": "ဤငွေစာရင်းရက်ကို ဖျက်၍ မရပါ။",
+  "This cash day has recorded money and cannot be deleted.":
+    "ဤငွေစာရင်းရက်တွင် ငွေမှတ်တမ်း ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",
+  "{register} on {date} deleted.": "{date} ရက် {register} ကို ဖျက်ပြီးပါပြီ။",
   "The product could not be loaded.": "ကုန်ပစ္စည်းကို မရယူနိုင်ပါ။",
   "The receipt could not be printed.": "ပြေစာကို ပုံနှိပ်၍ မရပါ။",
   "The receipt upload origin is not allowed.":
