@@ -1382,7 +1382,7 @@ def test_reception_till_survives_role_removal() -> None:
         api,
         manager_headers,
         payment_id,
-        key="pay-till-other-0001",
+        key="pay-till-0000000001",
         body={"cash_session_id": other_session},
     )
     assert posted.status_code == 200, posted.content
