@@ -454,6 +454,7 @@ export function RetailSalesManager({
   canViewReceipts = false,
   currency,
   defaultDate,
+  initialSaleId = "",
 }: {
   canCreate: boolean;
   canUpdate: boolean;
@@ -463,11 +464,12 @@ export function RetailSalesManager({
   canViewReceipts?: boolean;
   currency: string;
   defaultDate: string;
+  initialSaleId?: string;
 }) {
   const tx = useTx();
   const [applied, setApplied] = useState("");
   const [saleSearch, setSaleSearch] = useState("");
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(initialSaleId);
   const [sale, setSale] = useState<RetailSale | null>(null);
   const [productsById, setProductsById] = useState<
     ReadonlyMap<string, Product>
@@ -479,7 +481,9 @@ export function RetailSalesManager({
   const [businessDate, setBusinessDate] = useState(defaultDate);
   const [reference, setReference] = useState("");
   const [editing, setEditing] = useState(false);
-  const [creatingSale, setCreatingSale] = useState(canCreate);
+  const [creatingSale, setCreatingSale] = useState(
+    canCreate && initialSaleId === "",
+  );
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<ProductCategory[]>(
     [],

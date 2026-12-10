@@ -128,6 +128,7 @@ def test_cash_routes_permissions_and_idempotency_boundary() -> None:
     assert "default" in AdjustCashSessionView.dispatch._non_atomic_requests
     assert "default" in ReconcileCashSessionView.dispatch._non_atomic_requests
     assert not hasattr(CashSessionListView.dispatch, "_non_atomic_requests")
+    assert not hasattr(CashSessionDetailView.dispatch, "_non_atomic_requests")
     assert reverse("cash-sessions-open") == "/api/v1/cash-sessions/open/"
     assert reverse("cash-transactions") == "/api/v1/cash-transactions/"
     assert CASH_PATHS <= PUBLISHED_PATHS

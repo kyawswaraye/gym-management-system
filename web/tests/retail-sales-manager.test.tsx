@@ -295,6 +295,31 @@ describe("retail sales", () => {
     expect(await screen.findByText("R-9")).toBeVisible();
   });
 
+  it("opens the posted sale from the payment so the price can be voided", async () => {
+    vi.mocked(getRetailSale).mockResolvedValue(
+      sale({ status: "POSTED", return_count: 0 }),
+    );
+    render(
+      <RetailSalesManager
+        canApprove={false}
+        canCreate
+        canSubmit={false}
+        canUpdate={false}
+        canVoid
+        currency="THB"
+        defaultDate="2026-12-11"
+        initialSaleId={SALE_ID}
+      />,
+    );
+    expect(
+      screen.queryByPlaceholderText("Name, SKU, barcode, or category"),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Void sale" }),
+    ).toBeVisible();
+    expect(getRetailSale).toHaveBeenCalledWith(SALE_ID);
+  });
+
   it("adds a scanned barcode without saving the draft", async () => {
     vi.mocked(listProducts).mockImplementation(async (values) => {
       if (values.barcode === "0123456") {

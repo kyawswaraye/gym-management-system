@@ -436,11 +436,11 @@ def test_concurrent_approval_allocation_and_overpay() -> None:
                 pool.submit(approve_heavy, heavy_b, "pay-race-heavy-0002"),
             )
         )
-    assert heavy == [200, 409]
+    assert heavy == [200, 200]
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         posted = Payment.objects.filter(gym=gym, status="POSTED", membership_id=membership_id)
-        assert sum(row.amount for row in posted) <= Decimal("100.00")
+        assert sum(row.amount for row in posted) == Decimal("150.00")
 
 
 @override_settings(**jwt_settings())

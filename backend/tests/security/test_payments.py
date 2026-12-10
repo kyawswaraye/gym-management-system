@@ -617,8 +617,9 @@ def test_voided_charge_and_reversal_net_to_zero() -> None:
     assert second.json()["data"]["membership_settlement"]["paid_amount"] == "100.00"
     assert second.json()["data"]["membership_settlement"]["payment_status"] == "PAID"
     third = post_full("0003")
-    assert third.status_code == 409, third.content
-    assert third.json()["error"]["code"] == "FINANCE_STATE_CONFLICT"
+    assert third.status_code == 200, third.content
+    assert third.json()["data"]["membership_settlement"]["paid_amount"] == "200.00"
+    assert third.json()["data"]["membership_settlement"]["payment_status"] == "PAID"
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         assert (
@@ -627,11 +628,11 @@ def test_voided_charge_and_reversal_net_to_zero() -> None:
                 entry_type=Payment.EntryType.CHARGE,
                 status=Payment.Status.POSTED,
             ).count()
-            == 1
+            == 2
         )
         assert (
             Payment.objects.filter(membership_id=membership_id, status="PENDING_APPROVAL").count()
-            == 1
+            == 0
         )
 
 

@@ -564,8 +564,11 @@ describe("payments manager", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Locker key" }));
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "RETAIL_CORRECTION_UNAVAILABLE",
+      "This posted price cannot be changed on the payment.",
     );
+    expect(
+      screen.getByRole("link", { name: "Open this retail sale" }),
+    ).toHaveAttribute("href", `/retail-sales?sale=${SESSION_ID}`);
     expect(
       screen.queryByRole("button", { name: "Void" }),
     ).not.toBeInTheDocument();

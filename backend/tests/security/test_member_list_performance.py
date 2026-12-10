@@ -259,6 +259,7 @@ def _assert_tenant_name_index(
     assert assignment_indexes <= {
         "trainer_asg_member_badge_idx",
         "trainer_asg_active_overlap_excl",
+        "trainer_asg_actor_idx",
     }, rendered
     assert assignment_indexes, rendered
     assignment_detail = " ".join(

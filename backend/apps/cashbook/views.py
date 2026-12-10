@@ -239,6 +239,18 @@ class OpenCashSessionView(CashCommandView):
 
 
 class CashSessionDetailView(CashCommandView):
+    """Read the session inside the request transaction.
+
+    DELETE uses the command dispatch, which commits authentication before the
+    idempotency runner. A read in that same dispatch loses the transaction-local
+    gym context, so the session looks missing.
+    """
+
+    def dispatch(self, request: Any, *args: Any, **kwargs: Any) -> HttpResponse:
+        if request.method == "DELETE":
+            return CashCommandView.dispatch(self, request, *args, **kwargs)
+        return CashbookAPIView.dispatch(self, request, *args, **kwargs)
+
     def get_throttles(self) -> list[Any]:
         if self.request.method == "DELETE":
             return super().get_throttles()

@@ -58,6 +58,7 @@ READ_FIELDS = {
     "is_pt_client",
     "authz_version",
     "status",
+    "deletable",
     "archived_at",
     "created_at",
     "updated_at",

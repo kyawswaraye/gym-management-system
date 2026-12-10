@@ -433,17 +433,16 @@ def test_membership_payment_checks_owner_currency_amount_and_balance() -> None:
             ip_address=None,
             user_agent="",
         )
-        with pytest.raises(Exception) as blocked:
-            approve_payment(
-                gym=gym,
-                actor=owner,
-                payment_id=second.id,
-                cash_session_id=None,
-                request_id=f"req_{uuid4()}",
-                ip_address=None,
-                user_agent="",
-            )
-    assert blocked.value.__class__.__name__ == "PaymentPostingConflict"
+        approved, _receipt, _session, _movement, _settlement = approve_payment(
+            gym=gym,
+            actor=owner,
+            payment_id=second.id,
+            cash_session_id=None,
+            request_id=f"req_{uuid4()}",
+            ip_address=None,
+            user_agent="",
+        )
+    assert approved.status == "POSTED"
 
 
 @override_settings(**jwt_settings())

@@ -1205,15 +1205,24 @@ export function PaymentsManager({
                 </div>
                 <div className="grid gap-3 border-t border-slate-100 px-5 py-4">
                   {productCorrection(payment) && (
-                    <p
-                      className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
+                    <div
+                      className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
                       role="note"
                     >
-                      {" "}
-                      {tx(
-                        "RETAIL_CORRECTION_UNAVAILABLE. This product payment cannot be voided or refunded here. Use the retail sale full void so the payment, receipt, and stock return stay together.",
-                      )}{" "}
-                    </p>
+                      <p>
+                        {tx(
+                          "This posted price cannot be changed on the payment. Open the retail sale, choose Void sale, then sell it again at the correct price.",
+                        )}
+                      </p>
+                      {payment.retail_sale_id ? (
+                        <Link
+                          className="button w-fit"
+                          href={`/retail-sales?sale=${payment.retail_sale_id}`}
+                        >
+                          {tx("Open this retail sale")}
+                        </Link>
+                      ) : null}
+                    </div>
                   )}
                   {correction && (
                     <p

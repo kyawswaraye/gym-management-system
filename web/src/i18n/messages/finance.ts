@@ -253,8 +253,9 @@ export const financeEn = {
   "October salary": "October salary",
   "Optional bank slip number": "Optional bank slip number",
   "Save staff lines": "Save staff lines",
-  "RETAIL_CORRECTION_UNAVAILABLE. This product payment cannot be voided or refunded here. Use the retail sale full void so the payment, receipt, and stock return stay together.":
-    "RETAIL_CORRECTION_UNAVAILABLE. This product payment cannot be voided or refunded here. Use the retail sale full void so the payment, receipt, and stock return stay together.",
+  "This posted price cannot be changed on the payment. Open the retail sale, choose Void sale, then sell it again at the correct price.":
+    "This posted price cannot be changed on the payment. Open the retail sale, choose Void sale, then sell it again at the correct price.",
+  "Open this retail sale": "Open this retail sale",
   "Review only. Submitting this draft does not print a receipt.":
     "Review only. Submitting this draft does not print a receipt.",
   "Return part of the sale": "Return part of the sale",
@@ -657,8 +658,9 @@ export const financeMm = {
   "October salary": "အောက်တိုဘာ လစာ",
   "Optional bank slip number": "ဘဏ်ပြေစာနံပါတ် (မဖြည့်လည်းရ)",
   "Save staff lines": "ဝန်ထမ်းစာရင်းများ သိမ်းရန်",
-  "RETAIL_CORRECTION_UNAVAILABLE. This product payment cannot be voided or refunded here. Use the retail sale full void so the payment, receipt, and stock return stay together.":
-    "RETAIL_CORRECTION_UNAVAILABLE။ ဤကုန်ပစ္စည်း ငွေပေးချေမှုကို ဤနေရာတွင် ပယ်ဖျက်ခြင်း သို့မဟုတ် ပြန်အမ်းခြင်း မပြုနိုင်ပါ။ ငွေပေးချေမှု၊ ပြေစာနှင့် ကုန်လက်ကျန်ပြန်အပ်မှု တစ်ပါတည်းရှိနေစေရန် လက်လီအရောင်းတစ်ခုလုံး ပယ်ဖျက်ခြင်းကို သုံးပါ။",
+  "This posted price cannot be changed on the payment. Open the retail sale, choose Void sale, then sell it again at the correct price.":
+    "တင်ပြီးသား စျေးကို ငွေပေးချေမှုစာမျက်နှာမှာ ပြင်၍မရပါ။ လက်လီအရောင်းကို ဖွင့်ပြီး Void sale ကို ရွေးပါ။ ပြီးမှ မှန်တဲ့စျေးနဲ့ ပြန်ရောင်းပါ။",
+  "Open this retail sale": "ဤလက်လီအရောင်းကို ဖွင့်ရန်",
   "Review only. Submitting this draft does not print a receipt.":
     "ပြန်လည်စစ်ဆေးရန်သာ ဖြစ်ပါသည်။ ဤမူကြမ်းကို တင်သွင်းခြင်းသည် ပြေစာကို မပုံနှိပ်ပါ။",
   "Return part of the sale": "အရောင်း၏ တစ်စိတ်တစ်ပိုင်း ပြန်အပ်ရန်",
