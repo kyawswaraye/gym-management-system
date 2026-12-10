@@ -638,6 +638,9 @@ test("owner runs the member lifecycle, front-desk check-in, and rotating QR", as
     expect(startDate).toBe(joinDate);
     await startForm.getByLabel("Note", { exact: true }).fill(OPENING_NOTE);
     await startForm
+      .getByRole("radio", { name: "Leave unpaid for now.", exact: true })
+      .check();
+    await startForm
       .getByRole("button", { name: "Start membership", exact: true })
       .click();
     const sold = memberships.getByRole("row").filter({ hasText: REVISED_PLAN });

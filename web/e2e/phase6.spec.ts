@@ -909,8 +909,8 @@ async function readPeriodReport(
 }
 
 function quantity(value: unknown, label: string): string {
-  if (typeof value !== "string" || !/^-?\d+\.\d{3}$/.test(value)) {
-    throw new Error(`Expected ${label} to be a three-decimal quantity.`);
+  if (typeof value !== "string" || !/^-?\d+\.\d{2}$/.test(value)) {
+    throw new Error(`Expected ${label} to be a two-decimal quantity.`);
   }
   return value;
 }
