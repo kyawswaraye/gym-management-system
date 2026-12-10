@@ -7,8 +7,10 @@ incremental sort for the ``id`` tie-break. Case-insensitive contains
 (``UPPER(column) LIKE '%term%'``) stays a filter, as do status, join dates, and
 the name/id keyset. An anchored prefix comparison is not the published search.
 The same statement carries a correlated active-assignment badge subquery. That
-probe may use the assignment badge index or the active-range exclusion index,
-and it does not replace the member name index.
+probe may use the assignment badge index, the active-range exclusion index, or
+the assignment actor index, and it does not replace the member name index.
+The deletable check looks up a member login session through
+``refresh_member_ctx_idx`` on ``(selected_gym, member_id)``.
 """
 
 from __future__ import annotations
