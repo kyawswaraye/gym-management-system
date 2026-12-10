@@ -295,7 +295,7 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
     )
     manager, manager_headers = _staff(gym, "MANAGER", "rtlpost-manager@example.test", "Mina")
     product_id = _product(api, headers)
-    _open_stock(api, headers, gym, product_id, "5.000")
+    _open_stock(api, headers, gym, product_id, "6.250")
     member_id = _member(api, headers, gym)
     other_gym_api, other_gym, _other_owner, other_headers = _gym("RTLOTH")
     other_product = _product(other_gym_api, other_headers, sku="OTHER-1")
@@ -484,7 +484,7 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
         product = api.get(f"/api/v1/products/{product_id}/", **headers)
     assert product.json()["data"]["sold_quantity"] == "5.000"
     assert product.json()["data"]["revenue"] == "48.00"
-    assert product.json()["data"]["quantity_on_hand"] == "0.000"
+    assert product.json()["data"]["quantity_on_hand"] == "1.250"
 
     daily = api.get(f"/api/v1/sales/daily/?date={gym_today(gym).isoformat()}", **headers)
     assert daily.status_code == 200, daily.content
