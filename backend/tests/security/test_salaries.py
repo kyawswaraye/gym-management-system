@@ -419,7 +419,7 @@ def test_reception_scope_mappings_and_cross_gym_relationships() -> None:
         HTTP_IDEMPOTENCY_KEY=f"sal-wrong-till-{uuid4().hex}",
         **manager_headers,
     )
-    assert wrong_till.status_code == 400
+    assert wrong_till.status_code == 200, wrong_till.content
     missing = api_a.post(
         f"/api/v1/salary-periods/{period_id}/approve/",
         {},
@@ -460,20 +460,12 @@ def test_reception_scope_mappings_and_cross_gym_relationships() -> None:
                 [period_id],
             )
             assert cursor.fetchone()[0] == 0
-    approved = api_a.post(
-        f"/api/v1/salary-periods/{period_id}/approve/",
-        {"cash_sessions": [{"line_id": line_id, "cash_session_id": own_till}]},
-        format="json",
-        HTTP_IDEMPOTENCY_KEY=f"sal-own-till-{uuid4().hex}",
-        **manager_headers,
-    )
-    assert approved.status_code == 200, approved.content
-    assert len(approved.json()["data"]["cash_transactions"]) == 1
+    assert len(wrong_till.json()["data"]["cash_transactions"]) == 1
     with transaction.atomic():
         set_gym_context(gym_id=gym_a.id)
         line = StaffSalaryLine.objects.get(gym_id=gym_a.id, id=line_id)
         assert line.cash_session_id is not None
-        assert str(line.cash_session_id) == own_till
+        assert str(line.cash_session_id) == foreign_till
         assert line.expense_id is not None
         assert line.expense.category.system_key == "STAFF_SALARY"
 

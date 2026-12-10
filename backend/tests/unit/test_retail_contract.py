@@ -33,7 +33,8 @@ SALES_RLS = ("sales", "0002_rls_integrity_and_grants")
 SALES_VOID = ("sales", "0003_retail_sale_void")
 SALES_RETURN = ("sales", "0004_retail_return_foundation")
 SALES_OWNER = ("sales", "0005_owner_or_desk_may_approve_own_retail_sale")
-SALES_LEAF = ("sales", "0006_catalog_product_detach")
+SALES_DETACH = ("sales", "0006_catalog_product_detach")
+SALES_LEAF = ("sales", "0007_any_open_cash_session")
 
 
 def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
@@ -116,7 +117,12 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
         ("tenants", "0025_finance_permission_catalog"),
     ]
     assert loader.disk_migrations[SALES_OWNER].dependencies == [SALES_RETURN]
-    assert loader.disk_migrations[SALES_LEAF].dependencies == [SALES_OWNER]
+    assert loader.disk_migrations[SALES_DETACH].dependencies == [SALES_OWNER]
+    assert loader.disk_migrations[SALES_LEAF].dependencies == [
+        SALES_DETACH,
+        ("expenses", "0006_owner_or_desk_may_approve_own_expense"),
+        ("salaries", "0004_owner_or_desk_may_approve_own_salary"),
+    ]
     assert loader.disk_migrations[inventory_return].dependencies == [
         inventory_runtime,
         SALES_RETURN,

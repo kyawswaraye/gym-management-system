@@ -1362,7 +1362,6 @@ def test_reception_till_survives_role_removal() -> None:
         **reception_headers,
     )
     assert opened.status_code == 201, opened.content
-    own_session = opened.json()["data"]["session"]["id"]
     other_opened = api.post(
         "/api/v1/cash-sessions/open/",
         {"register_code": "OFFICE", "business_date": today, "opening_cash": "20.00"},
@@ -1379,22 +1378,15 @@ def test_reception_till_survives_role_removal() -> None:
             gym_membership_id=receptionist.id,
             role__key="RECEPTIONIST",
         ).delete()
-    denied = _approve(
-        api,
-        manager_headers,
-        payment_id,
-        key="pay-till-wrong-0001",
-        body={"cash_session_id": other_session},
-    )
-    assert denied.status_code == 400, denied.content
     posted = _approve(
         api,
         manager_headers,
         payment_id,
-        key="pay-till-right-0001",
-        body={"cash_session_id": own_session},
+        key="pay-till-other-0001",
+        body={"cash_session_id": other_session},
     )
     assert posted.status_code == 200, posted.content
+    assert posted.json()["data"]["payment"]["cash_session_id"] == other_session
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         payment = Payment.objects.get(id=payment_id)

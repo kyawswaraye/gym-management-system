@@ -310,7 +310,8 @@ def test_cash_approval_posts_receipt_settlement_and_one_movement() -> None:
         HTTP_IDEMPOTENCY_KEY=f"pay-till-{uuid4().hex}",
         **manager_headers,
     )
-    assert mismatched.status_code == 400
+    assert mismatched.status_code == 200, mismatched.content
+    assert mismatched.json()["data"]["payment"]["cash_session_id"] == session_id
 
     bank = _draft(
         api,

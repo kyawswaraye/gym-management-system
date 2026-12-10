@@ -597,7 +597,8 @@ def test_cash_rules_idempotency_and_receipt_gate() -> None:
         HTTP_IDEMPOTENCY_KEY=f"exp-till-{uuid4().hex}",
         **manager_headers,
     )
-    assert wrong_till.status_code == 400, wrong_till.content
+    assert wrong_till.status_code == 200, wrong_till.content
+    assert wrong_till.json()["data"]["expense"]["cash_session_id"] == foreign_session
     hidden_patch = api.patch(
         f"/api/v1/expenses/{expense_id}/",
         {"description": "Not mine"},

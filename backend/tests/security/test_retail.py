@@ -392,10 +392,18 @@ def test_approval_posts_stock_payment_receipt_and_cash_or_rolls_back(
     assert rejected_session.status_code == 400
 
     other_session = _open_till(api, owner_headers, gym, "OWNER")
-    wrong_till = _command(
-        api, manager_headers, sale_id, "approve", {"cash_session_id": other_session}
+    other_sale = _create(
+        api,
+        reception_headers,
+        _sale_body(product_id, gym, payment_method="CASH", member_id=member_id),
     )
-    assert wrong_till.status_code == 400
+    assert other_sale.status_code == 201, other_sale.content
+    other_sale_id = other_sale.json()["data"]["id"]
+    assert _command(api, reception_headers, other_sale_id, "submit").status_code == 200
+    accepted_till = _command(
+        api, manager_headers, other_sale_id, "approve", {"cash_session_id": other_session}
+    )
+    assert accepted_till.status_code == 200, accepted_till.content
     cross_session = _open_till(other_gym_api, other_headers, other_gym, "OTHER")
     cross_till = _command(
         api, manager_headers, sale_id, "approve", {"cash_session_id": cross_session}
