@@ -496,7 +496,8 @@ def test_cash_commands_replay_scope_and_roles() -> None:
         f"/api/v1/cash-transactions/?cash_session_id={other_id}",
         **broadened,
     )
-    assert broadened_txns.status_code == 404
+    assert broadened_txns.status_code == 200
+    assert broadened_txns.json()["data"] == []
     visible_txns = api.get(
         f"/api/v1/cash-transactions/?cash_session_id={session_id}",
         **owner_headers,
