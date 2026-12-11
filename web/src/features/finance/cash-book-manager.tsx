@@ -190,14 +190,38 @@ export function CashBookManager({
   canReconcile,
   currency,
   defaultDate,
+  membershipId = "",
+  roles = [],
 }: {
   canOpen: boolean;
   canAdjust: boolean;
   canReconcile: boolean;
   currency: string;
   defaultDate: string;
+  membershipId?: string;
+  roles?: readonly string[];
 }) {
   const tx = useTx();
+  const receptionScoped = roles.includes("RECEPTIONIST");
+  const ownerScoped = roles.includes("OWNER");
+  const managerScoped = roles.includes("MANAGER");
+
+  function ownTill(row: CashSession) {
+    return membershipId !== "" && row.opened_by_membership_id === membershipId;
+  }
+
+  function mayAdjust(row: CashSession) {
+    if (!canAdjust) return false;
+    if (!receptionScoped || ownerScoped) return true;
+    return ownTill(row);
+  }
+
+  function mayReconcile(row: CashSession) {
+    if (!canReconcile) return false;
+    if (!receptionScoped || ownerScoped || managerScoped) return true;
+    return ownTill(row);
+  }
+
   const [status, setStatus] = useState("");
   const [registerCode, setRegisterCode] = useState("");
   const [businessDate, setBusinessDate] = useState("");
@@ -678,10 +702,11 @@ export function CashBookManager({
                       </div>
                     </dl>
                   ) : null}
-                  {session.status === "OPEN" && (canAdjust || canReconcile) ? (
+                  {session.status === "OPEN" &&
+                  (mayAdjust(session) || mayReconcile(session)) ? (
                     <div className="grid gap-3 border-t border-slate-100 px-5 py-4">
                       <div className="flex flex-wrap gap-2">
-                        {canAdjust && mode !== "adjust" ? (
+                        {mayAdjust(session) && mode !== "adjust" ? (
                           <button
                             className="button button-edit"
                             onClick={() => begin("adjust")}
@@ -691,7 +716,7 @@ export function CashBookManager({
                             {tx("Manual adjustment")}{" "}
                           </button>
                         ) : null}
-                        {canReconcile && mode !== "reconcile" ? (
+                        {mayReconcile(session) && mode !== "reconcile" ? (
                           <button
                             className="button button-success"
                             onClick={() => begin("reconcile")}
@@ -702,7 +727,7 @@ export function CashBookManager({
                           </button>
                         ) : null}
                       </div>
-                      {mode === "adjust" && canAdjust ? (
+                      {mode === "adjust" && mayAdjust(session) ? (
                         <ActionPanel
                           confirmClass="button"
                           confirmLabel="Confirm adjustment"
@@ -789,7 +814,7 @@ export function CashBookManager({
                           <ReasonField error={fields.reason} label="Reason" />
                         </ActionPanel>
                       ) : null}
-                      {mode === "reconcile" && canReconcile ? (
+                      {mode === "reconcile" && mayReconcile(session) ? (
                         <ActionPanel
                           confirmClass="button button-success"
                           confirmLabel="Confirm close"

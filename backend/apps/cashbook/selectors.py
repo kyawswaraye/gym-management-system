@@ -56,20 +56,27 @@ def restricts_to_own_sessions(
     membership_id: UUID,
     permission_code: str,
 ) -> bool:
-    """True when this membership holds the protected Reception role.
+    """True when a receptionist may only close or adjust a till they opened.
 
-    Another role, including a custom role that grants ``permission_code``,
-    does not remove the own-session limit. A protected owner may adjust any
-    open till in the gym, so ``cashbook.adjust`` does not apply this limit
-    to the owner.
+    Viewing a cash session is gym-wide for anyone with ``cashbook.view``.
+    A protected owner or manager may close any open till in the gym, including
+    when that membership also holds the receptionist role. A receptionist
+    without owner or manager may close only the till they opened. Manual
+    adjustment stays on that own till. A protected owner may adjust any open
+    till, so ``cashbook.adjust`` does not apply this limit to the owner.
     """
 
-    if permission_code == "":
+    if permission_code in ("", "cashbook.view"):
         return False
     if not holds_protected_role(
         gym_id=gym_id,
         membership_id=membership_id,
         role_key=_RECEPTION_KEY,
+    ):
+        return False
+    if permission_code == "cashbook.reconcile" and (
+        holds_protected_role(gym_id=gym_id, membership_id=membership_id, role_key="OWNER")
+        or holds_protected_role(gym_id=gym_id, membership_id=membership_id, role_key="MANAGER")
     ):
         return False
     return not (

@@ -26,6 +26,8 @@ export default async function CashBookPage() {
         canReconcile={session.permissions.includes("cashbook.reconcile")}
         currency={session.gym?.currency ?? "THB"}
         defaultDate={todayInTimezone(session.gym?.timezone ?? "UTC")}
+        membershipId={session.gym_membership?.id ?? ""}
+        roles={session.gym_membership?.roles ?? []}
       />
     </section>
   );

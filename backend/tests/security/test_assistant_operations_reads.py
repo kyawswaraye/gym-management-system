@@ -401,7 +401,7 @@ def test_salary_and_cash_reads_use_stored_rows() -> None:
         codes=frozenset(),
         roles=frozenset({"RECEPTIONIST"}),
     )
-    assert _ids(desk_tills) == {str(desk_session.id)}
+    assert _ids(desk_tills) == session_ids
     manager_tills = _read(
         gym,
         manager,
@@ -410,27 +410,25 @@ def test_salary_and_cash_reads_use_stored_rows() -> None:
         codes=frozenset(),
         roles=frozenset({"MANAGER", "RECEPTIONIST"}),
     )
-    assert _ids(manager_tills) == {str(manager_session.id)}
-    with pytest.raises(ExecutionRejected) as desk_till_miss:
-        _read(
-            gym,
-            receptionist,
-            "search_cash_sessions",
-            {"session_id": str(owner_session.id)},
-            codes=frozenset(),
-            roles=frozenset({"RECEPTIONIST"}),
-        )
-    assert desk_till_miss.value.code == "not_found"
-    with pytest.raises(ExecutionRejected) as manager_till_miss:
-        _read(
-            gym,
-            manager,
-            "search_cash_sessions",
-            {"session_id": str(owner_session.id)},
-            codes=frozenset(),
-            roles=frozenset({"MANAGER", "RECEPTIONIST"}),
-        )
-    assert manager_till_miss.value.code == "not_found"
+    assert _ids(manager_tills) == session_ids
+    desk_owner_till = _read(
+        gym,
+        receptionist,
+        "search_cash_sessions",
+        {"session_id": str(owner_session.id)},
+        codes=frozenset(),
+        roles=frozenset({"RECEPTIONIST"}),
+    )
+    assert _ids(desk_owner_till) == {str(owner_session.id)}
+    manager_owner_till = _read(
+        gym,
+        manager,
+        "search_cash_sessions",
+        {"session_id": str(owner_session.id)},
+        codes=frozenset(),
+        roles=frozenset({"MANAGER", "RECEPTIONIST"}),
+    )
+    assert _ids(manager_owner_till) == {str(owner_session.id)}
     with pytest.raises(ExecutionRejected) as foreign_till:
         _sessions(gym, owner, {"session_id": str(foreign_session.id)})
     assert foreign_till.value.code == "not_found"

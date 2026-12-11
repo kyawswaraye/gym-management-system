@@ -303,14 +303,15 @@ def test_cash_commands_replay_scope_and_roles() -> None:
     other_id = other_open.json()["data"]["session"]["id"]
     listed = api.get("/api/v1/cash-sessions/", **reception_headers)
     assert listed.status_code == 200
-    assert {row["id"] for row in listed.json()["data"]} == {own_id}
-    hidden = api.get(f"/api/v1/cash-sessions/{other_id}/", **reception_headers)
-    assert hidden.status_code == 404
-    hidden_txns = api.get(
+    assert {own_id, other_id, session_id} <= {row["id"] for row in listed.json()["data"]}
+    visible = api.get(f"/api/v1/cash-sessions/{other_id}/", **reception_headers)
+    assert visible.status_code == 200
+    visible_txns = api.get(
         f"/api/v1/cash-transactions/?cash_session_id={other_id}",
         **reception_headers,
     )
-    assert hidden_txns.status_code == 404
+    assert visible_txns.status_code == 200
+    assert visible_txns.json()["data"] == []
     cross = api.get(f"/api/v1/cash-sessions/{own_id}/", **other_headers)
     assert cross.status_code == 404
     adjust_denied = _adjust(
@@ -347,14 +348,35 @@ def test_cash_commands_replay_scope_and_roles() -> None:
     assert {own_id, other_id, session_id} <= {
         row["id"] for row in api.get("/api/v1/cash-sessions/", **reader_headers).json()["data"]
     }
-    still_own = api.get("/api/v1/cash-sessions/", **broadened)
-    assert {row["id"] for row in still_own.json()["data"]} == {own_id}
-    hidden_after_grant = api.get(f"/api/v1/cash-sessions/{other_id}/", **broadened)
-    assert hidden_after_grant.status_code == 404
+    still_visible = api.get("/api/v1/cash-sessions/", **broadened)
+    assert {own_id, other_id, session_id} <= {row["id"] for row in still_visible.json()["data"]}
+    visible_after_grant = api.get(f"/api/v1/cash-sessions/{other_id}/", **broadened)
+    assert visible_after_grant.status_code == 200
     hidden_reconcile = _reconcile(
         api, broadened, session_id=other_id, actual="100.00", key="cash-close-rec-other"
     )
     assert hidden_reconcile.status_code == 404
+    desk = add_staff(gym, email="cash-a-desk@example.test", role_key="MANAGER")
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        GymMembershipRole.objects.create(
+            gym=gym,
+            gym_membership=desk,
+            role=Role.objects.get(gym=gym, key="RECEPTIONIST"),
+        )
+    desk_headers = auth_headers(staff_token(desk))
+    owner_till = _open(api, owner_headers, gym=gym, register="OWNER1", key="cash-open-owner-desk1")
+    assert owner_till.status_code == 201, owner_till.content
+    owner_till_id = owner_till.json()["data"]["session"]["id"]
+    closed_by_desk = _reconcile(
+        api,
+        desk_headers,
+        session_id=owner_till_id,
+        actual="100.00",
+        key="cash-close-desk-owner1",
+    )
+    assert closed_by_desk.status_code == 200, closed_by_desk.content
+    assert closed_by_desk.json()["data"]["session"]["status"] == "CLOSED"
     for denied_headers in (manager_headers, accountant_headers, reader_headers):
         denied_adjust = _adjust(
             api,

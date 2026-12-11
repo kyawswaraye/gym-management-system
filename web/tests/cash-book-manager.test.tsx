@@ -56,7 +56,11 @@ function session(overrides: Partial<CashSession> = {}): CashSession {
   };
 }
 
-function renderBook(canAdjust = false) {
+function renderBook(
+  canAdjust = false,
+  roles: readonly string[] = [],
+  membershipId = "",
+) {
   return render(
     <CashBookManager
       canAdjust={canAdjust}
@@ -64,6 +68,8 @@ function renderBook(canAdjust = false) {
       canReconcile
       currency="THB"
       defaultDate="2026-10-18"
+      membershipId={membershipId}
+      roles={roles}
     />,
   );
 }
@@ -106,6 +112,34 @@ describe("cash book", () => {
     fireEvent.click(screen.getByRole("button", { name: "SAFE" }));
     expect(
       screen.queryByRole("button", { name: "Manual adjustment" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets a manager who is also reception close a till the owner opened", async () => {
+    vi.mocked(listCashSessions).mockResolvedValue({
+      data: [session()],
+      meta: { has_more: false, next_after: null },
+    });
+    renderBook(
+      false,
+      ["MANAGER", "RECEPTIONIST"],
+      "99999999-9999-4999-8999-999999999999",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "FRONT" }));
+    expect(
+      await screen.findByRole("button", { name: "Reconcile and close" }),
+    ).toBeVisible();
+  });
+
+  it("keeps close on the receptionist's own till", async () => {
+    vi.mocked(listCashSessions).mockResolvedValue({
+      data: [session()],
+      meta: { has_more: false, next_after: null },
+    });
+    renderBook(false, ["RECEPTIONIST"], "99999999-9999-4999-8999-999999999999");
+    fireEvent.click(await screen.findByRole("button", { name: "FRONT" }));
+    expect(
+      screen.queryByRole("button", { name: "Reconcile and close" }),
     ).not.toBeInTheDocument();
   });
 
