@@ -266,17 +266,16 @@ def test_owner_and_desk_complete_their_own_finance_without_a_second_person() -> 
         key="sod-desk-adjust-1",
     )
     assert replay.content == desk_adjust.content
-    assert (
-        _adjust(
-            api,
-            desk_headers,
-            gym=gym,
-            session_id=owner_session_id,
-            direction="IN",
-            amount="1.00",
-        ).status_code
-        == 404
+    desk_on_owner = _adjust(
+        api,
+        desk_headers,
+        gym=gym,
+        session_id=owner_session_id,
+        direction="IN",
+        amount="1.00",
     )
+    assert desk_on_owner.status_code == 201, desk_on_owner.content
+    assert desk_on_owner.json()["data"]["session"]["manual_net"] == "2.00"
     assert (
         _adjust(
             api,
@@ -328,17 +327,16 @@ def test_owner_and_desk_complete_their_own_finance_without_a_second_person() -> 
         ).status_code
         == 201
     )
-    assert (
-        _adjust(
-            api,
-            desk_trainer_headers,
-            gym=gym,
-            session_id=owner_session_id,
-            direction="IN",
-            amount="1.00",
-        ).status_code
-        == 404
+    trainer_on_owner = _adjust(
+        api,
+        desk_trainer_headers,
+        gym=gym,
+        session_id=owner_session_id,
+        direction="IN",
+        amount="1.00",
     )
+    assert trainer_on_owner.status_code == 201, trainer_on_owner.content
+    assert trainer_on_owner.json()["data"]["session"]["manual_net"] == "3.00"
     assert (
         _adjust(
             api,

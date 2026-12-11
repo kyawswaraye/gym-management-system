@@ -89,10 +89,10 @@ def assert_owner_may_adjust(actor: GymMembership) -> None:
     """Interim rule until an Owner-configurable adjustment policy exists.
 
     The protected Owner may adjust any open till in the gym. Receptionist or
-    Trainer on that owner does not remove the grant. A manager who is also
-    the protected receptionist may adjust only a till that same person opened.
-    The own-till limit is applied by the session lookup. A manager, receptionist,
-    trainer, or custom role with ``cashbook.adjust`` still cannot adjust.
+    Trainer on that owner does not remove the grant. A manager who is also the
+    protected receptionist may adjust any open till, including one someone else
+    opened. A manager, receptionist, trainer, or custom role without that pair
+    still cannot adjust.
     """
 
     if holds_protected_role(

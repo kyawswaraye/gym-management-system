@@ -212,7 +212,7 @@ export function CashBookManager({
 
   function mayAdjust(row: CashSession) {
     if (!canAdjust) return false;
-    if (!receptionScoped || ownerScoped) return true;
+    if (!receptionScoped || ownerScoped || managerScoped) return true;
     return ownTill(row);
   }
 

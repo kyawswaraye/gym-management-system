@@ -46,6 +46,25 @@ def _pair() -> tuple[SimpleNamespace, SimpleNamespace]:
     return SimpleNamespace(id=uuid4()), SimpleNamespace(id=uuid4())
 
 
+def test_owner_and_desk_may_operate_any_till(monkeypatch: pytest.MonkeyPatch) -> None:
+    limited = {_RECEPTION}
+    for held in (
+        _OWNER,
+        _DESK,
+        _DESK_TRAINER,
+        _MANAGER,
+        frozenset({"OWNER", "RECEPTIONIST"}),
+        _RECEPTION,
+    ):
+        _bind(monkeypatch, cashbook_selectors, held)
+        for code in ("cashbook.reconcile", "cashbook.adjust"):
+            assert cashbook_selectors.restricts_to_own_sessions(
+                gym_id=uuid4(),
+                membership_id=uuid4(),
+                permission_code=code,
+            ) is (held in limited)
+
+
 def test_reception_scope_yields_to_owner_and_manager(monkeypatch: pytest.MonkeyPatch) -> None:
     cases = {
         _OWNER: False,

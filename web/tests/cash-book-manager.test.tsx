@@ -115,6 +115,22 @@ describe("cash book", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("lets a manager who is also reception adjust a till the owner opened", async () => {
+    vi.mocked(listCashSessions).mockResolvedValue({
+      data: [session()],
+      meta: { has_more: false, next_after: null },
+    });
+    renderBook(
+      true,
+      ["MANAGER", "RECEPTIONIST"],
+      "99999999-9999-4999-8999-999999999999",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "FRONT" }));
+    expect(
+      await screen.findByRole("button", { name: "Manual adjustment" }),
+    ).toBeVisible();
+  });
+
   it("lets a manager who is also reception close a till the owner opened", async () => {
     vi.mocked(listCashSessions).mockResolvedValue({
       data: [session()],

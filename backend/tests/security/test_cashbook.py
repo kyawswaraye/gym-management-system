@@ -373,7 +373,6 @@ def test_cash_commands_replay_scope_and_roles() -> None:
         desk_headers,
         session_id=owner_till_id,
         actual="100.00",
-        key="cash-close-desk-owner1",
     )
     assert closed_by_desk.status_code == 200, closed_by_desk.content
     assert closed_by_desk.json()["data"]["session"]["status"] == "CLOSED"
