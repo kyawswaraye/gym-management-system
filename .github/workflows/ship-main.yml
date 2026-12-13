@@ -15,6 +15,7 @@ name: Ship main
       - "contracts/**"
       - "scripts/deployment_control.py"
       - "scripts/deployment_smoke.py"
+      - "scripts/release_supply_chain.py"
       - ".github/workflows/deploy.yml"
       - ".github/workflows/image-release.yml"
       - ".github/workflows/ship-main.yml"
