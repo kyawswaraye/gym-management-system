@@ -49,7 +49,7 @@ PUBLISH_PERMISSIONS = {
 READ_PERMISSIONS = {"contents": "read"}
 RUNTIME_BASELINE = {
     "python": "3.14.7",
-    "django": "5.2.17",
+    "django": "5.2.20",
     "drf": "3.18.2",
     "node": "24.20.0",
     "next": "16.4.1",
