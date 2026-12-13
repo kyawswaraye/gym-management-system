@@ -1482,6 +1482,11 @@ def create_membership(
                 status=membership_status,
                 revenue_source=source,
                 note=note,
+                payment_status=(
+                    Membership.PaymentStatus.PAID
+                    if list_price == discount_amount
+                    else Membership.PaymentStatus.UNPAID
+                ),
                 created_by_membership_id=actor.id,
             )
     except IntegrityError as exc:
@@ -1672,7 +1677,11 @@ def refresh_membership_payment_status(membership: Membership) -> None:
         for payment in entries
     )
     if paid <= 0 and not has_refund:
-        value = Membership.PaymentStatus.UNPAID
+        value = (
+            Membership.PaymentStatus.PAID
+            if membership.final_amount <= 0
+            else Membership.PaymentStatus.UNPAID
+        )
     elif paid <= 0:
         value = Membership.PaymentStatus.REFUNDED
     elif has_refund and paid < membership.final_amount:

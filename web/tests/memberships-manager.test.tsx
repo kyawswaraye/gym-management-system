@@ -2004,6 +2004,55 @@ describe("Memberships manager", () => {
     expect(operationMutation).toHaveBeenCalledTimes(2);
   });
 
+  it("starts a complimentary membership when the collected fee is zero", async () => {
+    vi.mocked(operationMutation).mockResolvedValueOnce(
+      membership({
+        discount_amount: "1500.00",
+        final_amount: "0.00",
+        payment_status: "PAID",
+      }),
+    );
+    renderManager({
+      canApprovePayment: true,
+      canRecordPayment: true,
+      canSubmitPayment: true,
+    });
+    const dialog = openStartMembershipDialog();
+    await screen.findByRole("option", { name: "Monthly — 1500.00 THB" });
+    fireEvent.change(within(dialog).getByLabelText("Search members"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "MEM-000001 — Ada Lovelace" }),
+    );
+    fireEvent.change(within(dialog).getByLabelText("Plan"), {
+      target: { value: PLAN_ID },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Amount"), {
+      target: { value: "0" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Payment reference"), {
+      target: { value: "Promotion for Golf Session" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Start membership" }),
+    );
+
+    await waitFor(() => expect(operationMutation).toHaveBeenCalledTimes(1));
+    expect(operationMutation).toHaveBeenCalledWith(
+      "memberships/",
+      expect.objectContaining({
+        discount_amount: "1500.00",
+        member_id: MEMBER_ID,
+        note: "Promotion for Golf Session",
+        plan_id: PLAN_ID,
+      }),
+    );
+    expect(
+      screen.queryByText("Enter an amount greater than zero."),
+    ).not.toBeInTheDocument();
+  });
+
   it("starts a membership without a payment when the fee is left unpaid", async () => {
     renderManager({ canRecordPayment: true, canSubmitPayment: true });
     const dialog = openStartMembershipDialog();

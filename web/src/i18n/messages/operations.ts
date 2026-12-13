@@ -536,6 +536,7 @@ export const operationsEn = {
   "Collect the fee with this membership, or leave it unpaid.":
     "Collect the fee with this membership, or leave it unpaid.",
   "Enter an amount greater than zero.": "Enter an amount greater than zero.",
+  "Enter an amount of zero or more.": "Enter an amount of zero or more.",
   "Leave unpaid for now.": "Leave unpaid for now.",
   "Membership fee": "Membership fee",
   "The membership started. The receipt is ready.":
@@ -1187,6 +1188,8 @@ export const operationsMm = {
   "Collect the fee with this membership, or leave it unpaid.":
     "ဤအသင်းဝင်မှုနှင့်အတူ ကြေးကောက်ပါ၊ သို့မဟုတ် မပေးရသေးဟု ထားပါ။",
   "Enter an amount greater than zero.": "သုညထက်ကြီးသော ပမာဏ ထည့်ပါ။",
+  "Enter an amount of zero or more.":
+    "သုည သို့မဟုတ် ထို့ထက်ကြီးသော ပမာဏ ထည့်ပါ။",
   "Leave unpaid for now.": "ယခု မပေးရသေးဟု ထားပါ။",
   "Membership fee": "အသင်းဝင်ကြေး",
   "The membership started. The receipt is ready.":

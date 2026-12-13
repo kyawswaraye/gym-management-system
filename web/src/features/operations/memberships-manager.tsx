@@ -146,7 +146,7 @@ function feeDue(price: string, discount: string): string {
   const offCents = moneyCents(off);
   if (listCents === null || offCents === null) return "";
   const due = listCents - offCents;
-  if (due <= 0) return "";
+  if (due <= 0) return "0.00";
   return `${Math.floor(due / 100)}.${String(due % 100).padStart(2, "0")}`;
 }
 
@@ -816,19 +816,28 @@ export function MembershipsManager({
     }
     const form = new FormData(event.currentTarget);
     const recordingFee = collectFee && canRecordPayment;
-    const amount = canonicalMoney(feeAmountValue, { allowZero: false });
+    const amount = canonicalMoney(feeAmountValue, { allowZero: true });
+    const complimentary = recordingFee && amount === "0.00";
     const description = feeDescriptionValue.trim();
     const sessionId = String(form.get("cash_session_id") ?? "");
+    const listPrice = selectedPlan
+      ? canonicalMoney(selectedPlan.price, { allowZero: true })
+      : null;
     if (recordingFee) {
       if (!amount) {
-        setMembershipFormError("Enter an amount greater than zero.");
+        setMembershipFormError("Enter an amount of zero or more.");
         return;
       }
-      if (!description || description.length > 255) {
+      if (!complimentary && (!description || description.length > 255)) {
         setMembershipFormError("Enter a description up to 255 characters.");
         return;
       }
-      if (canApprovePayment && feeMethod === "CASH" && !sessionId) {
+      if (
+        !complimentary &&
+        canApprovePayment &&
+        feeMethod === "CASH" &&
+        !sessionId
+      ) {
         setMembershipFormError("Select an open cash session.");
         return;
       }
@@ -836,21 +845,26 @@ export function MembershipsManager({
     if (!beginSharedPending()) return;
     setMembershipFormError("");
     const printWindow =
-      recordingFee && canApprovePayment && canViewReceipts
+      recordingFee && !complimentary && canApprovePayment && canViewReceipts
         ? openBlankPrintWindow()
         : null;
+    const typedNote = String(form.get("note") ?? "").trim();
+    const reference = feeReference.trim();
     const body = {
       member_id: selectedMember.id,
       plan_id: String(form.get("plan_id") ?? ""),
       start_date: String(form.get("start_date") ?? ""),
-      discount_amount: String(form.get("discount_amount") || "0.00"),
-      note: String(form.get("note") ?? "").trim(),
+      discount_amount:
+        complimentary && listPrice
+          ? listPrice
+          : String(form.get("discount_amount") || "0.00"),
+      note: complimentary && !typedNote && reference ? reference : typedNote,
     } satisfies MembershipCreateRequest;
     let feeFailed = false;
     let receiptId: string | null = null;
     try {
       const created = await operationMutation<Membership>("memberships/", body);
-      if (recordingFee && amount) {
+      if (recordingFee && amount && !complimentary) {
         const recorded = await recordMembershipFee(created, {
           amount,
           description,
@@ -2003,11 +2017,18 @@ export function MembershipsManager({
                             setFeeDescriptionTouched(true);
                             setFeeDescription(event.target.value);
                           }}
-                          required
+                          required={
+                            canonicalMoney(feeAmountValue, {
+                              allowZero: true,
+                            }) !== "0.00"
+                          }
                           value={feeDescriptionValue}
                         />
                       </label>
-                      {canApprovePayment && feeMethod === "CASH" ? (
+                      {canApprovePayment &&
+                      feeMethod === "CASH" &&
+                      canonicalMoney(feeAmountValue, { allowZero: true }) !==
+                        "0.00" ? (
                         <div className="md:col-span-2">
                           <CashSessionSelect
                             collectionError={openSessions.error}

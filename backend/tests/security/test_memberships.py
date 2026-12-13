@@ -316,6 +316,7 @@ def test_membership_sale_is_scoped_immutable_and_paged() -> None:
     assert full_discount.status_code == 201, full_discount.json()
     assert full_discount.json()["data"]["list_price"] == "10.00"
     assert full_discount.json()["data"]["final_amount"] == "0.00"
+    assert full_discount.json()["data"]["payment_status"] == "PAID"
     assert full_discount.json()["data"]["status"] == "ACTIVE"
 
     inactive_member = _member(api, owner_headers, first_name="Cara")
