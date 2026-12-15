@@ -536,9 +536,12 @@ async function expectRenderedDashboard(
     }),
   ).toHaveCount(0);
   await expect(
-    page.getByText(`${data.range.date_from} to ${data.range.date_to}`, {
-      exact: true,
-    }),
+    page.getByText(
+      `${formatAppDate(data.range.date_from)} to ${formatAppDate(data.range.date_to)}`,
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   await expect(page.getByText(data.timezone, { exact: true })).toBeVisible();
 
