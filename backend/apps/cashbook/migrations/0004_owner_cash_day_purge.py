@@ -9,7 +9,7 @@ other till that lost a reversal, and turns the triggers back on.
 from django.db import migrations
 
 FORWARD_SQL = r"""
-CREATE FUNCTION app_purge_cash_session(p_gym uuid, p_session uuid, p_actor uuid)
+CREATE OR REPLACE FUNCTION app_purge_cash_session(p_gym uuid, p_session uuid, p_actor uuid)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -585,6 +585,7 @@ BEGIN
         AND product.image_asset_id = asset.id
     );
 
+  SET CONSTRAINTS ALL IMMEDIATE;
   FOREACH rel IN ARRAY relations LOOP
     EXECUTE format('ALTER TABLE %I ENABLE TRIGGER USER', rel);
   END LOOP;

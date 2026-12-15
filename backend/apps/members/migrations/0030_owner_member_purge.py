@@ -8,7 +8,7 @@ the affected till totals, and turns the triggers back on before it returns.
 from django.db import migrations
 
 FORWARD_SQL = r"""
-CREATE FUNCTION app_purge_member(p_gym uuid, p_member uuid, p_actor uuid)
+CREATE OR REPLACE FUNCTION app_purge_member(p_gym uuid, p_member uuid, p_actor uuid)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -386,6 +386,7 @@ BEGIN
   WHERE gym_id = p_gym AND id IN (SELECT id FROM purge_file);
   DELETE FROM members_member WHERE gym_id = p_gym AND id = p_member;
 
+  SET CONSTRAINTS ALL IMMEDIATE;
   FOREACH rel IN ARRAY relations LOOP
     EXECUTE format('ALTER TABLE %I ENABLE TRIGGER USER', rel);
   END LOOP;

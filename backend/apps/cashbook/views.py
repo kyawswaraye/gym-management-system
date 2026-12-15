@@ -239,12 +239,16 @@ class OpenCashSessionView(CashCommandView):
 
 
 class CashSessionDetailView(CashCommandView):
+    @method_decorator(transaction.non_atomic_requests)
     def dispatch(self, request: Any, *args: Any, **kwargs: Any) -> HttpResponse:
-        # GET stays in the request transaction. The command dispatch commits
-        # authentication first, which drops the gym context and hides the session.
+        # Django decides the request transaction from this dispatch. DELETE
+        # must stay outside it so the idempotency runner can commit its claim.
+        # GET keeps one transaction, because committing authentication first
+        # drops the gym context and hides the session.
         if request.method == "DELETE":
             return CashCommandView.dispatch(self, request, *args, **kwargs)
-        return cast(HttpResponse, CashbookAPIView.dispatch(self, request, *args, **kwargs))
+        with transaction.atomic():
+            return cast(HttpResponse, CashbookAPIView.dispatch(self, request, *args, **kwargs))
 
     def get_throttles(self) -> list[Any]:
         if self.request.method == "DELETE":
