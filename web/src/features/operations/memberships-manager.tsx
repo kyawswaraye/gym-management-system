@@ -34,7 +34,7 @@ import {
 import { formatAppDate } from "@/lib/date";
 import { actionButtonClass } from "@/lib/ui/action-button";
 import { LoadingMark } from "@/components/loading-mark";
-import { SortHeading } from "@/features/finance/ui";
+import { CursorControls, DateInput, SortHeading } from "@/features/finance/ui";
 import { DigitInput } from "@/lib/ui/digit-input";
 import { compactIdentifier, IdentifierValue } from "@/lib/ui/identifier";
 import type {
@@ -89,7 +89,14 @@ const EXPIRY_LABELS: Record<ExpiryBucket, string> = {
   within_30_days: "Within 30 days",
 };
 
-type MembershipSort = "recent" | "name";
+type MembershipSort =
+  | "recent"
+  | "name"
+  | "name_desc"
+  | "start"
+  | "start_asc"
+  | "status"
+  | "status_desc";
 
 const FEE_METHODS = [
   "CASH",
@@ -367,7 +374,10 @@ function requestMembershipPage(
     if (after) query.after = after;
     return listMembershipExpiry(query);
   }
-  const query: MembershipListQuery = { limit: PAGE_LIMIT, sort: filters.sort };
+  const query: Omit<MembershipListQuery, "sort"> & { sort: MembershipSort } = {
+    limit: PAGE_LIMIT,
+    sort: filters.sort,
+  };
   const search = filters.search.trim();
   if (search) query.search = search;
   if (filters.status) query.status = filters.status;
@@ -446,6 +456,8 @@ export function MembershipsManager({
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const requestVersion = useRef(0);
   const appliedCursors = useRef(new Set<string>());
+  const pageCursors = useRef<string[]>([""]);
+  const [pageIndex, setPageIndex] = useState(0);
   const planRequest = useRef(0);
   const planLocks = useRef(new Set<string>());
   const planVersions = useRef(new Map<string, number>());
@@ -507,6 +519,8 @@ export function MembershipsManager({
   function resetMembershipPage() {
     listEpoch.current += 1;
     appliedCursors.current = new Set();
+    pageCursors.current = [""];
+    setPageIndex(0);
     requestVersion.current += 1;
     setMemberships([]);
     setNextAfter(null);
@@ -521,6 +535,8 @@ export function MembershipsManager({
     listEpoch.current += 1;
     const version = ++requestVersion.current;
     appliedCursors.current = new Set();
+    pageCursors.current = [""];
+    setPageIndex(0);
     setMemberships([]);
     setNextAfter(null);
     setHasMore(false);
@@ -582,6 +598,8 @@ export function MembershipsManager({
           const page = await requestMembershipPage(currentFilters);
           if (version !== requestVersion.current) return;
           setMemberships(uniqueById(page.data));
+          pageCursors.current = [""];
+          setPageIndex(0);
           const next = page.meta.next_after;
           const stop =
             !page.meta.has_more || !next || appliedCursors.current.has(next);
@@ -619,32 +637,50 @@ export function MembershipsManager({
     startMembershipButtonRef.current?.focus();
   }, [showMembershipForm]);
 
-  async function loadMore() {
+  async function goNext() {
     const cursor = nextAfter;
-    if (
-      !hasMore ||
-      !cursor ||
-      paging ||
-      loading ||
-      appliedCursors.current.has(cursor)
-    ) {
-      if (cursor && appliedCursors.current.has(cursor)) {
-        setHasMore(false);
-        setNextAfter(null);
-      }
+    if (!hasMore || !cursor || paging || loading || pageIndex >= 19) return;
+    if (pageCursors.current.includes(cursor)) {
+      setHasMore(false);
+      setNextAfter(null);
       return;
     }
     const version = ++requestVersion.current;
-    appliedCursors.current.add(cursor);
     setPaging(true);
     setError("");
     setErrorScope(null);
     try {
       const page = await requestMembershipPage(filters, cursor);
       if (version !== requestVersion.current) return;
-      publishPage(page, "append", cursor);
+      publishPage(page, "replace", cursor);
+      pageCursors.current = [
+        ...pageCursors.current.slice(0, pageIndex + 1),
+        cursor,
+      ];
+      setPageIndex(pageIndex + 1);
     } catch (caught) {
-      appliedCursors.current.delete(cursor);
+      if (version === requestVersion.current) {
+        setError(errorText(caught, tx("Unable to load memberships.")));
+        setErrorScope("page");
+      }
+    } finally {
+      if (version === requestVersion.current) setPaging(false);
+    }
+  }
+
+  async function goPrevious() {
+    if (pageIndex === 0 || paging || loading) return;
+    const cursor = pageCursors.current[pageIndex - 1] ?? "";
+    const version = ++requestVersion.current;
+    setPaging(true);
+    setError("");
+    setErrorScope(null);
+    try {
+      const page = await requestMembershipPage(filters, cursor || undefined);
+      if (version !== requestVersion.current) return;
+      publishPage(page, "replace", cursor || undefined);
+      setPageIndex(pageIndex - 1);
+    } catch (caught) {
       if (version === requestVersion.current) {
         setError(errorText(caught, tx("Unable to load memberships.")));
         setErrorScope("page");
@@ -656,7 +692,7 @@ export function MembershipsManager({
 
   function retry() {
     if (errorScope === "page") {
-      void loadMore();
+      void goNext();
       return;
     }
     void refreshMemberships();
@@ -1567,13 +1603,15 @@ export function MembershipsManager({
               <tr>
                 <th className="px-5 py-3" scope="col">
                   <SortHeading
-                    active
+                    active={sort === "name" || sort === "recent"}
                     direction={sort === "name" ? "asc" : "desc"}
                     disabled={listMode !== "all"}
                     hint={
                       sort === "name"
                         ? "Sorted by member name. Show newest first."
-                        : "Showing newest first. Sort by member name."
+                        : sort === "recent"
+                          ? "Showing newest first. Sort by member name."
+                          : "Sort by member name."
                     }
                     label="Member"
                     onSort={() => {
@@ -1588,17 +1626,51 @@ export function MembershipsManager({
                   {" "}
                   {tx("Plan")}{" "}
                 </th>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Dates")}{" "}
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active={sort === "start" || sort === "start_asc"}
+                    direction={sort === "start_asc" ? "asc" : "desc"}
+                    disabled={listMode !== "all"}
+                    hint={
+                      sort === "start"
+                        ? "Sorted by start date, newest first."
+                        : sort === "start_asc"
+                          ? "Sorted by start date, oldest first."
+                          : "Sort by start date."
+                    }
+                    label="Dates"
+                    onSort={() => {
+                      setSort((current) =>
+                        current === "start" ? "start_asc" : "start",
+                      );
+                      resetMembershipPage();
+                    }}
+                  />
                 </th>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
                   {" "}
                   {tx("Total")}{" "}
                 </th>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Status")}{" "}
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active={sort === "status" || sort === "status_desc"}
+                    direction={sort === "status_desc" ? "desc" : "asc"}
+                    disabled={listMode !== "all"}
+                    hint={
+                      sort === "status"
+                        ? "Sorted by status, A to Z."
+                        : sort === "status_desc"
+                          ? "Sorted by status, Z to A."
+                          : "Sort by status."
+                    }
+                    label="Status"
+                    onSort={() => {
+                      setSort((current) =>
+                        current === "status" ? "status_desc" : "status",
+                      );
+                      resetMembershipPage();
+                    }}
+                  />
                 </th>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
                   {" "}
@@ -1727,24 +1799,14 @@ export function MembershipsManager({
             </tbody>
           </table>
         </div>
-        {paging ? (
-          <p className="m-4 text-center text-sm text-slate-500" role="status">
-            {" "}
-            {tx("Loading more memberships.")}{" "}
-          </p>
-        ) : null}
-        {hasMore && nextAfter ? (
-          <div className="flex justify-center border-t border-slate-100 px-4 py-4">
-            <button
-              className="inline-flex h-9 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm enabled:hover:bg-slate-50 disabled:opacity-40"
-              disabled={paging}
-              onClick={() => void loadMore()}
-              type="button"
-            >
-              {tx("Load more memberships")}
-            </button>
-          </div>
-        ) : null}
+        <CursorControls
+          bounded={hasMore && pageIndex >= 19}
+          hasMore={hasMore && pageIndex < 19}
+          index={pageIndex}
+          onNext={() => void goNext()}
+          onPrevious={() => void goPrevious()}
+          pending={paging}
+        />
       </section>
       {archiveTarget ? (
         <ArchivePlanDialog
@@ -1887,12 +1949,10 @@ export function MembershipsManager({
                 <label className="field">
                   {" "}
                   {tx("Start date")}{" "}
-                  <input
-                    className="input"
+                  <DateInput
                     name="start_date"
                     onChange={(event) => setDraftStartDate(event.target.value)}
                     required
-                    type="date"
                     value={draftStartDate}
                   />
                 </label>
@@ -1986,12 +2046,10 @@ export function MembershipsManager({
                       </label>
                       <label className="field">
                         {tx("Payment business date")}
-                        <input
-                          className="input"
+                        <DateInput
                           name="fee_business_date"
                           onChange={(event) => setFeeDate(event.target.value)}
                           required
-                          type="date"
                           value={feeDate}
                         />
                       </label>

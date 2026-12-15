@@ -108,7 +108,11 @@ describe("Members manager", () => {
     expect(screen.getByText("01-01-2026")).toBeInTheDocument();
     expect(screen.getByText("ACTIVE")).toBeInTheDocument();
     expect(screen.queryByText("ada lovelace")).not.toBeInTheDocument();
-    expect(listMembers).toHaveBeenCalledWith({ limit: 25 });
+    expect(listMembers).toHaveBeenCalledWith({
+      limit: 25,
+      sort: "joined",
+      direction: "desc",
+    });
   });
 
   it("loads the next page, dedupes ids, and stops a repeated cursor", async () => {
@@ -123,9 +127,7 @@ describe("Members manager", () => {
       .mockResolvedValueOnce(page([member(), grace], "cursor.next"));
     render(<MembersManager canCreate defaultDate="2026-10-17" />);
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load more members" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
 
     expect(
       await screen.findByRole("link", { name: "Grace Hopper" }),
@@ -133,11 +135,12 @@ describe("Members manager", () => {
     expect(screen.getAllByRole("link", { name: "Ada Lovelace" })).toHaveLength(
       1,
     );
-    expect(
-      screen.queryByRole("button", { name: "Load more members" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(listMembers).toHaveBeenNthCalledWith(2, {
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       after: "cursor.next",
     });
     expect(listMembers).toHaveBeenCalledTimes(2);
@@ -164,7 +167,7 @@ describe("Members manager", () => {
       await screen.findByRole("link", { name: "Ada Lovelace" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more members" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(requests).toHaveLength(2));
     fireEvent.change(screen.getByLabelText("Search members"), {
       target: { value: "A" },
@@ -224,6 +227,8 @@ describe("Members manager", () => {
     ).not.toBeInTheDocument();
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       search: "Grace",
       status: "ACTIVE",
       joined_from: "2026-01-01",
@@ -259,7 +264,11 @@ describe("Members manager", () => {
     ]);
 
     await waitFor(() => expect(requests).toHaveLength(1));
-    expect(listMembers).toHaveBeenCalledWith({ limit: 25 });
+    expect(listMembers).toHaveBeenCalledWith({
+      limit: 25,
+      sort: "joined",
+      direction: "desc",
+    });
     expect(vi.mocked(listMembers).mock.calls[0]?.[0]).not.toHaveProperty(
       "is_pt_client",
     );
@@ -274,6 +283,8 @@ describe("Members manager", () => {
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       is_pt_client: true,
     });
 
@@ -284,7 +295,11 @@ describe("Members manager", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading members.");
     await waitFor(() => expect(requests).toHaveLength(3));
-    expect(vi.mocked(listMembers).mock.calls[2]?.[0]).toEqual({ limit: 25 });
+    expect(vi.mocked(listMembers).mock.calls[2]?.[0]).toEqual({
+      limit: 25,
+      sort: "joined",
+      direction: "desc",
+    });
     expect(vi.mocked(listMembers).mock.calls[2]?.[0]).not.toHaveProperty(
       "is_pt_client",
     );
@@ -319,6 +334,8 @@ describe("Members manager", () => {
     await waitFor(() => expect(requests).toHaveLength(4));
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       is_pt_client: true,
     });
     requests[3]?.resolve(
@@ -360,7 +377,7 @@ describe("Members manager", () => {
       target: { value: "Ada" },
     });
     const loadMore = await screen.findByRole("button", {
-      name: "Load more members",
+      name: "Next page",
     });
     vi.mocked(listMembers).mockRejectedValueOnce(
       new Error("Page unavailable."),
@@ -409,9 +426,7 @@ describe("Members manager", () => {
       .mockResolvedValueOnce(page([grace]))
       .mockResolvedValue(page([hopper]));
     render(<MembersManager canCreate defaultDate="2026-10-17" />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load more members" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
     expect(
       await screen.findByRole("link", { name: "Grace Hopper" }),
     ).toBeInTheDocument();
@@ -420,6 +435,8 @@ describe("Members manager", () => {
     await waitFor(() =>
       expect(listMembers).toHaveBeenLastCalledWith({
         limit: 25,
+        sort: "joined",
+        direction: "desc",
         status: "ACTIVE",
       }),
     );
@@ -475,6 +492,8 @@ describe("Members manager", () => {
     expect(screen.queryByText("MEM-000002")).not.toBeInTheDocument();
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       status: "ACTIVE",
     });
     expect(vi.mocked(listMembers).mock.calls.at(-1)?.[0]).not.toHaveProperty(
@@ -516,10 +535,12 @@ describe("Members manager", () => {
     expect(
       await screen.findByRole("link", { name: "Ada Lovelace" }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Load more members" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       after: "cursor.next",
     });
 
@@ -536,7 +557,7 @@ describe("Members manager", () => {
       screen.queryByRole("link", { name: "Ada Lovelace" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Load more members" }),
+      screen.queryByRole("button", { name: "Next page" }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading members.");
 
@@ -556,6 +577,8 @@ describe("Members manager", () => {
     await waitFor(() => expect(requests.length).toBeGreaterThan(2));
     expect(listMembers).toHaveBeenLastCalledWith({
       limit: 25,
+      sort: "joined",
+      direction: "desc",
       status: "ARCHIVED",
     });
     expect(vi.mocked(listMembers).mock.calls.at(-1)?.[0]).not.toHaveProperty(
@@ -618,6 +641,8 @@ describe("Members manager", () => {
     await waitFor(() =>
       expect(listMembers).toHaveBeenLastCalledWith({
         limit: 25,
+        sort: "joined",
+        direction: "desc",
         status: "ARCHIVED",
       }),
     );
@@ -728,6 +753,8 @@ describe("Members manager", () => {
     await waitFor(() =>
       expect(listMembers).toHaveBeenLastCalledWith({
         limit: 25,
+        sort: "joined",
+        direction: "desc",
         status: "ARCHIVED",
       }),
     );
@@ -1064,6 +1091,8 @@ describe("Members directory archive", () => {
     await waitFor(() =>
       expect(listMembers).toHaveBeenLastCalledWith({
         limit: 25,
+        sort: "joined",
+        direction: "desc",
         status: "ACTIVE",
       }),
     );
@@ -1296,8 +1325,8 @@ describe("Members directory archive", () => {
       await screen.findByRole("button", { name: "Delete Ada Lovelace" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Delete Grace Hopper" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Delete Grace Hopper" }),
+    ).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Delete Ada Lovelace" }),

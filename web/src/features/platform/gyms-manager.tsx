@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
+import { CursorControls } from "@/features/finance/ui";
 import { MyanmarRegionCityFields } from "@/features/operations/myanmar-place-fields";
 import {
   platformGet,
@@ -90,6 +91,8 @@ export function GymsManager({ canProvision }: { canProvision: boolean }) {
   const [salePlanId, setSalePlanId] = useState("");
   const [includeAi, setIncludeAi] = useState(false);
   const [nextAfter, setNextAfter] = useState<string | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageCursors = useRef<string[]>([""]);
   const [pending, setPending] = useState(false);
   const [provisioning, setProvisioning] = useState(false);
   const [address, setAddress] = useState({ region: "", city: "" });
@@ -109,8 +112,13 @@ export function GymsManager({ canProvision }: { canProvision: boolean }) {
       const body = await platformGetCollection<PlatformGym>(
         `admin/gyms${suffix}`,
       );
-      setGyms((current) => (after ? [...current, ...body.data] : body.data));
-      setNextAfter(body.meta.next_after ?? null);
+      setGyms(body.data);
+      const next = body.meta.next_after ?? null;
+      setNextAfter(next && next !== after ? next : null);
+      if (!after) {
+        pageCursors.current = [""];
+        setPageIndex(0);
+      }
     },
     [],
   );
@@ -659,30 +667,51 @@ export function GymsManager({ canProvision }: { canProvision: boolean }) {
             </p>
           ) : null}
         </div>
-        {nextAfter ? (
-          <div className="border-t border-slate-100 px-4 py-4 text-center sm:px-5">
-            <button
-              className="button"
-              disabled={loading}
-              onClick={() => {
-                setLoading(true);
-                void loadGyms(search, nextAfter, status, aiAccess)
-                  .catch((reason: unknown) =>
-                    setError(
-                      reason instanceof Error
-                        ? reason.message
-                        : tx("Unable to load more gyms."),
-                    ),
-                  )
-                  .finally(() => setLoading(false));
-              }}
-              type="button"
-            >
-              {" "}
-              {tx("Load more")}{" "}
-            </button>
-          </div>
-        ) : null}
+        <CursorControls
+          bounded={Boolean(nextAfter) && pageIndex >= 19}
+          hasMore={Boolean(nextAfter) && pageIndex < 19}
+          index={pageIndex}
+          onNext={() => {
+            if (!nextAfter || pageCursors.current.includes(nextAfter)) {
+              setNextAfter(null);
+              return;
+            }
+            const cursor = nextAfter;
+            setLoading(true);
+            void loadGyms(search, cursor, status, aiAccess)
+              .then(() => {
+                pageCursors.current = [
+                  ...pageCursors.current.slice(0, pageIndex + 1),
+                  cursor,
+                ];
+                setPageIndex(pageIndex + 1);
+              })
+              .catch((reason: unknown) =>
+                setError(
+                  reason instanceof Error
+                    ? reason.message
+                    : tx("Unable to load more gyms."),
+                ),
+              )
+              .finally(() => setLoading(false));
+          }}
+          onPrevious={() => {
+            if (pageIndex === 0) return;
+            const cursor = pageCursors.current[pageIndex - 1] ?? "";
+            setLoading(true);
+            void loadGyms(search, cursor || undefined, status, aiAccess)
+              .then(() => setPageIndex(pageIndex - 1))
+              .catch((reason: unknown) =>
+                setError(
+                  reason instanceof Error
+                    ? reason.message
+                    : tx("Unable to load more gyms."),
+                ),
+              )
+              .finally(() => setLoading(false));
+          }}
+          pending={loading}
+        />
       </section>
     </div>
   );

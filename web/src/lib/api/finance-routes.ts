@@ -67,6 +67,13 @@ function action(path: string, name: string): RegExp {
   return new RegExp(`^/api/v1/${path}/${UUID}/${name}/$`);
 }
 
+function searchValue(values: ReadonlyMap<string, string>): boolean {
+  const search = values.get("search");
+  return (
+    search === undefined || (search.length <= 100 && search.trim().length > 0)
+  );
+}
+
 function enumValue(
   values: ReadonlyMap<string, string>,
   key: string,
@@ -133,7 +140,7 @@ const FINANCE_ROUTES: readonly Rule[] = [
   },
   {
     pattern: id("cash-sessions"),
-    methods: READ,
+    methods: new Set(["GET", "DELETE"]),
   },
   {
     pattern: action("cash-sessions", "adjustments"),
@@ -151,6 +158,8 @@ const FINANCE_ROUTES: readonly Rule[] = [
       "business_date",
       "source_type",
       "direction",
+      "search",
+      "sort",
       "limit",
       "after",
     ]),
@@ -158,7 +167,9 @@ const FINANCE_ROUTES: readonly Rule[] = [
       uuidValue(values, "cash_session_id") &&
       dateValue(values, "business_date") &&
       enumValue(values, "source_type", SOURCE_TYPES) &&
-      enumValue(values, "direction", DIRECTIONS),
+      enumValue(values, "direction", DIRECTIONS) &&
+      searchValue(values) &&
+      enumValue(values, "sort", new Set(["recent", "amount"])),
   },
   {
     pattern: /^\/api\/v1\/payments\/$/,
@@ -170,6 +181,8 @@ const FINANCE_ROUTES: readonly Rule[] = [
       "membership",
       "method",
       "purpose",
+      "search",
+      "sort",
       "limit",
       "after",
     ]),
@@ -179,7 +192,9 @@ const FINANCE_ROUTES: readonly Rule[] = [
       uuidValue(values, "member") &&
       uuidValue(values, "membership") &&
       enumValue(values, "method", METHODS) &&
-      enumValue(values, "purpose", PURPOSES),
+      enumValue(values, "purpose", PURPOSES) &&
+      searchValue(values) &&
+      enumValue(values, "sort", new Set(["recent", "name", "amount"])),
   },
   {
     pattern: id("payments"),
@@ -217,6 +232,7 @@ const FINANCE_ROUTES: readonly Rule[] = [
       "business_date",
       "member",
       "payment",
+      "search",
       "limit",
       "after",
     ]),
@@ -224,7 +240,8 @@ const FINANCE_ROUTES: readonly Rule[] = [
       enumValue(values, "status", RECEIPT_STATUSES) &&
       dateValue(values, "business_date") &&
       uuidValue(values, "member") &&
-      uuidValue(values, "payment"),
+      uuidValue(values, "payment") &&
+      searchValue(values),
   },
   {
     pattern: id("receipts"),
@@ -403,11 +420,19 @@ const FINANCE_ROUTES: readonly Rule[] = [
   {
     pattern: /^\/api\/v1\/retail-sales\/$/,
     methods: COLLECTION,
-    filters: new Set(["status", "business_date", "member", "limit", "after"]),
+    filters: new Set([
+      "status",
+      "business_date",
+      "member",
+      "search",
+      "limit",
+      "after",
+    ]),
     check: (values) =>
       enumValue(values, "status", WORKFLOW_STATUSES) &&
       dateValue(values, "business_date") &&
-      uuidValue(values, "member"),
+      uuidValue(values, "member") &&
+      searchValue(values),
   },
   {
     pattern: id("retail-sales"),

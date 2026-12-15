@@ -568,6 +568,15 @@ export function InventoryManager({
     }
   }
 
+  function openProductHistory(row: Product) {
+    setMovementProduct(row);
+    setMovementType("");
+    setMovementDate("");
+    setSelectedId(row.id);
+    setProduct(row);
+    openSection("movements");
+  }
+
   function selectProduct(id: string) {
     if (id !== selectedId) setProduct(null);
     setSelectedId(id);
@@ -812,7 +821,7 @@ export function InventoryManager({
             </ul>
           ) : null}
           {showCategoryPaging ? (
-            <div className="border-t border-slate-100 px-5 py-4 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={categories.bounded}
                 hasMore={categories.hasMore}
@@ -1194,6 +1203,16 @@ export function InventoryManager({
                                       : tx("Inactive")
                                   }
                                 />
+                                <button
+                                  className="button button-view button-sm"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openProductHistory(row);
+                                  }}
+                                  type="button"
+                                >
+                                  {tx("Stock movements")}
+                                </button>
                                 {canDelete ? (
                                   <button
                                     className="button button-delete button-sm"
@@ -1221,7 +1240,7 @@ export function InventoryManager({
                 </div>
               ) : null}
               {showProductPaging ? (
-                <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+                <div className="contents">
                   <CursorControls
                     bounded={activeRows.bounded}
                     hasMore={activeRows.hasMore}
@@ -1395,8 +1414,15 @@ export function InventoryManager({
                         )}{" "}
                       </p>
                     </div>
-                    {(canManage || canAdjust) && !editing && !adjusting ? (
+                    {!editing && !adjusting ? (
                       <div className="flex flex-wrap gap-2 border-t border-slate-100 px-5 py-4">
+                        <button
+                          className="button button-view"
+                          onClick={() => openProductHistory(product)}
+                          type="button"
+                        >
+                          {tx("Stock movements")}
+                        </button>
                         {canManage ? (
                           <button
                             className="button button-edit"
@@ -1897,7 +1923,7 @@ export function InventoryManager({
             </div>
           ) : null}
           {showMovementPaging ? (
-            <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={movements.bounded}
                 hasMore={movements.hasMore}
@@ -1928,10 +1954,18 @@ export function InventoryManager({
                 setCategoryToDelete(null);
                 clearFeedback();
                 categories.reload();
+                setToast(tx("{name} deleted.", { name: category.name }));
               })
-              .catch((caught: unknown) =>
-                fail(caught, "The category could not be deleted."),
-              )
+              .catch((caught: unknown) => {
+                setCategoryToDelete(null);
+                clearFeedback();
+                setToast(
+                  financeError(
+                    caught,
+                    tx("Delete the products in this category first."),
+                  ),
+                );
+              })
               .finally(() => setPending(false));
           }}
           pending={pending}

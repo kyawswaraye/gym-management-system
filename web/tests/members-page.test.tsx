@@ -19,17 +19,20 @@ vi.mock("@/features/operations/members-manager", () => ({
   MembersManager: ({
     canArchive,
     canCreate,
+    canDelete,
     canRestore,
     defaultDate,
   }: {
     canArchive: boolean;
     canCreate: boolean;
+    canDelete: boolean;
     canRestore: boolean;
     defaultDate: string;
   }) => (
     <section>
       <p>archive:{String(canArchive)}</p>
       <p>create:{String(canCreate)}</p>
+      <p>delete:{String(canDelete)}</p>
       <p>restore:{String(canRestore)}</p>
       <p>date:{defaultDate}</p>
     </section>
@@ -38,7 +41,11 @@ vi.mock("@/features/operations/members-manager", () => ({
 
 const requireSession = vi.mocked(requireTenantSession);
 
-function session(permissions: string[], features: string[]): CurrentUser {
+function session(
+  permissions: string[],
+  features: string[],
+  owner = false,
+): CurrentUser {
   return {
     principal_type: "STAFF",
     permissions,
@@ -47,7 +54,7 @@ function session(permissions: string[], features: string[]): CurrentUser {
       limit_value: null,
     })),
     gym: { id: "gym-1", name: "Yangon Fitness", timezone: "UTC" },
-    gym_membership: { id: "membership-1", is_owner: false },
+    gym_membership: { id: "membership-1", is_owner: owner },
     user: { first_name: "Ada", email: "ada@example.test" },
   } as CurrentUser;
 }
@@ -80,6 +87,7 @@ describe("members page capability", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("create:true")).toBeInTheDocument();
     expect(screen.getByText("archive:false")).toBeInTheDocument();
+    expect(screen.getByText("delete:false")).toBeInTheDocument();
     expect(screen.getByText("restore:false")).toBeInTheDocument();
     expect(screen.getByText(/^date:\d{4}-\d{2}-\d{2}$/)).toBeInTheDocument();
 
@@ -104,6 +112,22 @@ describe("members page capability", () => {
     );
     rerender(await MembersPage());
     expect(screen.getByText("archive:true")).toBeInTheDocument();
+    expect(screen.getByText("delete:false")).toBeInTheDocument();
     expect(screen.getByText("restore:false")).toBeInTheDocument();
+  });
+
+  it("passes delete access only for the owner", async () => {
+    requireSession.mockResolvedValue(
+      session(["members.view", "members.archive"], ["members"]),
+    );
+    const { rerender } = render(await MembersPage());
+    expect(screen.getByText("delete:false")).toBeInTheDocument();
+
+    requireSession.mockResolvedValue(
+      session(["members.view"], ["members"], true),
+    );
+    rerender(await MembersPage());
+    expect(screen.getByText("delete:true")).toBeInTheDocument();
+    expect(screen.getByText("archive:false")).toBeInTheDocument();
   });
 });

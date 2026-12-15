@@ -7,6 +7,7 @@ import {
   MEMBER_GENDERS,
   type MemberProfileInput,
 } from "@/features/operations/member-profile";
+import { DateInput } from "@/features/finance/ui";
 import { formatAppDate } from "@/lib/date";
 import {
   myanmarPlaceText,
@@ -144,12 +145,10 @@ export function MemberProfileFields({
       </label>
       <label className="field">
         {tx("Date of birth")}
-        <input
-          className="input"
+        <DateInput
           disabled={disabled}
           max={value.join_date || undefined}
           onChange={(event) => update("date_of_birth", event.target.value)}
-          type="date"
           value={value.date_of_birth}
         />
       </label>
@@ -208,12 +207,10 @@ export function MemberProfileFields({
       </fieldset>
       <label className="field">
         {tx("Join date")}
-        <input
-          className="input"
+        <DateInput
           disabled={disabled}
           onChange={(event) => update("join_date", event.target.value)}
           required
-          type="date"
           value={value.join_date}
         />
       </label>

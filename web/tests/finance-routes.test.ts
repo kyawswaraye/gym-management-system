@@ -37,9 +37,31 @@ describe("finance route allowlist", () => {
       ),
     ).toBe(false);
     expect(
+      allowsFinanceRoute("/api/v1/payments/", "?search=Ada&sort=name", "GET"),
+    ).toBe(true);
+    expect(allowsFinanceRoute("/api/v1/payments/", "?sort=joined", "GET")).toBe(
+      false,
+    );
+    expect(
+      allowsFinanceRoute(
+        "/api/v1/cash-transactions/",
+        "?search=Ada&sort=amount",
+        "GET",
+      ),
+    ).toBe(true);
+    expect(
+      allowsFinanceRoute("/api/v1/retail-sales/", "?search=Ada", "GET"),
+    ).toBe(true);
+    expect(
       allowsFinanceRoute("/api/v1/payments/", "?gym_id=other", "GET"),
     ).toBe(false);
     expect(allowsFinanceRoute("/api/v1/cash-sessions/", "", "DELETE")).toBe(
+      false,
+    );
+    expect(
+      allowsFinanceRoute(`/api/v1/cash-sessions/${ID}/`, "", "DELETE"),
+    ).toBe(true);
+    expect(allowsFinanceRoute(`/api/v1/cash-sessions/${ID}/`, "", "POST")).toBe(
       false,
     );
     expect(

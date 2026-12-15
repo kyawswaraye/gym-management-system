@@ -268,6 +268,10 @@ class MemberListQuerySerializer(StrictSerializer):
     joined_from = serializers.DateField(required=False)
     joined_to = serializers.DateField(required=False)
     is_pt_client = serializers.BooleanField(required=False, allow_null=True)
+    sort = serializers.ChoiceField(
+        choices=("name", "joined", "status"), required=False, default="name"
+    )
+    direction = serializers.ChoiceField(choices=("asc", "desc"), required=False, default="asc")
     limit = serializers.IntegerField(required=False, min_value=1, max_value=100, default=25)
     after = serializers.CharField(required=False, max_length=2048)
 
@@ -517,7 +521,18 @@ class MembershipListQuerySerializer(StrictSerializer):
     payment_status = serializers.ChoiceField(
         choices=Membership.PaymentStatus.choices, required=False
     )
-    sort = serializers.ChoiceField(choices=("recent", "name"), required=False)
+    sort = serializers.ChoiceField(
+        choices=(
+            "recent",
+            "name",
+            "name_desc",
+            "start",
+            "start_asc",
+            "status",
+            "status_desc",
+        ),
+        required=False,
+    )
     search = serializers.CharField(
         required=False, allow_blank=True, max_length=100, trim_whitespace=True, default=""
     )

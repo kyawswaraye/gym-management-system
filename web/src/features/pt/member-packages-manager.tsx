@@ -831,7 +831,7 @@ export function MemberPackagesManager({
               ) : null}
             </div>
             {showGrantPaging ? (
-              <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+              <div className="contents">
                 <CursorControls
                   bounded={grants.bounded}
                   hasMore={grants.hasMore}
@@ -968,7 +968,7 @@ export function MemberPackagesManager({
               ) : null}
             </div>
             {showLedgerPaging ? (
-              <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+              <div className="contents">
                 <CursorControls
                   bounded={ledger.bounded}
                   hasMore={ledger.hasMore}

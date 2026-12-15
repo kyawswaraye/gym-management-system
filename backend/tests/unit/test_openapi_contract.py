@@ -1037,13 +1037,19 @@ def test_openapi_documents_members() -> None:
     assert set(gender["enum"]) == {"FEMALE", "MALE", "OTHER", "UNSPECIFIED"}
     assert set(query) == {
         "after",
+        "direction",
         "is_pt_client",
         "joined_from",
         "joined_to",
         "limit",
         "search",
+        "sort",
         "status",
     }
+    assert set(query["sort"]["schema"]["enum"]) == {"name", "joined", "status"}
+    assert query["sort"]["schema"]["default"] == "name"
+    assert set(query["direction"]["schema"]["enum"]) == {"asc", "desc"}
+    assert query["direction"]["schema"]["default"] == "asc"
     assert query["limit"]["schema"]["default"] == 25
     assert query["limit"]["schema"]["minimum"] == 1
     assert query["limit"]["schema"]["maximum"] == 100

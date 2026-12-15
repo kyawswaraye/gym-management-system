@@ -44,7 +44,7 @@ from apps.cashbook.services import (
     assert_owner_may_adjust,
     audit_context,
     command_route,
-    delete_unused_cash_session,
+    delete_cash_session,
     open_cash_session,
     reconcile_cash_session,
     record_manual_adjustment,
@@ -295,7 +295,7 @@ class CashSessionDetailView(CashCommandView):
         context = audit_context(request)
 
         def mutate() -> IdempotentResponse:
-            removed_id = delete_unused_cash_session(
+            removed_id = delete_cash_session(
                 gym=request.gym,
                 actor=request.gym_membership,
                 session_id=id,

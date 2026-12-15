@@ -30,11 +30,11 @@ from apps.cashbook.exceptions import (
 )
 from apps.cashbook.models import CashSession, CashTransaction
 from apps.cashbook.selectors import (
-    annotate_cash_activity,
     holds_protected_role,
     membership_has_permission,
     restricts_to_own_sessions,
 )
+from apps.common.db.tenant_context import set_gym_context
 from apps.common.finance.money import parse_money
 from apps.tenants.models import Gym, GymFeatureEntitlement, GymMembership
 
@@ -433,10 +433,11 @@ def _store_open_totals(
     )
 
 
-_UNUSED_DAY = "This cash day has recorded money and cannot be deleted."
+_CLOSED_DAY = "Only a closed cash day can be deleted."
+_PURGE_FAILED = "This cash day could not be deleted."
 
 
-def delete_unused_cash_session(
+def delete_cash_session(
     *,
     gym: Gym,
     actor: GymMembership,
@@ -445,8 +446,9 @@ def delete_unused_cash_session(
     ip_address: str | None,
     user_agent: str,
 ) -> UUID:
-    """Remove a closed till that never received a payment, expense, or movement."""
+    """Remove a closed cash day and the payments, receipts, and movements on it."""
 
+    set_gym_context(gym_id=gym.id)
     gym, actor = revalidate_cash_actor(
         gym_id=gym.id,
         membership_id=actor.id,
@@ -454,15 +456,11 @@ def delete_unused_cash_session(
     )
     if not holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER"):
         raise PermissionDenied()
-    session = (
-        annotate_cash_activity(CashSession.objects.select_for_update())
-        .filter(gym_id=gym.id, id=session_id)
-        .first()
-    )
+    session = CashSession.objects.select_for_update().filter(gym_id=gym.id, id=session_id).first()
     if session is None:
         raise Http404
-    if session.status != CashSession.Status.CLOSED or getattr(session, "has_cash_activity", True):
-        raise ValidationError(_UNUSED_DAY)
+    if session.status != CashSession.Status.CLOSED:
+        raise ValidationError(_CLOSED_DAY)
     removed_id = session.id
     before = {
         "business_date": session.business_date.isoformat(),
@@ -474,13 +472,11 @@ def delete_unused_cash_session(
     try:
         with connection.cursor() as cursor:
             cursor.execute(
-                "DELETE FROM cashbook_cash_session WHERE gym_id = %s AND id = %s",
-                [gym.id, removed_id],
+                "SELECT app_purge_cash_session(%s, %s, %s)",
+                [gym.id, removed_id, actor.id],
             )
-            if cursor.rowcount != 1:
-                raise Http404
     except DatabaseError as exc:
-        raise ValidationError(_UNUSED_DAY) from exc
+        raise ValidationError(_PURGE_FAILED) from exc
     write_tenant_audit(
         gym=gym,
         actor_user=actor.user,

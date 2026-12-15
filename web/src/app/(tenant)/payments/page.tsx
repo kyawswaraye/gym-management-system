@@ -39,6 +39,11 @@ export default async function PaymentsPage() {
         canSubmit={session.permissions.includes("payments.submit")}
         canUpdate={session.permissions.includes("payments.update")}
         canViewReceipts={canViewReceipts}
+        canStartMembership={
+          session.permissions.includes("payments.create") &&
+          session.permissions.includes("memberships.create") &&
+          session.permissions.includes("memberships.view")
+        }
         canVoid={session.permissions.includes("payments.void")}
         canVoidReceipt={session.permissions.includes("receipts.void")}
         currency={session.gym?.currency ?? "THB"}

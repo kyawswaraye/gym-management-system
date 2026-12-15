@@ -35,6 +35,7 @@ import {
   memberDisplayName,
   RestoreMemberDialog,
 } from "@/features/operations/member-restore-dialog";
+import { CursorControls, DateInput, SortHeading } from "@/features/finance/ui";
 import { actionButtonClass } from "@/lib/ui/action-button";
 import type { Member, MemberListPage, MemberListQuery } from "@/types/api";
 
@@ -69,24 +70,60 @@ const DIRECTORY_VIEWS: ReadonlyArray<{
 
 type PtClientFilter = "" | "true";
 
+type MemberSort = "name" | "joined" | "status";
+type MemberDirection = "asc" | "desc";
+
 type MemberFilters = {
   search: string;
   status: "" | MemberStatus;
   joinedFrom: string;
   joinedTo: string;
   ptClient: PtClientFilter;
+  sort: MemberSort;
+  direction: MemberDirection;
 };
 
-function memberQuery(filters: MemberFilters, after?: string): MemberListQuery {
-  const query: MemberListQuery = { limit: PAGE_LIMIT };
+function memberQuery(
+  filters: MemberFilters,
+  after?: string,
+): MemberListQuery & { sort?: MemberSort; direction?: MemberDirection } {
+  const query: MemberListQuery & {
+    sort?: MemberSort;
+    direction?: MemberDirection;
+  } = { limit: PAGE_LIMIT };
   const search = filters.search.trim();
   if (search) query.search = search;
   if (filters.status) query.status = filters.status;
   if (filters.joinedFrom) query.joined_from = filters.joinedFrom;
   if (filters.joinedTo) query.joined_to = filters.joinedTo;
   if (filters.ptClient === "true") query.is_pt_client = true;
+  if (filters.sort !== "name") query.sort = filters.sort;
+  if (filters.direction !== "asc") query.direction = filters.direction;
   if (after) query.after = after;
   return query;
+}
+
+function memberSortHint(
+  column: MemberSort,
+  active: boolean,
+  direction: MemberDirection,
+): string {
+  if (column === "joined") {
+    if (!active) return "Sort by joined date.";
+    return direction === "desc"
+      ? "Sorted by joined date, newest first."
+      : "Sorted by joined date, oldest first.";
+  }
+  if (column === "status") {
+    if (!active) return "Sort by status.";
+    return direction === "asc"
+      ? "Sorted by status, A to Z."
+      : "Sorted by status, Z to A.";
+  }
+  if (!active) return "Sort by member name.";
+  return direction === "asc"
+    ? "Sorted by member name, A to Z."
+    : "Sorted by member name, Z to A.";
 }
 
 function uniqueMembers(rows: Member[]): Member[] {
@@ -96,16 +133,6 @@ function uniqueMembers(rows: Member[]): Member[] {
     seen.add(member.id);
     return true;
   });
-}
-
-function appendMembers(current: Member[], incoming: Member[]): Member[] {
-  const seen = new Set(current.map((member) => member.id));
-  const next = incoming.filter((member) => {
-    if (seen.has(member.id)) return false;
-    seen.add(member.id);
-    return true;
-  });
-  return next.length === 0 ? current : [...current, ...next];
 }
 
 function errorText(caught: unknown, fallback: string): string {
@@ -191,15 +218,29 @@ export function MembersManager({
   const [joinedFrom, setJoinedFrom] = useState("");
   const [joinedTo, setJoinedTo] = useState("");
   const [ptClient, setPtClient] = useState<PtClientFilter>("");
+  const [sort, setSort] = useState<MemberSort>("joined");
+  const [direction, setDirection] = useState<MemberDirection>("desc");
   const requestVersion = useRef(0);
   const appliedCursors = useRef(new Set<string>());
+  const pageCursors = useRef<string[]>([""]);
+  const [pageIndex, setPageIndex] = useState(0);
   const submitLock = useRef(false);
   const archiveLock = useRef(false);
   const restoreLock = useRef(false);
-  const filters = { search, status, joinedFrom, joinedTo, ptClient };
+  const filters = {
+    search,
+    status,
+    joinedFrom,
+    joinedTo,
+    ptClient,
+    sort,
+    direction,
+  };
 
   function resetPage() {
     appliedCursors.current = new Set();
+    pageCursors.current = [""];
+    setPageIndex(0);
     requestVersion.current += 1;
     setMembers([]);
     setNextAfter(null);
@@ -216,6 +257,8 @@ export function MembersManager({
   async function loadFirst() {
     const version = ++requestVersion.current;
     appliedCursors.current = new Set();
+    pageCursors.current = [""];
+    setPageIndex(0);
     setMembers([]);
     setNextAfter(null);
     setHasMore(false);
@@ -262,13 +305,23 @@ export function MembersManager({
 
   useEffect(() => {
     const version = ++requestVersion.current;
-    const currentFilters = { search, status, joinedFrom, joinedTo, ptClient };
+    const currentFilters = {
+      search,
+      status,
+      joinedFrom,
+      joinedTo,
+      ptClient,
+      sort,
+      direction,
+    };
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           const page = await listMembers(memberQuery(currentFilters));
           if (version !== requestVersion.current) return;
           setMembers(uniqueMembers(page.data));
+          pageCursors.current = [""];
+          setPageIndex(0);
           const cursor = applyCursor(
             page.meta,
             undefined,
@@ -294,7 +347,7 @@ export function MembersManager({
       window.clearTimeout(timer);
       requestVersion.current += 1;
     };
-  }, [joinedFrom, joinedTo, ptClient, search, status, tx]);
+  }, [direction, joinedFrom, joinedTo, ptClient, search, sort, status, tx]);
 
   useEffect(() => {
     if (!showCreate) return;
@@ -326,35 +379,56 @@ export function MembersManager({
       });
   }
 
-  async function loadMore() {
+  async function goNext() {
     const cursor = nextAfter;
-    if (
-      !hasMore ||
-      !cursor ||
-      paging ||
-      loading ||
-      appliedCursors.current.has(cursor)
-    ) {
-      if (cursor && appliedCursors.current.has(cursor)) {
-        setHasMore(false);
-        setNextAfter(null);
-      }
+    if (!hasMore || !cursor || paging || loading || pageIndex >= 19) return;
+    if (pageCursors.current.includes(cursor)) {
+      setHasMore(false);
+      setNextAfter(null);
       return;
     }
     const version = ++requestVersion.current;
-    appliedCursors.current.add(cursor);
     setPaging(true);
     setError("");
     setErrorScope(null);
     try {
       const page = await listMembers(memberQuery(filters, cursor));
       if (version !== requestVersion.current) return;
-      setMembers((current) => appendMembers(current, page.data));
+      setMembers(uniqueMembers(page.data));
       const next = applyCursor(page.meta, cursor, appliedCursors.current);
+      pageCursors.current = [
+        ...pageCursors.current.slice(0, pageIndex + 1),
+        cursor,
+      ];
+      setPageIndex(pageIndex + 1);
       setHasMore(next.hasMore);
       setNextAfter(next.nextAfter);
     } catch (caught) {
-      appliedCursors.current.delete(cursor);
+      if (version === requestVersion.current) {
+        setError(errorText(caught, tx("Unable to load members.")));
+        setErrorScope("page");
+      }
+    } finally {
+      if (version === requestVersion.current) setPaging(false);
+    }
+  }
+
+  async function goPrevious() {
+    if (pageIndex === 0 || paging || loading) return;
+    const cursor = pageCursors.current[pageIndex - 1] ?? "";
+    const version = ++requestVersion.current;
+    setPaging(true);
+    setError("");
+    setErrorScope(null);
+    try {
+      const page = await listMembers(memberQuery(filters, cursor || undefined));
+      if (version !== requestVersion.current) return;
+      setMembers(uniqueMembers(page.data));
+      const next = applyCursor(page.meta, cursor || undefined, new Set());
+      setPageIndex(pageIndex - 1);
+      setHasMore(next.hasMore);
+      setNextAfter(next.nextAfter);
+    } catch (caught) {
       if (version === requestVersion.current) {
         setError(errorText(caught, tx("Unable to load members.")));
         setErrorScope("page");
@@ -366,10 +440,20 @@ export function MembersManager({
 
   function retry() {
     if (errorScope === "page") {
-      void loadMore();
+      void goNext();
       return;
     }
     void loadFirst();
+  }
+
+  function sortBy(column: MemberSort) {
+    if (sort === column) {
+      setDirection((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSort(column);
+      setDirection(column === "joined" ? "desc" : "asc");
+    }
+    resetPage();
   }
 
   function selectStatus(next: "" | MemberStatus) {
@@ -497,7 +581,7 @@ export function MembersManager({
 
   async function confirmDelete() {
     const target = deleteTarget;
-    if (!target?.deletable || deleteLock.current || deleting || !canDelete) {
+    if (!target || deleteLock.current || deleting || !canDelete) {
       return;
     }
     deleteLock.current = true;
@@ -743,9 +827,9 @@ export function MembersManager({
               <option value="">{tx("All members")}</option>
               <option value="true">{tx("Active PT clients")}</option>
             </select>
-            <input
+            <DateInput
               aria-label={tx("Joined from")}
-              className="input xl:w-40"
+              className="xl:w-40"
               max={joinedTo || undefined}
               onChange={(event) => {
                 const value = event.target.value;
@@ -753,18 +837,16 @@ export function MembersManager({
                 if (joinedTo && value > joinedTo) setJoinedTo("");
                 resetPage();
               }}
-              type="date"
               value={joinedFrom}
             />
-            <input
+            <DateInput
               aria-label={tx("Joined to")}
-              className="input xl:w-40"
+              className="xl:w-40"
               min={joinedFrom || undefined}
               onChange={(event) => {
                 setJoinedTo(event.target.value);
                 resetPage();
               }}
-              type="date"
               value={joinedTo}
             />
           </div>
@@ -806,9 +888,14 @@ export function MembersManager({
           <table className="w-full text-left text-sm">
             <thead>
               <tr>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Member")}{" "}
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active={sort === "name"}
+                    direction={direction}
+                    hint={memberSortHint("name", sort === "name", direction)}
+                    label="Member"
+                    onSort={() => sortBy("name")}
+                  />
                 </th>
                 <th className="px-5 py-3 text-xs font-semibold" scope="col">
                   {" "}
@@ -818,13 +905,31 @@ export function MembersManager({
                   {" "}
                   {tx("Email")}{" "}
                 </th>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Joined")}{" "}
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active={sort === "joined"}
+                    direction={direction}
+                    hint={memberSortHint(
+                      "joined",
+                      sort === "joined",
+                      direction,
+                    )}
+                    label="Joined"
+                    onSort={() => sortBy("joined")}
+                  />
                 </th>
-                <th className="px-5 py-3 text-xs font-semibold" scope="col">
-                  {" "}
-                  {tx("Status")}{" "}
+                <th className="px-5 py-3" scope="col">
+                  <SortHeading
+                    active={sort === "status"}
+                    direction={direction}
+                    hint={memberSortHint(
+                      "status",
+                      sort === "status",
+                      direction,
+                    )}
+                    label="Status"
+                    onSort={() => sortBy("status")}
+                  />
                 </th>
                 {showActions ? (
                   <th className="px-5 py-3 text-xs font-semibold" scope="col">
@@ -917,7 +1022,7 @@ export function MembersManager({
                             {tx("Archive")}{" "}
                           </button>
                         ) : null}
-                        {canDelete && member.deletable ? (
+                        {canDelete ? (
                           <button
                             aria-label={tx("Delete {name}", { name })}
                             className="button button-delete button-sm"
@@ -997,25 +1102,14 @@ export function MembersManager({
             </tbody>
           </table>
         </div>
-        {paging ? (
-          <p className="m-4 text-center text-sm text-slate-500" role="status">
-            {" "}
-            {tx("Loading more members.")}{" "}
-          </p>
-        ) : null}
-        {hasMore && nextAfter ? (
-          <div className="flex justify-center border-t border-slate-100 p-4">
-            <button
-              className="button"
-              disabled={paging}
-              onClick={() => void loadMore()}
-              type="button"
-            >
-              {" "}
-              {tx("Load more members")}{" "}
-            </button>
-          </div>
-        ) : null}
+        <CursorControls
+          bounded={hasMore && pageIndex >= 19}
+          hasMore={hasMore && pageIndex < 19}
+          index={pageIndex}
+          onNext={() => void goNext()}
+          onPrevious={() => void goPrevious()}
+          pending={paging}
+        />
       </section>
       {archiveTarget ? (
         <ArchiveMemberDialog

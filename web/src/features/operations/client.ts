@@ -678,7 +678,12 @@ const MEMBERSHIP_STATUSES = Object.values({
 const MEMBERSHIP_SORTS = [
   "recent",
   "name",
-] as const satisfies readonly NonNullable<MembershipListQuery["sort"]>[];
+  "name_desc",
+  "start",
+  "start_asc",
+  "status",
+  "status_desc",
+] as const;
 const MEMBERSHIP_PAYMENT_STATUSES = Object.values({
   UNPAID: "UNPAID",
   PARTIAL: "PARTIAL",
@@ -843,8 +848,14 @@ export async function listAnnouncements(
   return collectionGet<Announcement>("announcements", params);
 }
 
+const MEMBER_SORTS = ["name", "joined", "status"] as const;
+const MEMBER_DIRECTIONS = ["asc", "desc"] as const;
+
 export async function listMembers(
-  query: MemberListQuery = {},
+  query: MemberListQuery & {
+    sort?: (typeof MEMBER_SORTS)[number];
+    direction?: (typeof MEMBER_DIRECTIONS)[number];
+  } = {},
 ): Promise<MemberListPage> {
   const status = assertEnum(
     query.status,
@@ -869,11 +880,20 @@ export async function listMembers(
       is_pt_client: "PT client filter is invalid.",
     });
   }
+  const sort = assertEnum(query.sort, MEMBER_SORTS, "sort", "Sort is invalid.");
+  const direction = assertEnum(
+    query.direction,
+    MEMBER_DIRECTIONS,
+    "direction",
+    "Sort direction is invalid.",
+  );
   assertLimit(query.limit);
   assertCursor(query.after);
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (search) params.set("search", search);
+  if (sort && sort !== "name") params.set("sort", sort);
+  if (direction && direction !== "asc") params.set("direction", direction);
   if (joinedFrom) params.set("joined_from", joinedFrom);
   if (joinedTo) params.set("joined_to", joinedTo);
   if (typeof query.is_pt_client === "boolean") {
@@ -1055,7 +1075,9 @@ export function listAllMembershipPlans(): Promise<MembershipPlan[]> {
 }
 
 export async function listMemberships(
-  query: MembershipListQuery = {},
+  query: Omit<MembershipListQuery, "sort"> & {
+    sort?: (typeof MEMBERSHIP_SORTS)[number];
+  } = {},
 ): Promise<MembershipListPage> {
   const status = assertEnum(
     query.status,

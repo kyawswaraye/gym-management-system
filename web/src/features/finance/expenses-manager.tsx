@@ -850,7 +850,7 @@ export function ExpensesManager({
                 </div>
               ) : null}
               {showPaging ? (
-                <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+                <div className="contents">
                   <CursorControls
                     bounded={expenses.bounded}
                     hasMore={expenses.hasMore}
@@ -1561,7 +1561,7 @@ export function ExpensesManager({
             </ul>
           ) : null}
           {showCategoryPaging ? (
-            <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={categories.bounded}
                 hasMore={categories.hasMore}

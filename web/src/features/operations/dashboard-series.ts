@@ -1,3 +1,5 @@
+import { formatAppDate } from "@/lib/date";
+
 export type DatedValue = {
   date: string;
   value: number;
@@ -95,8 +97,8 @@ export function toChartPoints(
   );
   if (!weekly) {
     return sorted.map((day) => ({
-      label: day.date.slice(5),
-      caption: day.date,
+      label: formatAppDate(day.date).slice(0, 5),
+      caption: formatAppDate(day.date),
       value: day.value,
     }));
   }
@@ -107,7 +109,7 @@ export function toChartPoints(
     groups.set(start, (groups.get(start) ?? 0) + day.value);
   }
   return [...groups.entries()].map(([start, value]) => ({
-    label: start.slice(5),
+    label: formatAppDate(start).slice(0, 5),
     caption: weekCaption(start),
     value,
   }));

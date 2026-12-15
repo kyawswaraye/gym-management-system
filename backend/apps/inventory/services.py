@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db import IntegrityError, connection
+from django.db import DatabaseError, IntegrityError, connection
 from django.db.models import Sum
 from django.http import Http404
 from django.utils import timezone
@@ -217,9 +217,17 @@ def delete_category(
         raise ValidationError({"name": ["Delete the products in this category first."]})
     removed_id = category.id
     snapshot = {"code": category.code, "name": category.name, "is_active": category.is_active}
+    # Raw SQL skips Django's RESTRICT collector. The delete trigger allows an
+    # empty category through. A product row still raises a database error.
     try:
-        category.delete()
-    except IntegrityError as exc:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "DELETE FROM inventory_product_category WHERE gym_id = %s AND id = %s",
+                [gym.id, removed_id],
+            )
+            if cursor.rowcount != 1:
+                raise Http404
+    except (IntegrityError, DatabaseError) as exc:
         raise ValidationError({"name": ["Delete the products in this category first."]}) from exc
     _audit(
         gym=gym,

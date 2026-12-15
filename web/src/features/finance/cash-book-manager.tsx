@@ -580,7 +580,7 @@ export function CashBookManager({
             </div>
           ) : null}
           {showSessionPaging ? (
-            <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={sessions.bounded}
                 hasMore={sessions.hasMore}
@@ -1131,7 +1131,7 @@ export function CashBookManager({
                 </div>
               ) : null}
               {showMovementPaging ? (
-                <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+                <div className="contents">
                   <CursorControls
                     bounded={movements.bounded}
                     hasMore={movements.hasMore}
@@ -1286,6 +1286,11 @@ export function CashBookManager({
             {deleteTarget.register_code} ·{" "}
             {formatAppDate(deleteTarget.business_date)} ·{" "}
             {deleteTarget.expected_closing} {tx(deleteTarget.currency)}
+          </p>
+          <p className="text-sm text-slate-600">
+            {tx(
+              "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.",
+            )}
           </p>
           {formError ? <Alert message={formError} /> : null}
           <div>

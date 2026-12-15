@@ -20,7 +20,7 @@ from apps.members.services import (
     encode_member_cursor,
     member_list_cursor_scope,
 )
-from apps.members.views import MemberArchiveView, MemberRestoreView
+from apps.members.views import MemberArchiveView, MemberDetailView, MemberRestoreView
 
 WRITE_FIELDS = {
     "member_number",
@@ -219,6 +219,18 @@ def test_member_last_name_may_be_omitted_or_cleared() -> None:
     assert "first_name" in missing_first.errors
 
 
+def test_member_delete_uses_the_archive_permission() -> None:
+    delete = MemberDetailView()
+    delete.request = SimpleNamespace(method="DELETE")
+    delete.get_permissions()
+    assert delete.required_permission == "members.archive"
+
+    update = MemberDetailView()
+    update.request = SimpleNamespace(method="PATCH")
+    update.get_permissions()
+    assert update.required_permission == "members.update"
+
+
 def test_member_archive_and_list_query_are_strict() -> None:
     assert MemberArchiveSerializer(data={}).is_valid()
     assert MemberRestoreSerializer(data={}).is_valid()
@@ -346,3 +358,19 @@ def test_member_cursor_is_bound_to_gym_and_filters() -> None:
                 is_pt_client=True,
             ),
         )
+    joined = member_list_cursor_scope(
+        gym_id=gym_id,
+        status="ACTIVE",
+        search="ada",
+        joined_from=date(2026, 1, 1),
+        joined_to=date(2026, 12, 31),
+        is_pt_client=False,
+        sort="joined",
+        direction="desc",
+    )
+    joined_token = encode_member_cursor(
+        normalized_full_name="2026-10-17", member_id=member_id, scope=joined
+    )
+    assert decode_member_cursor(joined_token, scope=joined) == ("2026-10-17", member_id)
+    with pytest.raises(ValidationError):
+        decode_member_cursor(joined_token, scope=scope)

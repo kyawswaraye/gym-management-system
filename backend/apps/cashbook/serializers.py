@@ -133,9 +133,7 @@ class CashSessionSerializer(serializers.Serializer):
     def get_deletable(self, session: CashSession) -> bool:
         if not self.context.get("cash_delete"):
             return False
-        if session.status != CashSession.Status.CLOSED:
-            return False
-        return not bool(getattr(session, "has_cash_activity", True))
+        return session.status == CashSession.Status.CLOSED
 
 
 class CashTransactionSerializer(serializers.Serializer):

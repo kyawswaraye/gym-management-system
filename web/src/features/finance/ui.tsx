@@ -1,14 +1,16 @@
 "use client";
 import { useTx } from "@/i18n/use-tx";
 
-import type {
-  FormEvent,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
+import {
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
 } from "react";
 
 import { FormDialog } from "@/components/form-dialog";
+import { formatAppDate } from "@/lib/date";
 import { actionButtonClass } from "@/lib/ui/action-button";
 import { DigitInput } from "@/lib/ui/digit-input";
 import { englishDigitsModeFromInput } from "@/lib/ui/english-digits";
@@ -67,17 +69,14 @@ export function CursorControls({
   const showNext = hasMore;
   if (!showPrevious && !showNext && !bounded) return null;
 
-  const pageButton =
-    "inline-flex h-9 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 shadow-sm transition enabled:hover:border-slate-300 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
-
   return (
-    <nav
-      aria-label={tx("Pagination")}
-      className="flex flex-col items-center gap-3"
-    >
-      <div className="flex items-center gap-2">
+    <nav aria-label={tx("Pagination")} className="list-pager">
+      <p className="list-pager-status">
+        {tx("Page {page}", { page: index + 1 })}
+      </p>
+      <div className="list-pager-actions">
         <button
-          className={pageButton}
+          className="button button-view"
           disabled={pending || !showPrevious}
           onClick={onPrevious}
           type="button"
@@ -85,11 +84,8 @@ export function CursorControls({
           <span aria-hidden="true">←</span>
           {tx("Previous page")}
         </button>
-        <span className="inline-flex h-9 min-w-9 items-center justify-center rounded-full bg-slate-900 px-3 text-sm font-bold text-white tabular-nums">
-          {index + 1}
-        </span>
         <button
-          className={pageButton}
+          className="button button-view"
           disabled={pending || !showNext}
           onClick={onNext}
           type="button"
@@ -98,11 +94,11 @@ export function CursorControls({
           <span aria-hidden="true">→</span>
         </button>
       </div>
-      {bounded && (
-        <p className="text-sm text-amber-700">
+      {bounded ? (
+        <p className="list-pager-note">
           {tx("Refine the filters to see older rows.")}
         </p>
-      )}
+      ) : null}
     </nav>
   );
 }
@@ -127,7 +123,7 @@ export function SortHeading({
   const tx = useTx();
   return (
     <button
-      className={`inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 ${align === "right" ? "ml-auto" : ""}`}
+      className={`inline-flex w-full items-center gap-1.5 text-xs font-semibold text-slate-600 enabled:hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50 ${align === "right" ? "justify-end" : "justify-start"}`}
       disabled={disabled}
       onClick={onSort}
       type="button"
@@ -135,7 +131,7 @@ export function SortHeading({
       {tx(label)}
       <span
         aria-hidden="true"
-        className="inline-flex flex-col text-[8px] leading-none"
+        className="inline-flex flex-col text-[10px] leading-none"
       >
         <span
           className={
@@ -202,6 +198,9 @@ export function TextInput({
   allowNegative?: boolean;
   keepLeadingZeros?: boolean;
 }) {
+  if (type === "date") {
+    return <DateInput error={error} {...props} />;
+  }
   const mode = englishDigitsModeFromInput({
     type,
     inputMode,
@@ -230,6 +229,43 @@ export function TextInput({
       className="input"
       mode={mode}
     />
+  );
+}
+
+export function DateInput({
+  error,
+  value,
+  defaultValue,
+  onChange,
+  className,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { error?: string | undefined }) {
+  const [uncontrolled, setUncontrolled] = useState(
+    typeof defaultValue === "string" ? defaultValue : "",
+  );
+  const iso = typeof value === "string" ? value : uncontrolled;
+  const display = formatAppDate(iso);
+  return (
+    <span
+      className={
+        className
+          ? `app-date ${display ? "" : "is-empty"} ${className}`
+          : `app-date ${display ? "" : "is-empty"}`
+      }
+      data-date={display || "dd-mm-yyyy"}
+    >
+      <input
+        {...props}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        className="input app-date-native"
+        onChange={(event) => {
+          if (typeof value !== "string") setUncontrolled(event.target.value);
+          onChange?.(event);
+        }}
+        type="date"
+        {...(typeof value === "string" ? { value } : { defaultValue })}
+      />
+    </span>
   );
 }
 

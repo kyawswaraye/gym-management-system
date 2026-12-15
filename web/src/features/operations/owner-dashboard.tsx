@@ -24,6 +24,8 @@ import {
 import type { ChartPoint } from "@/features/operations/dashboard-series";
 import { LoadingMark } from "@/components/loading-mark";
 import { useTx } from "@/i18n/use-tx";
+import { DateInput } from "@/features/finance/ui";
+import { formatAppDate } from "@/lib/date";
 import type { DashboardData, DashboardRangePreset } from "@/types/api";
 
 const PRESETS: { value: DashboardRangePreset; label: string }[] = [
@@ -235,7 +237,7 @@ export function OwnerDashboard() {
     const { date_from: from, date_to: to } = dashboard.range;
     const includeFinance = dashboard.financial !== null;
     const weekCaption = (start: string) =>
-      tx("Week of {date}", { date: start });
+      tx("Week of {date}", { date: formatAppDate(start) });
     const timer = window.setTimeout(() => {
       if (cancelled) return;
       setAttendance({ status: "loading" });
@@ -451,19 +453,15 @@ export function OwnerDashboard() {
           >
             <label className="grid gap-1 text-label text-muted sm:w-40">
               {tx("From")}
-              <input
-                className="input"
+              <DateInput
                 onChange={(event) => setCustomFrom(event.target.value)}
-                type="date"
                 value={customFrom}
               />
             </label>
             <label className="grid gap-1 text-label text-muted sm:w-40">
               {tx("To")}
-              <input
-                className="input"
+              <DateInput
                 onChange={(event) => setCustomTo(event.target.value)}
-                type="date"
                 value={customTo}
               />
             </label>
@@ -478,7 +476,7 @@ export function OwnerDashboard() {
         </div>
         <p className="mt-3 text-caption text-muted">
           <span>
-            {`${dashboard.range.date_from} ${tx("to")} ${dashboard.range.date_to}`}
+            {`${formatAppDate(dashboard.range.date_from)} ${tx("to")} ${formatAppDate(dashboard.range.date_to)}`}
           </span>
           <span className="px-2 text-faint"> · </span>
           <span>{dashboard.timezone}</span>
@@ -1066,8 +1064,8 @@ function monthlyState(
     const key = monthKey(item.year, item.month);
     return [
       {
-        label: key,
-        caption: key,
+        label: `${String(item.month).padStart(2, "0")}-${item.year}`,
+        caption: `${String(item.month).padStart(2, "0")}-${item.year}`,
         value: rows.reduce(
           (sum, row) => sum + moneyCents(row.total_revenue),
           0,

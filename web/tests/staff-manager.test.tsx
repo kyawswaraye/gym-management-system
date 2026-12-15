@@ -230,7 +230,7 @@ describe("Staff manager", () => {
       await screen.findByText("No staff records match this view."),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Load more" }),
+      screen.queryByRole("button", { name: "Next page" }),
     ).not.toBeInTheDocument();
     expect(listStaff).toHaveBeenCalledWith({ limit: 25 });
     expect(listActiveRoleCatalog).not.toHaveBeenCalled();
@@ -415,7 +415,7 @@ describe("Staff manager", () => {
 
     expect(await screen.findByText("Ada Trainer")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Load more" }),
+      screen.getByRole("button", { name: "Next page" }),
     ).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search staff"), {
@@ -438,7 +438,7 @@ describe("Staff manager", () => {
       membership_status: "SUSPENDED",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
 
     expect(await screen.findByText("Cara Desk")).toBeInTheDocument();
     expect(screen.getAllByText("Bea Coach")).toHaveLength(1);
@@ -449,11 +449,8 @@ describe("Staff manager", () => {
       membership_status: "SUSPENDED",
       after: "cursor.page-2",
     });
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Load more" }),
-      ).not.toBeInTheDocument(),
-    );
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(document.body.textContent).not.toContain("cursor.page");
   });
 

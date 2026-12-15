@@ -20,6 +20,7 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/features/operations/member-detail", () => ({
   MemberDetail: ({
     canArchive,
+    canDelete,
     canRestore,
     canUpdate,
     canViewPayments,
@@ -28,6 +29,7 @@ vi.mock("@/features/operations/member-detail", () => ({
     memberId,
   }: {
     canArchive: boolean;
+    canDelete: boolean;
     canRestore: boolean;
     canUpdate: boolean;
     canViewPayments: boolean;
@@ -38,6 +40,7 @@ vi.mock("@/features/operations/member-detail", () => ({
     <section>
       <p>member:{memberId}</p>
       <p>archive:{String(canArchive)}</p>
+      <p>delete:{String(canDelete)}</p>
       <p>restore:{String(canRestore)}</p>
       <p>update:{String(canUpdate)}</p>
       <p>payments:{String(canViewPayments)}</p>
@@ -49,7 +52,11 @@ vi.mock("@/features/operations/member-detail", () => ({
 
 const requireSession = vi.mocked(requireTenantSession);
 
-function session(permissions: string[], features: string[]): CurrentUser {
+function session(
+  permissions: string[],
+  features: string[],
+  owner = false,
+): CurrentUser {
   return {
     principal_type: "STAFF",
     permissions,
@@ -58,7 +65,7 @@ function session(permissions: string[], features: string[]): CurrentUser {
       limit_value: null,
     })),
     gym: { id: "gym-1", name: "Yangon Fitness" },
-    gym_membership: { id: "membership-1", is_owner: false },
+    gym_membership: { id: "membership-1", is_owner: owner },
     user: { first_name: "Ada", email: "ada@example.test" },
   } as CurrentUser;
 }
@@ -97,6 +104,7 @@ describe("member detail page capability", () => {
     ).toHaveAttribute("id", "member-title");
     expect(screen.getByText(`member:${MEMBER_ID}`)).toBeInTheDocument();
     expect(screen.getByText("update:true")).toBeInTheDocument();
+    expect(screen.getByText("delete:false")).toBeInTheDocument();
     expect(screen.getByText("payments:false")).toBeInTheDocument();
 
     requireSession.mockResolvedValue(
@@ -234,5 +242,23 @@ describe("member detail page capability", () => {
     await expect(
       MemberDetailPage({ params: Promise.resolve({ id: MEMBER_ID }) }),
     ).rejects.toThrow("NEXT_REDIRECT:");
+  });
+
+  it("passes delete access only for the owner", async () => {
+    requireSession.mockResolvedValue(
+      session(["members.view", "members.archive"], ["members"]),
+    );
+    const { rerender } = render(
+      await MemberDetailPage({ params: Promise.resolve({ id: MEMBER_ID }) }),
+    );
+    expect(screen.getByText("delete:false")).toBeInTheDocument();
+
+    requireSession.mockResolvedValue(
+      session(["members.view"], ["members"], true),
+    );
+    rerender(
+      await MemberDetailPage({ params: Promise.resolve({ id: MEMBER_ID }) }),
+    );
+    expect(screen.getByText("delete:true")).toBeInTheDocument();
   });
 });

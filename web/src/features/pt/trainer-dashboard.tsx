@@ -7,6 +7,7 @@ import {
   getTrainerDashboard,
   getTrainerSessionReport,
 } from "@/features/pt/client";
+import { DateInput } from "@/features/finance/ui";
 import { formatAppDate, formatAppDateTime } from "@/lib/date";
 import { IdentifierValue } from "@/lib/ui/identifier";
 import type {
@@ -152,20 +153,16 @@ export function TrainerDashboardManager() {
         <label className="grid gap-1 text-sm">
           {" "}
           {tx("From")}{" "}
-          <input
-            className="rounded-md border px-3 py-2"
+          <DateInput
             onChange={(event) => setCustomFrom(event.target.value)}
-            type="date"
             value={customFrom}
           />
         </label>
         <label className="grid gap-1 text-sm">
           {" "}
           {tx("To")}{" "}
-          <input
-            className="rounded-md border px-3 py-2"
+          <DateInput
             onChange={(event) => setCustomTo(event.target.value)}
-            type="date"
             value={customTo}
           />
         </label>
@@ -310,22 +307,18 @@ export function TrainerDashboardManager() {
           <label className="grid gap-1 text-sm">
             {" "}
             {tx("From date")}{" "}
-            <input
-              className="rounded-md border px-3 py-2"
+            <DateInput
               onChange={(event) => setReportFrom(event.target.value)}
               required
-              type="date"
               value={reportFrom}
             />
           </label>
           <label className="grid gap-1 text-sm">
             {" "}
             {tx("To date")}{" "}
-            <input
-              className="rounded-md border px-3 py-2"
+            <DateInput
               onChange={(event) => setReportTo(event.target.value)}
               required
-              type="date"
               value={reportTo}
             />
           </label>

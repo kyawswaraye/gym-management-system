@@ -121,7 +121,7 @@ describe("platform audit log", () => {
     expect(filtered.searchParams.get("after")).toBeNull();
     expect(filtered.searchParams.get("access_token")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(getAudit).toHaveBeenCalledTimes(3));
     const more = new URL(
       String(getAudit.mock.calls[2]?.[0]),

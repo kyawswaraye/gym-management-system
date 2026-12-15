@@ -194,9 +194,13 @@ const MEMBER_LIST_FILTERS = new Set([
   "joined_from",
   "joined_to",
   "is_pt_client",
+  "sort",
+  "direction",
   "limit",
   "after",
 ]);
+const MEMBER_LIST_SORTS = new Set(["name", "joined", "status"]);
+const MEMBER_LIST_DIRECTIONS = new Set(["asc", "desc"]);
 const MEMBER_LIST_STATUSES = new Set([
   "ACTIVE",
   "EXPIRED",
@@ -209,11 +213,20 @@ const MEMBERSHIP_LIST_FILTERS = new Set([
   "status",
   "member_id",
   "payment_status",
+  "search",
   "sort",
   "limit",
   "after",
 ]);
-const MEMBERSHIP_SORTS = new Set(["recent", "name"]);
+const MEMBERSHIP_SORTS = new Set([
+  "recent",
+  "name",
+  "name_desc",
+  "start",
+  "start_asc",
+  "status",
+  "status_desc",
+]);
 const MEMBERSHIP_LIST_STATUSES = new Set([
   "PENDING",
   "ACTIVE",
@@ -533,6 +546,12 @@ function allowsMemberListQuery(search: string): boolean {
   if (ptClient !== undefined && ptClient !== "true" && ptClient !== "false") {
     return false;
   }
+  const sort = values.get("sort");
+  if (sort !== undefined && !MEMBER_LIST_SORTS.has(sort)) return false;
+  const direction = values.get("direction");
+  if (direction !== undefined && !MEMBER_LIST_DIRECTIONS.has(direction)) {
+    return false;
+  }
   return (
     allowsLimitValue(values.get("limit")) &&
     allowsCursorValue(values.get("after"))
@@ -566,6 +585,10 @@ function allowsMembershipListQuery(search: string): boolean {
   }
   const sort = values.get("sort");
   if (sort !== undefined && !MEMBERSHIP_SORTS.has(sort)) return false;
+  const text = values.get("search");
+  if (text !== undefined && (text.length > 100 || text.trim().length === 0)) {
+    return false;
+  }
   return (
     allowsLimitValue(values.get("limit")) &&
     allowsCursorValue(values.get("after"))

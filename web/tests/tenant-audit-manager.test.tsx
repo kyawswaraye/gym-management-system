@@ -179,7 +179,7 @@ describe("tenant audit log", () => {
       limit: "10",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(loadAudit).toHaveBeenCalledTimes(3));
     expect(loadAudit).toHaveBeenLastCalledWith({
       action: "ROLE_UPDATED",

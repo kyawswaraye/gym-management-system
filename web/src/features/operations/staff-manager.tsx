@@ -17,6 +17,7 @@ import {
   type StaffListQuery,
 } from "@/features/operations/client";
 import { FormDialog } from "@/components/form-dialog";
+import { CursorControls } from "@/features/finance/ui";
 import {
   assignmentRequiresOwner,
   assignableRoles,
@@ -57,21 +58,6 @@ function staffPageQuery(
   if (filters.search) next.search = filters.search;
   if (after) next.after = after;
   return next;
-}
-
-function appendStaff(
-  current: StaffRecord[],
-  incoming: StaffRecord[],
-): StaffRecord[] {
-  const seen = new Set(current.map((person) => person.id));
-  return [
-    ...current,
-    ...incoming.filter((person) => {
-      if (seen.has(person.id)) return false;
-      seen.add(person.id);
-      return true;
-    }),
-  ];
 }
 
 type FieldErrors = Record<string, string>;
@@ -699,6 +685,8 @@ export function StaffManager({
   const [query, setQuery] = useState<StaffListQuery>({});
   const [nextAfter, setNextAfter] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageCursors = useRef<string[]>([""]);
   const listRequest = useRef(0);
   const detailRequest = useRef(0);
   const [loading, setLoading] = useState(true);
@@ -727,6 +715,8 @@ export function StaffManager({
       .then((page) => {
         if (!active || requestId !== listRequest.current) return;
         setStaff(page.data);
+        pageCursors.current = [""];
+        setPageIndex(0);
         setNextAfter(page.meta.next_after);
       })
       .catch((failure: unknown) => {
@@ -772,12 +762,18 @@ export function StaffManager({
     const page = await listStaff(filters);
     if (requestId !== listRequest.current) return;
     setStaff(page.data);
+    pageCursors.current = [""];
+    setPageIndex(0);
     setNextAfter(page.meta.next_after);
     setQuery(filters);
   }
 
-  async function loadMore() {
-    if (!nextAfter || paging) return;
+  async function goNext() {
+    if (!nextAfter || paging || pageIndex >= 19) return;
+    if (pageCursors.current.includes(nextAfter)) {
+      setNextAfter(null);
+      return;
+    }
     const requestId = ++listRequest.current;
     const cursor = nextAfter;
     const filters = query;
@@ -786,8 +782,38 @@ export function StaffManager({
     try {
       const page = await listStaff(staffPageQuery(filters, cursor));
       if (requestId !== listRequest.current) return;
-      setStaff((current) => appendStaff(current, page.data));
-      setNextAfter(page.meta.next_after);
+      setStaff(page.data);
+      pageCursors.current = [
+        ...pageCursors.current.slice(0, pageIndex + 1),
+        cursor,
+      ];
+      setPageIndex(pageIndex + 1);
+      setNextAfter(
+        page.meta.next_after === cursor ? null : page.meta.next_after,
+      );
+    } catch (failure) {
+      if (requestId === listRequest.current) {
+        setError(failureState(failure, "Unable to load staff.").message);
+      }
+    } finally {
+      if (requestId === listRequest.current) setPaging(false);
+    }
+  }
+
+  async function goPrevious() {
+    if (pageIndex === 0 || paging) return;
+    const requestId = ++listRequest.current;
+    const cursor = pageCursors.current[pageIndex - 1] ?? "";
+    setPaging(true);
+    setError(null);
+    try {
+      const page = await listStaff(staffPageQuery(query, cursor || undefined));
+      if (requestId !== listRequest.current) return;
+      setStaff(page.data);
+      setPageIndex(pageIndex - 1);
+      setNextAfter(
+        page.meta.next_after === (cursor || null) ? null : page.meta.next_after,
+      );
     } catch (failure) {
       if (requestId === listRequest.current) {
         setError(failureState(failure, "Unable to load staff.").message);
@@ -1310,18 +1336,14 @@ export function StaffManager({
               })}
             </ul>
           ) : null}
-          {nextAfter ? (
-            <div className="border-t border-slate-100 p-4 text-center">
-              <button
-                className="button"
-                disabled={paging || pending}
-                onClick={() => void loadMore()}
-                type="button"
-              >
-                {paging ? tx("Loading more…") : tx("Load more")}
-              </button>
-            </div>
-          ) : null}
+          <CursorControls
+            bounded={Boolean(nextAfter) && pageIndex >= 19}
+            hasMore={Boolean(nextAfter) && pageIndex < 19}
+            index={pageIndex}
+            onNext={() => void goNext()}
+            onPrevious={() => void goPrevious()}
+            pending={paging || pending}
+          />
         </section>
 
         <div className="xl:sticky xl:top-20">

@@ -4,6 +4,7 @@ import { useTx } from "@/i18n/use-tx";
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -16,6 +17,7 @@ import {
   type TenantAuditFilters,
 } from "@/features/operations/audit-policy";
 import { listAuditLogs } from "@/features/operations/client";
+import { CursorControls } from "@/features/finance/ui";
 import { formatAppDateTime } from "@/lib/date";
 import { DigitInput } from "@/lib/ui/digit-input";
 import { IdentifierValue } from "@/lib/ui/identifier";
@@ -155,6 +157,8 @@ export function TenantAuditLog({ canView }: { canView: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scope, setScope] = useState<TenantAuditMeta["scope"] | null>(null);
   const [nextAfter, setNextAfter] = useState<string | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageCursors = useRef<string[]>([""]);
   const [loading, setLoading] = useState(canView);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -166,7 +170,7 @@ export function TenantAuditLog({ canView }: { canView: boolean }) {
       );
       if (!request.ok) {
         setError(request.message);
-        return;
+        return false;
       }
       setError(null);
       setLoading(true);
@@ -174,21 +178,23 @@ export function TenantAuditLog({ canView }: { canView: boolean }) {
         const body = await listAuditLogs(
           after ? { ...filters, after } : filters,
         );
-        setEvents((current) =>
-          after ? [...current, ...body.data] : body.data,
-        );
+        setEvents(body.data);
         setScope(body.meta.scope);
-        setNextAfter(body.meta.next_after);
-        setSelectedId((current) => {
-          if (after) return current;
-          return body.data[0]?.id ?? null;
-        });
+        const next = body.meta.next_after;
+        setNextAfter(next && next !== after ? next : null);
+        setSelectedId(body.data[0]?.id ?? null);
+        if (!after) {
+          pageCursors.current = [""];
+          setPageIndex(0);
+        }
+        return true;
       } catch (reason) {
         setError(
           reason instanceof Error
             ? reason.message
             : "Unable to load audit events.",
         );
+        return false;
       } finally {
         setLoading(false);
       }
@@ -588,18 +594,35 @@ export function TenantAuditLog({ canView }: { canView: boolean }) {
         </ol>
       ) : null}
 
-      {nextAfter ? (
-        <div className="border-t border-slate-100 px-4 py-4 text-center sm:px-5">
-          <button
-            className="button"
-            disabled={loading}
-            onClick={() => void load(applied, nextAfter)}
-            type="button"
-          >
-            {loading ? tx("Loading…") : tx("Load more")}
-          </button>
-        </div>
-      ) : null}
+      <CursorControls
+        bounded={Boolean(nextAfter) && pageIndex >= 19}
+        hasMore={Boolean(nextAfter) && pageIndex < 19}
+        index={pageIndex}
+        onNext={() => {
+          if (!nextAfter || pageCursors.current.includes(nextAfter)) {
+            setNextAfter(null);
+            return;
+          }
+          const cursor = nextAfter;
+          void load(applied, cursor).then((ok) => {
+            if (!ok) return;
+            pageCursors.current = [
+              ...pageCursors.current.slice(0, pageIndex + 1),
+              cursor,
+            ];
+            setPageIndex(pageIndex + 1);
+          });
+        }}
+        onPrevious={() => {
+          if (pageIndex === 0) return;
+          const cursor = pageCursors.current[pageIndex - 1] ?? "";
+          void load(applied, cursor || undefined).then((ok) => {
+            if (!ok) return;
+            if (cursor) setPageIndex(pageIndex - 1);
+          });
+        }}
+        pending={loading}
+      />
     </section>
   );
 }

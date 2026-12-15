@@ -456,6 +456,20 @@ def _prepare_member_changes(changes: dict[str, Any]) -> dict[str, Any]:
     return prepared
 
 
+def member_list_ordering(sort: str, direction: str) -> str:
+    if sort == "joined" and direction == "desc":
+        return "-join_date,-id"
+    if sort == "joined":
+        return "join_date,id"
+    if sort == "status" and direction == "desc":
+        return "-status,-id"
+    if sort == "status":
+        return "status,id"
+    if direction == "desc":
+        return "-normalized_full_name,-id"
+    return MEMBER_LIST_CURSOR_ORDERING
+
+
 def member_list_cursor_scope(
     *,
     gym_id: UUID,
@@ -464,6 +478,8 @@ def member_list_cursor_scope(
     joined_from: date | None,
     joined_to: date | None,
     is_pt_client: bool | None,
+    sort: str = "name",
+    direction: str = "asc",
 ) -> dict[str, str]:
     if is_pt_client is None:
         pt_client = ""
@@ -476,15 +492,22 @@ def member_list_cursor_scope(
         "joined_from": joined_from.isoformat() if joined_from else "",
         "joined_to": joined_to.isoformat() if joined_to else "",
         "is_pt_client": pt_client,
-        "ordering": MEMBER_LIST_CURSOR_ORDERING,
+        "ordering": member_list_ordering(sort, direction),
     }
+
+
+def _member_cursor_key(ordering: str) -> str:
+    if ordering == MEMBER_LIST_CURSOR_ORDERING:
+        return "normalized_full_name"
+    return "position"
 
 
 def encode_member_cursor(
     *, normalized_full_name: str, member_id: UUID, scope: dict[str, str]
 ) -> str:
+    key = _member_cursor_key(scope["ordering"])
     return signing.dumps(
-        {"normalized_full_name": normalized_full_name, "id": str(member_id), **scope},
+        {key: normalized_full_name, "id": str(member_id), **scope},
         salt=MEMBER_LIST_CURSOR_SALT,
         compress=True,
     )
@@ -497,13 +520,28 @@ def decode_member_cursor(token: str, *, scope: dict[str, str]) -> tuple[str, UUI
             cursor.get(key) != value for key, value in scope.items()
         ):
             raise signing.BadSignature
-        normalized_full_name = cursor["normalized_full_name"]
-        if not isinstance(normalized_full_name, str):
+        position = cursor[_member_cursor_key(scope["ordering"])]
+        if not isinstance(position, str):
             raise TypeError
         member_id = UUID(str(cursor["id"]))
     except (signing.BadSignature, KeyError, TypeError, ValueError) as exc:
         raise ValidationError({"after": ["Invalid cursor."]}) from exc
-    return normalized_full_name, member_id
+    return position, member_id
+
+
+def _member_after_q(sort: str, direction: str, position: str, member_id: UUID) -> Q:
+    if sort == "joined":
+        field = "join_date"
+        value: object = date.fromisoformat(position)
+    elif sort == "status":
+        field = "status"
+        value = position
+    else:
+        field = "normalized_full_name"
+        value = position
+    later = "__lt" if direction == "desc" else "__gt"
+    same_id = "id__lt" if direction == "desc" else "id__gt"
+    return Q(**{f"{field}{later}": value}) | Q(**{field: value, same_id: member_id})
 
 
 def _member_search_filter(search: str) -> Q:
@@ -533,6 +571,8 @@ def page_members(
     as_of: date,
     limit: int,
     after: str,
+    sort: str = "name",
+    direction: str = "asc",
 ) -> tuple[list[Member], dict[str, Any]]:
     from apps.trainers.selectors import annotate_member_pt_client
 
@@ -543,6 +583,8 @@ def page_members(
         joined_from=joined_from,
         joined_to=joined_to,
         is_pt_client=is_pt_client,
+        sort=sort,
+        direction=direction,
     )
     if after:
         decode_member_cursor(after, scope=scope)
@@ -551,7 +593,11 @@ def page_members(
     )
     if is_pt_client is not None:
         queryset = queryset.filter(pt_client_badge=is_pt_client)  # type: ignore[misc]
-    queryset = queryset.order_by("normalized_full_name", "id")
+    order_field = {"joined": "join_date", "status": "status"}.get(sort, "normalized_full_name")
+    if direction == "desc":
+        queryset = queryset.order_by(f"-{order_field}", "-id")
+    else:
+        queryset = queryset.order_by(order_field, "id")
     if status:
         queryset = queryset.filter(status=status)
     if joined_from is not None:
@@ -567,11 +613,8 @@ def page_members(
     def after_cursor(rows_qs: QuerySet[Member]) -> QuerySet[Member]:
         if not after:
             return rows_qs
-        normalized_full_name, member_id = decode_member_cursor(after, scope=scope)
-        return rows_qs.filter(
-            Q(normalized_full_name__gt=normalized_full_name)
-            | Q(normalized_full_name=normalized_full_name, id__gt=member_id)
-        )
+        position, member_id = decode_member_cursor(after, scope=scope)
+        return rows_qs.filter(_member_after_q(sort, direction, position, member_id))
 
     rows = list(after_cursor(matched)[: limit + 1])
     # A spaced name such as "Hla Hla" still matches a search with the spaces removed.
@@ -586,8 +629,14 @@ def page_members(
     next_after = None
     if has_more and rows:
         last = rows[-1]
+        if sort == "joined":
+            position = last.join_date.isoformat()
+        elif sort == "status":
+            position = last.status
+        else:
+            position = last.normalized_full_name
         next_after = encode_member_cursor(
-            normalized_full_name=last.normalized_full_name,
+            normalized_full_name=position,
             member_id=last.id,
             scope=scope,
         )
@@ -755,9 +804,6 @@ def archive_member(*, gym: Gym, actor: GymMembership, member_id: UUID) -> Member
     return member
 
 
-_UNUSED_MEMBER_ERROR = "This member already has activity and cannot be deleted."
-
-
 def _member_has_activity(member: Member) -> bool:
     if member.linked_user_id is not None:
         return True
@@ -846,17 +892,20 @@ def delete_member(
     ip_address: str | None,
     user_agent: str,
 ) -> UUID:
-    """Remove a member row that has no membership, payment, visit, or sale."""
+    """Remove one member and every gym row that belongs to that member.
+
+    Only an active protected owner may call this. Memberships, payments,
+    receipts, visits, sales, packages, and the cash movements those rows
+    created are removed in the same transaction. The till totals are rebuilt
+    from the movements that remain.
+    """
 
     from apps.cashbook.selectors import holds_protected_role
 
     set_gym_context(gym_id=gym.id)
-    _deny_trainer_member_command(gym_id=gym.id, actor=actor)
     if not holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER"):
         raise PermissionDenied()
     member = _locked_member(gym=gym, member_id=member_id)
-    if _member_has_activity(member):
-        raise ValidationError({"id": [_UNUSED_MEMBER_ERROR]})
     removed_id = member.id
     snapshot = {
         "member_number": member.member_number,
@@ -864,16 +913,11 @@ def delete_member(
         "last_name": member.last_name,
         "status": member.status,
     }
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "DELETE FROM members_member WHERE gym_id = %s AND id = %s",
-                [gym.id, removed_id],
-            )
-            if cursor.rowcount != 1:
-                raise Http404
-    except IntegrityError as exc:
-        raise ValidationError({"id": [_UNUSED_MEMBER_ERROR]}) from exc
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT app_purge_member(%s, %s, %s)",
+            [gym.id, removed_id, actor.id],
+        )
     write_tenant_audit(
         gym=gym,
         actor_user=actor.user,
@@ -1146,6 +1190,14 @@ def _membership_ordering(sort: str) -> str:
         return MEMBERSHIP_RECENT_ORDERING
     if sort == "name":
         return MEMBERSHIP_NAME_ORDERING
+    if sort == "name_desc":
+        return "member_name DESC,id DESC"
+    if sort == "start_asc":
+        return "start_date ASC,id ASC"
+    if sort == "status":
+        return "status ASC,id ASC"
+    if sort == "status_desc":
+        return "status DESC,id DESC"
     return MEMBERSHIP_LIST_ORDERING
 
 
@@ -1175,16 +1227,21 @@ def encode_membership_cursor(
     start_date: date | None = None,
     created_at: datetime | None = None,
     member_name: str | None = None,
+    membership_status: str | None = None,
 ) -> str:
     ordering = scope["ordering"]
     if ordering == MEMBERSHIP_RECENT_ORDERING:
         if created_at is None:
             raise ValueError
         position: dict[str, str] = {"created_at": created_at.isoformat(), "id": str(membership_id)}
-    elif ordering == MEMBERSHIP_NAME_ORDERING:
+    elif ordering in {MEMBERSHIP_NAME_ORDERING, "member_name DESC,id DESC"}:
         if member_name is None:
             raise ValueError
         position = {"member_name": member_name, "id": str(membership_id)}
+    elif ordering in {"status ASC,id ASC", "status DESC,id DESC"}:
+        if membership_status is None:
+            raise ValueError
+        position = {"membership_status": membership_status, "id": str(membership_id)}
     else:
         if start_date is None:
             raise ValueError
@@ -1214,8 +1271,10 @@ def decode_membership_cursor(
             if created_at.tzinfo is None:
                 raise ValueError
             return created_at, membership_id
-        if ordering == MEMBERSHIP_NAME_ORDERING:
+        if ordering in {MEMBERSHIP_NAME_ORDERING, "member_name DESC,id DESC"}:
             return str(cursor["member_name"]), membership_id
+        if ordering in {"status ASC,id ASC", "status DESC,id DESC"}:
+            return str(cursor["membership_status"]), membership_id
         start_date = date.fromisoformat(str(cursor["start_date"]))
     except (signing.BadSignature, KeyError, TypeError, ValueError) as exc:
         raise ValidationError({"after": ["Invalid cursor."]}) from exc
@@ -1246,8 +1305,18 @@ def page_memberships(
     )
     if sort == "name":
         queryset = queryset.select_related("member").order_by("member__normalized_full_name", "id")
+    elif sort == "name_desc":
+        queryset = queryset.select_related("member").order_by(
+            "-member__normalized_full_name", "-id"
+        )
     elif sort == "recent":
         queryset = queryset.select_related("member").order_by("-created_at", "-id")
+    elif sort == "start_asc":
+        queryset = queryset.select_related("member").order_by("start_date", "id")
+    elif sort == "status":
+        queryset = queryset.select_related("member").order_by("status", "id")
+    elif sort == "status_desc":
+        queryset = queryset.select_related("member").order_by("-status", "-id")
     else:
         queryset = queryset.select_related("member").order_by("-start_date", "-id")
     if status:
@@ -1265,9 +1334,26 @@ def page_memberships(
                 Q(member__normalized_full_name__gt=cursor_value)
                 | Q(member__normalized_full_name=cursor_value, id__gt=cursor_id)
             )
+        elif sort == "name_desc":
+            queryset = queryset.filter(
+                Q(member__normalized_full_name__lt=cursor_value)
+                | Q(member__normalized_full_name=cursor_value, id__lt=cursor_id)
+            )
         elif sort == "recent":
             queryset = queryset.filter(
                 Q(created_at__lt=cursor_value) | Q(created_at=cursor_value, id__lt=cursor_id)
+            )
+        elif sort == "start_asc":
+            queryset = queryset.filter(
+                Q(start_date__gt=cursor_value) | Q(start_date=cursor_value, id__gt=cursor_id)
+            )
+        elif sort == "status":
+            queryset = queryset.filter(
+                Q(status__gt=cursor_value) | Q(status=cursor_value, id__gt=cursor_id)
+            )
+        elif sort == "status_desc":
+            queryset = queryset.filter(
+                Q(status__lt=cursor_value) | Q(status=cursor_value, id__lt=cursor_id)
             )
         else:
             queryset = queryset.filter(
@@ -1285,6 +1371,7 @@ def page_memberships(
             start_date=last.start_date,
             created_at=last.created_at,
             member_name=last.member.normalized_full_name,
+            membership_status=last.status,
         )
     return rows, {"has_more": has_more, "next_after": next_after}
 

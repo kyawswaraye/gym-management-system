@@ -209,6 +209,8 @@ def approve_payment(
         submitted_by=payment.submitted_by_membership_id,
     )
     membership = _lock_membership(payment)
+    if membership is not None:
+        _reject_settled_ended_membership(membership)
     movement: CashTransaction | None = None
     if payment.method == Payment.Method.CASH:
         if cash_session_id is None:
@@ -536,6 +538,29 @@ def _issue_receipt(
     )
 
 
+SETTLED_ENDED_MEMBERSHIP_ERROR = (
+    "This membership has ended and is already paid. Start a new membership. "
+    "Paying it does not make the member active."
+)
+
+
+def settled_ended_membership_message(status: str, payment_status: str) -> str | None:
+    ended = status in {Membership.Status.EXPIRED, Membership.Status.CANCELLED}
+    settled = payment_status in {
+        Membership.PaymentStatus.PAID,
+        Membership.PaymentStatus.REFUNDED,
+    }
+    if ended and settled:
+        return SETTLED_ENDED_MEMBERSHIP_ERROR
+    return None
+
+
+def _reject_settled_ended_membership(membership: Membership) -> None:
+    message = settled_ended_membership_message(membership.status, membership.payment_status)
+    if message is not None:
+        raise ValidationError({"membership_id": [message]})
+
+
 def _sources(*, gym: Gym, fields: dict[str, Any]) -> tuple[Member | None, Membership | None]:
     if fields["currency"] != gym.currency:
         raise ValidationError({"currency": ["Currency must match the selected gym."]})
@@ -564,6 +589,7 @@ def _sources(*, gym: Gym, fields: dict[str, Any]) -> tuple[Member | None, Member
             )
         if membership.currency != fields["currency"]:
             raise ValidationError({"currency": ["Currency must match the membership."]})
+        _reject_settled_ended_membership(membership)
     elif fields.get("membership_id") is not None:
         raise ValidationError({"membership_id": ["An other payment has no source reference."]})
     return member, membership

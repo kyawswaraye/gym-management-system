@@ -107,7 +107,7 @@ describe("owner dashboard", () => {
       screen.getByText("Membership status is not included in this report."),
     ).toBeInTheDocument();
     expect(screen.getByText(/Asia\/Bangkok/)).toBeInTheDocument();
-    expect(screen.getByText(/2026-10-01 to 2026-10-31/)).toBeInTheDocument();
+    expect(screen.getByText(/01-10-2026 to 31-10-2026/)).toBeInTheDocument();
     expect(
       screen.getByText("Financial totals are not included in this response."),
     ).toBeInTheDocument();
@@ -171,14 +171,14 @@ describe("owner dashboard", () => {
     render(<OwnerDashboard />);
 
     const firstDay = await screen.findByRole("button", {
-      name: "2026-10-01: 4",
+      name: "01-10-2026: 4",
     });
     fireEvent.focus(firstDay);
-    expect(screen.getByText("2026-10-01 · 4")).toBeInTheDocument();
+    expect(screen.getByText("01-10-2026 · 4")).toBeInTheDocument();
     fireEvent.keyDown(firstDay, { key: "ArrowRight" });
-    expect(await screen.findByText("2026-10-02 · 5")).toBeInTheDocument();
+    expect(await screen.findByText("02-10-2026 · 5")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "2026-10-01: 4.00 THB" }),
+      screen.getByRole("button", { name: "01-10-2026: 4.00 THB" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "New members by day" }),

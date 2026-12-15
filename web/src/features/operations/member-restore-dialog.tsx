@@ -133,7 +133,7 @@ export function DeleteMemberDialog({
         <div className="p-5">
           <p className="text-sm leading-6 text-slate-600">
             {tx(
-              "This removes the member only when no membership, payment, check-in, or sale exists.",
+              "This permanently removes the member and every related membership, payment, receipt, check-in, and sale.",
             )}
           </p>
           <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">

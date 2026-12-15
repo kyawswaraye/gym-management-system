@@ -263,8 +263,22 @@ export const operationsEn = {
   "Member directory": "Member directory",
   "Showing newest first. Sort by member name.":
     "Showing newest first. Sort by member name.",
+  "Sort by joined date.": "Sort by joined date.",
+  "Sort by member name.": "Sort by member name.",
+  "Sort by start date.": "Sort by start date.",
+  "Sort by status.": "Sort by status.",
+  "Sorted by joined date, newest first.":
+    "Sorted by joined date, newest first.",
+  "Sorted by joined date, oldest first.":
+    "Sorted by joined date, oldest first.",
+  "Sorted by member name, A to Z.": "Sorted by member name, A to Z.",
+  "Sorted by member name, Z to A.": "Sorted by member name, Z to A.",
   "Sorted by member name. Show newest first.":
     "Sorted by member name. Show newest first.",
+  "Sorted by start date, newest first.": "Sorted by start date, newest first.",
+  "Sorted by start date, oldest first.": "Sorted by start date, oldest first.",
+  "Sorted by status, A to Z.": "Sorted by status, A to Z.",
+  "Sorted by status, Z to A.": "Sorted by status, Z to A.",
   "Member lookup": "Member lookup",
   "Member number prefix": "Member number prefix",
   "Member numbers": "Member numbers",
@@ -548,8 +562,8 @@ export const operationsEn = {
     "The membership started. The payment is waiting for approval.",
   "This removes the person only when they have not accepted the invitation.":
     "This removes the person only when they have not accepted the invitation.",
-  "This removes the member only when no membership, payment, check-in, or sale exists.":
-    "This removes the member only when no membership, payment, check-in, or sale exists.",
+  "This permanently removes the member and every related membership, payment, receipt, check-in, and sale.":
+    "This permanently removes the member and every related membership, payment, receipt, check-in, and sale.",
   "Unable to archive member.": "Unable to archive member.",
   "{name} deleted.": "{name} deleted.",
   "Unable to archive plan.": "Unable to archive plan.",
@@ -908,8 +922,24 @@ export const operationsMm = {
   "Member directory": "အဖွဲ့ဝင်အမည်စာရင်း",
   "Showing newest first. Sort by member name.":
     "နောက်ဆုံးသွင်းထားသည်ကို အရင်ပြထားသည်။ အမည်အလိုက် စီရန်။",
+  "Sort by joined date.": "အဖွဲ့ဝင်ဖြစ်သည့်ရက်အလိုက် စီရန်။",
+  "Sort by member name.": "အမည်အလိုက် စီရန်။",
+  "Sort by start date.": "စတင်သည့်ရက်အလိုက် စီရန်။",
+  "Sort by status.": "အခြေအနေအလိုက် စီရန်။",
+  "Sorted by joined date, newest first.":
+    "အဖွဲ့ဝင်ဖြစ်သည့်ရက်အလိုက် စီထားသည်။ အသစ်ဆုံးကို အရင်ပြထားသည်။",
+  "Sorted by joined date, oldest first.":
+    "အဖွဲ့ဝင်ဖြစ်သည့်ရက်အလိုက် စီထားသည်။ အဟောင်းဆုံးကို အရင်ပြထားသည်။",
+  "Sorted by member name, A to Z.": "အမည်အလိုက် ကနေ အ ဆီသို့ စီထားသည်။",
+  "Sorted by member name, Z to A.": "အမည်အလိုက် အ မှ က ဆီသို့ စီထားသည်။",
   "Sorted by member name. Show newest first.":
     "အမည်အလိုက် စီထားသည်။ နောက်ဆုံးသွင်းထားသည်ကို ပြရန်။",
+  "Sorted by start date, newest first.":
+    "စတင်သည့်ရက်အလိုက် စီထားသည်။ အသစ်ဆုံးကို အရင်ပြထားသည်။",
+  "Sorted by start date, oldest first.":
+    "စတင်သည့်ရက်အလိုက် စီထားသည်။ အဟောင်းဆုံးကို အရင်ပြထားသည်။",
+  "Sorted by status, A to Z.": "အခြေအနေအလိုက် ကနေ အ ဆီသို့ စီထားသည်။",
+  "Sorted by status, Z to A.": "အခြေအနေအလိုက် အ မှ က ဆီသို့ စီထားသည်။",
   "Member lookup": "အဖွဲ့ဝင်ရှာဖွေမှု",
   "Member number prefix": "အဖွဲ့ဝင်နံပါတ်ရှေ့ဆက်",
   "Member numbers": "အဖွဲ့ဝင်နံပါတ်များ",
@@ -1201,8 +1231,8 @@ export const operationsMm = {
     "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ငွေပေးချေမှုကို အတည်ပြုရန် ကျန်ပါသည်။",
   "This removes the person only when they have not accepted the invitation.":
     "ဖိတ်ကြားချက်ကို မလက်ခံရသေးမှသာ ဤသူကို ဖယ်ပါသည်။",
-  "This removes the member only when no membership, payment, check-in, or sale exists.":
-    "အသင်းဝင်မှု၊ ငွေပေးချေမှု၊ ဝင်ရောက်မှု သို့မဟုတ် အရောင်း မရှိသေးမှသာ ဤအဖွဲ့ဝင်ကို ဖျက်ပါသည်။",
+  "This permanently removes the member and every related membership, payment, receipt, check-in, and sale.":
+    "ဤအဖွဲ့ဝင်နှင့် သူနှင့်ဆိုင်သော အသင်းဝင်မှု၊ ငွေပေးချေမှု၊ ပြေစာ၊ ဝင်ရောက်မှု၊ အရောင်း မှတ်တမ်းအားလုံးကို အပြီးဖျက်ပါသည်။",
   "Unable to archive member.": "အဖွဲ့ဝင်ကို မှတ်တမ်းသိမ်း၍ မရပါ။",
   "{name} deleted.": "{name} ကို ဖျက်ပြီးပါပြီ။",
   "Unable to archive plan.": "အစီအစဉ်ကို မှတ်တမ်းသိမ်း၍ မရပါ။",

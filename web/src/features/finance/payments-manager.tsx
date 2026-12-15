@@ -60,8 +60,10 @@ import {
 } from "@/features/finance/ui";
 import {
   getGymProfile,
+  listAllMembershipPlans,
   listMemberships,
   operationGet,
+  operationMutation,
 } from "@/features/operations/client";
 import { MemberSearch } from "@/features/operations/member-search";
 import { actionButtonClass } from "@/lib/ui/action-button";
@@ -71,6 +73,8 @@ import type {
   GymProfile,
   Member,
   Membership,
+  MembershipCreateRequest,
+  MembershipPlan,
   Payment,
   PaymentCorrection,
   PaymentMethod,
@@ -236,6 +240,31 @@ type Action =
 function text(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === "string" ? value.trim() : "";
+}
+
+const PLAN_CHOICE = "plan:";
+
+function planChoiceId(planId: string): string {
+  return `${PLAN_CHOICE}${planId}`;
+}
+
+function chosenPlanId(value: string): string {
+  return value.startsWith(PLAN_CHOICE) ? value.slice(PLAN_CHOICE.length) : "";
+}
+
+function endedMembership(status: string): boolean {
+  return status === "EXPIRED" || status === "CANCELLED";
+}
+
+function settledEndedMembership(
+  row: Membership,
+  owed: string | undefined,
+): boolean {
+  if (!endedMembership(row.status)) return false;
+  if (row.payment_status === "PAID" || row.payment_status === "REFUNDED") {
+    return true;
+  }
+  return owed === "0.00";
 }
 
 function productCorrection(payment: Payment): boolean {
@@ -442,6 +471,7 @@ export function PaymentsManager({
   canRefund,
   canViewReceipts,
   canVoidReceipt,
+  canStartMembership = false,
   currency,
   defaultDate,
   gymName = "",
@@ -454,6 +484,7 @@ export function PaymentsManager({
   canRefund: boolean;
   canViewReceipts: boolean;
   canVoidReceipt: boolean;
+  canStartMembership?: boolean;
   currency: string;
   defaultDate: string;
   gymName?: string;
@@ -473,6 +504,8 @@ export function PaymentsManager({
   const [payment, setPayment] = useState<Payment | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [plansError, setPlansError] = useState("");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [draftMember, setDraftMember] = useState("");
   const [action, setAction] = useState<Action>(null);
@@ -564,6 +597,27 @@ export function PaymentsManager({
       window.clearTimeout(timer);
     };
   }, [draftMember]);
+
+  useEffect(() => {
+    if (!canStartMembership) return undefined;
+    let active = true;
+    void listAllMembershipPlans()
+      .then((rows) => {
+        if (!active) return;
+        setPlans(
+          rows.filter((row) => row.is_active && row.currency === currency),
+        );
+        setPlansError("");
+      })
+      .catch(() => {
+        if (!active) return;
+        setPlans([]);
+        setPlansError("Membership plans could not be loaded.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [canStartMembership, currency]);
 
   useEffect(() => {
     if (!selectedId) return undefined;
@@ -765,6 +819,67 @@ export function PaymentsManager({
       return { ...shared, membership_id: membershipId };
     }
     return editing ? { ...shared, membership_id: null } : shared;
+  }
+
+  async function startMembershipPayment(
+    formElement: HTMLFormElement,
+    form: FormData,
+    planId: string,
+  ) {
+    const memberId = text(form, "member_id");
+    const startDate = text(form, "business_date");
+    const amount = canonicalMoney(text(form, "amount"));
+    const description = text(form, "description");
+    if (text(form, "purpose") !== "MEMBERSHIP" || !memberId || !startDate) {
+      setFields({ membership_id: "Select the member and membership." });
+      return;
+    }
+    if (!amount) {
+      setFields({ amount: "Enter an exact amount such as 10.00." });
+      return;
+    }
+    if (!description) {
+      setFields({ description: "Enter a description." });
+      return;
+    }
+    setPending(true);
+    clearFeedback();
+    let started = false;
+    try {
+      const created = await operationMutation<Membership>("memberships/", {
+        member_id: memberId,
+        plan_id: planId,
+        start_date: startDate,
+        discount_amount: "0.00",
+        note: "",
+      } satisfies MembershipCreateRequest);
+      started = true;
+      const reference = text(form, "reference_number");
+      const recorded = await createPayment({
+        member_id: memberId,
+        membership_id: created.id,
+        purpose: "MEMBERSHIP",
+        description,
+        amount,
+        currency,
+        method: text(form, "method") as PaymentMethod,
+        business_date: startDate,
+        ...(reference ? { reference_number: reference } : {}),
+      });
+      formElement.reset();
+      resetMemberLookup();
+      setRecording(false);
+      await afterChange(recorded.id);
+    } catch (caught) {
+      fail(
+        caught,
+        started
+          ? "The membership started, but the payment could not be recorded."
+          : "The membership could not be started.",
+      );
+    } finally {
+      setPending(false);
+    }
   }
 
   const previewMember =
@@ -1128,7 +1243,7 @@ export function PaymentsManager({
                 </div>
               ) : null}
               {showPaymentPaging ? (
-                <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+                <div className="contents">
                   <CursorControls
                     bounded={payments.bounded}
                     hasMore={payments.hasMore}
@@ -1874,7 +1989,13 @@ export function PaymentsManager({
               onSubmit={(event) => {
                 event.preventDefault();
                 const formElement = event.currentTarget;
-                const body = draftBody(new FormData(formElement), false);
+                const form = new FormData(formElement);
+                const planId = chosenPlanId(text(form, "membership_id"));
+                if (planId) {
+                  void startMembershipPayment(formElement, form, planId);
+                  return;
+                }
+                const body = draftBody(form, false);
                 if (!body) return;
                 setPending(true);
                 void createPayment(body as PaymentWriteRequest)
@@ -1903,6 +2024,8 @@ export function PaymentsManager({
                   members={members}
                   memberships={memberships}
                   onMember={chooseMember}
+                  plans={plans}
+                  plansError={plansError}
                   selectedMember={selectedMember}
                   wide
                 />
@@ -2084,7 +2207,7 @@ export function PaymentsManager({
             </div>
           ) : null}
           {receipts.index > 0 || receipts.hasMore || receipts.bounded ? (
-            <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={receipts.bounded}
                 hasMore={receipts.hasMore}
@@ -2257,6 +2380,8 @@ function PaymentFields({
   memberships,
   onMember,
   payment,
+  plans = [],
+  plansError = "",
   selectedMember,
   wide = false,
 }: {
@@ -2268,6 +2393,8 @@ function PaymentFields({
   memberships: readonly Membership[];
   onMember: (member: Member | null) => void;
   payment?: Payment;
+  plans?: readonly MembershipPlan[];
+  plansError?: string;
   selectedMember: Member | null;
   wide?: boolean;
 }) {
@@ -2278,6 +2405,7 @@ function PaymentFields({
   const [membershipId, setMembershipId] = useState(
     payment?.membership_id ?? "",
   );
+  const [description, setDescription] = useState(payment?.description ?? "");
   const [amount, setAmount] = useState(payment?.amount ?? "");
   const [owed, setOwed] = useState<{
     memberId: string;
@@ -2293,6 +2421,21 @@ function PaymentFields({
   const columns = "grid items-start gap-4 sm:grid-cols-2";
   const amounts = owed.memberId === memberId ? owed.amounts : {};
   const remaining = membershipId ? amounts[membershipId] : undefined;
+  const shownMemberships = memberships.filter(
+    (row) =>
+      row.id === payment?.membership_id ||
+      !settledEndedMembership(row, amounts[row.id]),
+  );
+  const startPlans = payment || !memberId ? [] : plans;
+  const selectedMembership = memberships.find((row) => row.id === membershipId);
+  const collectsBalance =
+    selectedMembership !== undefined &&
+    endedMembership(selectedMembership.status) &&
+    !settledEndedMembership(selectedMembership, amounts[selectedMembership.id]);
+  const endedSettled = memberships.some((row) =>
+    settledEndedMembership(row, amounts[row.id]),
+  );
+  const startingPlan = chosenPlanId(membershipId) !== "";
 
   useEffect(() => {
     if (!memberId || !needsMembership) return undefined;
@@ -2387,6 +2530,12 @@ function PaymentFields({
                 const id = event.target.value;
                 amountTouched.current = false;
                 setMembershipId(id);
+                const plan = plans.find((item) => item.id === chosenPlanId(id));
+                if (plan) {
+                  setAmount(plan.price);
+                  setDescription(plan.name);
+                  return;
+                }
                 if (!payment) {
                   const nextAmount = amounts[id];
                   if (nextAmount && nextAmount !== "0.00")
@@ -2397,7 +2546,7 @@ function PaymentFields({
               value={membershipId}
             >
               <option value="">{tx("No membership")}</option>
-              {memberships.map((row) => (
+              {shownMemberships.map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.plan_name} · {tx(row.status)} ·{" "}
                   {amounts[row.id]
@@ -2406,8 +2555,36 @@ function PaymentFields({
                   {tx(row.currency)}
                 </option>
               ))}
+              {startPlans.length > 0 ? (
+                <optgroup label={tx("Start a new plan")}>
+                  {startPlans.map((plan) => (
+                    <option key={plan.id} value={planChoiceId(plan.id)}>
+                      {plan.name} · {plan.price} {tx(plan.currency)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </SelectInput>
           </Field>
+          {memberId && collectsBalance ? (
+            <p className="mt-1 text-sm text-slate-600 sm:col-start-2">
+              {tx(
+                "This payment collects the remaining balance. It does not make the member active.",
+              )}
+            </p>
+          ) : null}
+          {memberId && endedSettled && !collectsBalance && !startingPlan ? (
+            <p className="mt-1 text-sm text-slate-600 sm:col-start-2">
+              {tx(
+                "The earlier plan has ended. Paying it does not make the member active. Start a new plan.",
+              )}
+            </p>
+          ) : null}
+          {memberId && plansError ? (
+            <p className="mt-1 text-sm text-red-700 sm:col-start-2">
+              {tx(plansError)}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className={`${columns} border-t border-slate-100 pt-5`}>
@@ -2438,9 +2615,10 @@ function PaymentFields({
         <div className="sm:col-span-2">
           <Field error={fields.description} label="Description" required>
             <TextInput
-              defaultValue={payment?.description ?? ""}
               name="description"
+              onChange={(event) => setDescription(event.target.value)}
               required
+              value={description}
             />
           </Field>
         </div>

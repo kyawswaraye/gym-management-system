@@ -11793,6 +11793,20 @@
                     },
                     {
                         "in": "query",
+                        "name": "direction",
+                        "schema": {
+                            "enum": [
+                                "asc",
+                                "desc"
+                            ],
+                            "type": "string",
+                            "default": "asc",
+                            "minLength": 1
+                        },
+                        "description": "* `asc` - asc\n* `desc` - desc"
+                    },
+                    {
+                        "in": "query",
                         "name": "is_pt_client",
                         "schema": {
                             "type": "boolean",
@@ -11832,6 +11846,21 @@
                             "type": "string",
                             "maxLength": 100
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "sort",
+                        "schema": {
+                            "enum": [
+                                "name",
+                                "joined",
+                                "status"
+                            ],
+                            "type": "string",
+                            "default": "name",
+                            "minLength": 1
+                        },
+                        "description": "* `name` - name\n* `joined` - joined\n* `status` - status"
                     },
                     {
                         "in": "query",
@@ -13112,12 +13141,17 @@
                         "schema": {
                             "enum": [
                                 "recent",
-                                "name"
+                                "name",
+                                "name_desc",
+                                "start",
+                                "start_asc",
+                                "status",
+                                "status_desc"
                             ],
                             "type": "string",
                             "minLength": 1
                         },
-                        "description": "* `recent` - recent\n* `name` - name"
+                        "description": "* `recent` - recent\n* `name` - name\n* `name_desc` - name_desc\n* `start` - start\n* `start_asc` - start_asc\n* `status` - status\n* `status_desc` - status_desc"
                     },
                     {
                         "in": "query",

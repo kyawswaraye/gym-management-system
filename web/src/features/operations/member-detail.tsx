@@ -395,7 +395,7 @@ export function MemberDetail({
     payments.total_charged === "0.00" && payments.total_refunded === "0.00";
   const showArchive = canArchive && member.status !== "ARCHIVED";
   const showRestore = canRestore && member.status === "ARCHIVED";
-  const showDelete = canDelete && member.deletable;
+  const showDelete = canDelete;
   const commandPending = archiving || restoring || saving || deleting;
 
   async function deleteMember() {

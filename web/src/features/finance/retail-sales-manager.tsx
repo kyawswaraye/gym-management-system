@@ -1446,7 +1446,7 @@ export function RetailSalesManager({
             </div>
           ) : null}
           {showPaging ? (
-            <div className="border-t border-slate-100 px-4 py-4 sm:px-5 [&_nav]:border-t-0 [&_nav]:pt-0">
+            <div className="contents">
               <CursorControls
                 bounded={sales.bounded}
                 hasMore={sales.hasMore}

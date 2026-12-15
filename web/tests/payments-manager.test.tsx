@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   approvePayment,
+  createPayment,
   getPayment,
   getReceiptPrintContext,
   listCashSessions,
@@ -21,15 +22,19 @@ import {
 import { PaymentsManager } from "@/features/finance/payments-manager";
 import {
   getGymProfile,
+  listAllMembershipPlans,
   listMembers,
   listMemberships,
   OperationError,
   operationGet,
+  operationMutation,
 } from "@/features/operations/client";
 import type {
   CashSession,
   GymProfile,
   Member,
+  Membership,
+  MembershipPlan,
   Payment,
   Receipt,
   ReceiptPrintContext,
@@ -73,15 +78,20 @@ vi.mock("@/features/operations/client", () => ({
     }
   },
   getGymProfile: vi.fn(),
+  listAllMembershipPlans: vi.fn(),
   listMembers: vi.fn(),
   listMemberships: vi.fn(),
   operationGet: vi.fn(),
+  operationMutation: vi.fn(),
 }));
 
 const PAYMENT_ID = "11111111-1111-4111-8111-111111111111";
 const SESSION_ID = "22222222-2222-4222-8222-222222222222";
 const RECEIPT_ID = "66666666-6666-4666-8666-666666666666";
 const MEMBER_ID = "77777777-7777-4777-8777-777777777777";
+const PLAN_ID = "88888888-8888-4888-8888-888888888888";
+const MEMBERSHIP_ID = "99999999-9999-4999-8999-999999999999";
+const NEW_MEMBERSHIP_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const PRINT_HREF = `/receipts/${RECEIPT_ID}/print?autoPrint=1`;
 
 function payment(overrides: Partial<Payment> = {}): Payment {
@@ -161,6 +171,7 @@ function renderPayments(
     canSubmit: boolean;
     canViewReceipts: boolean;
     canVoid: boolean;
+    canStartMembership: boolean;
     gymName: string;
   }> = {},
 ) {
@@ -169,6 +180,7 @@ function renderPayments(
       canApprove={flags.canApprove ?? true}
       canCreate={flags.canCreate ?? false}
       canRefund={flags.canRefund ?? true}
+      canStartMembership={flags.canStartMembership ?? false}
       canSubmit={flags.canSubmit ?? false}
       canUpdate={false}
       canViewReceipts={flags.canViewReceipts ?? false}
@@ -283,6 +295,53 @@ function member(): Member {
   };
 }
 
+function soldMembership(overrides: Partial<Membership> = {}): Membership {
+  return {
+    id: MEMBERSHIP_ID,
+    member_id: MEMBER_ID,
+    member_name: "Ada Lovelace",
+    member_number: "MEM-000001",
+    plan_id: PLAN_ID,
+    plan_code: "DAY",
+    plan_name: "Daily Plan",
+    duration_value: 1,
+    duration_unit: "DAY",
+    start_date: "2026-10-17",
+    expiry_date: "2026-10-17",
+    list_price: "200.00",
+    discount_amount: "0.00",
+    final_amount: "200.00",
+    currency: "THB",
+    payment_status: "PAID",
+    status: "EXPIRED",
+    note: "",
+    cancelled_at: null,
+    cancelled_by_membership_id: null,
+    cancellation_reason: "",
+    created_by_membership_id: "44444444-4444-4444-8444-444444444444",
+    created_at: "2026-10-17T00:00:00Z",
+    updated_at: "2026-10-17T00:00:00Z",
+    ...overrides,
+  };
+}
+
+function monthlyPlan(): MembershipPlan {
+  return {
+    id: PLAN_ID,
+    code: "MONTH",
+    name: "Monthly",
+    description: "",
+    duration_value: 1,
+    duration_unit: "MONTH",
+    price: "1500.00",
+    currency: "THB",
+    is_active: true,
+    archived_at: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  };
+}
+
 describe("payments manager", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -298,6 +357,7 @@ describe("payments manager", () => {
       data: [],
       meta: { has_more: false, next_after: null },
     });
+    vi.mocked(listAllMembershipPlans).mockResolvedValue([]);
     vi.mocked(listReceipts).mockResolvedValue({
       data: [],
       meta: { has_more: false, next_after: null },
@@ -707,6 +767,131 @@ describe("payments manager", () => {
     expect(screen.getByRole("combobox", { name: "Member" })).toBeRequired();
     expect(screen.getByRole("combobox", { name: "Membership" })).toBeRequired();
     expect(screen.getByRole("textbox", { name: "Description" })).toBeRequired();
+  });
+
+  it("starts a new plan instead of paying a finished membership", async () => {
+    const ada = member();
+    vi.mocked(listPayments).mockResolvedValue({
+      data: [],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(listMembers).mockImplementation(async (query) => {
+      if (query?.search === "Ada") {
+        return {
+          data: [ada],
+          meta: { has_more: false, next_after: null },
+        };
+      }
+      return { data: [], meta: { has_more: false, next_after: null } };
+    });
+    vi.mocked(listMemberships).mockResolvedValue({
+      data: [soldMembership()],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(listAllMembershipPlans).mockResolvedValue([monthlyPlan()]);
+    vi.mocked(operationMutation).mockResolvedValue({
+      ...soldMembership(),
+      id: NEW_MEMBERSHIP_ID,
+      plan_name: "Monthly",
+      status: "ACTIVE",
+      payment_status: "UNPAID",
+    });
+    vi.mocked(createPayment).mockResolvedValue(payment());
+    renderPayments({ canCreate: true, canStartMembership: true });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record payment" }),
+    );
+    fireEvent.change(screen.getByPlaceholderText("Name or member number"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "MEM-000001 — Ada Lovelace",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "The earlier plan has ended. Paying it does not make the member active. Start a new plan.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: /Daily Plan/ }),
+    ).not.toBeInTheDocument();
+    await screen.findByRole("option", { name: "Monthly · 1500.00 THB" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Membership" }), {
+      target: { value: `plan:${PLAN_ID}` },
+    });
+    expect(screen.getByRole("textbox", { name: "Amount (THB)" })).toHaveValue(
+      "1500.00",
+    );
+    expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+      "Monthly",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await waitFor(() => {
+      expect(operationMutation).toHaveBeenCalledWith("memberships/", {
+        member_id: MEMBER_ID,
+        plan_id: PLAN_ID,
+        start_date: "2026-10-18",
+        discount_amount: "0.00",
+        note: "",
+      });
+    });
+    expect(createPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        member_id: MEMBER_ID,
+        membership_id: NEW_MEMBERSHIP_ID,
+        purpose: "MEMBERSHIP",
+        description: "Monthly",
+        amount: "1500.00",
+        currency: "THB",
+        business_date: "2026-10-18",
+      }),
+    );
+  });
+
+  it("keeps an ended membership that still has a balance, without renewing it", async () => {
+    const ada = member();
+    vi.mocked(listPayments).mockResolvedValue({
+      data: [],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(listMembers).mockResolvedValue({
+      data: [ada],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(listMemberships).mockResolvedValue({
+      data: [
+        soldMembership({
+          payment_status: "PARTIAL",
+          final_amount: "200.00",
+        }),
+      ],
+      meta: { has_more: false, next_after: null },
+    });
+    renderPayments({ canCreate: true, canStartMembership: true });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Record payment" }),
+    );
+    fireEvent.change(screen.getByPlaceholderText("Name or member number"), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "MEM-000001 — Ada Lovelace",
+      }),
+    );
+    const membership = await screen.findByRole("option", {
+      name: /Daily Plan · EXPIRED/,
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Membership" }), {
+      target: { value: membership.getAttribute("value") },
+    });
+    expect(
+      await screen.findByText(
+        "This payment collects the remaining balance. It does not make the member active.",
+      ),
+    ).toBeVisible();
   });
 
   it("shows a review-only draft receipt and does not print on submit", async () => {

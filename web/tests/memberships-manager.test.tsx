@@ -553,18 +553,15 @@ describe("Memberships manager", () => {
     renderManager();
 
     expect(screen.getByText("Loading memberships.")).toBeInTheDocument();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load more memberships" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
     expect(await screen.findByText("Annual")).toBeInTheDocument();
     expect(
       within(screen.getByRole("table", { name: "Memberships" })).getAllByText(
         "Monthly",
       ),
     ).toHaveLength(1);
-    expect(
-      screen.queryByRole("button", { name: "Load more memberships" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText("Filter by status"), {
       target: { value: "ACTIVE" },
@@ -815,9 +812,7 @@ describe("Memberships manager", () => {
       .mockResolvedValueOnce(membershipPage([membership()], "cursor.next"))
       .mockRejectedValueOnce(new Error("Membership page unavailable."));
     renderManager();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load more memberships" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Membership page unavailable.",
@@ -1558,24 +1553,11 @@ describe("Memberships manager", () => {
   });
 
   it("patches a membership note in place and preserves the loaded page", async () => {
-    vi.mocked(listMemberships)
-      .mockResolvedValueOnce(membershipPage([membership()], "cursor.next"))
-      .mockResolvedValueOnce(
-        membershipPage([
-          membership({
-            id: LATER_MEMBERSHIP_ID,
-            member_id: LATER_MEMBER_ID,
-            plan_name: "Annual",
-            note: "Second page",
-            status: "EXPIRED",
-          }),
-        ]),
-      );
-    renderManager();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Load more memberships" }),
+    vi.mocked(listMemberships).mockResolvedValue(
+      membershipPage([membership()], "cursor.next"),
     );
-    expect(await screen.findByText("Second page")).toBeInTheDocument();
+    renderManager();
+    expect(await screen.findByText("Desk note")).toBeInTheDocument();
     const callsBeforeSave = vi.mocked(listMemberships).mock.calls.length;
 
     fireEvent.click(
@@ -1618,15 +1600,8 @@ describe("Memberships manager", () => {
       ).findByRole("cell", { name: "Updated desk" }),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByRole("table", { name: "Memberships" })).getByRole(
-        "cell",
-        { name: "Second page" },
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("table", { name: "Memberships" })).getByRole(
-        "cell",
-        { name: "Annual" },
+      within(screen.getByRole("table", { name: "Memberships" })).getByText(
+        "Monthly",
       ),
     ).toBeInTheDocument();
     expect(vi.mocked(listMemberships).mock.calls.length).toBe(callsBeforeSave);

@@ -4,7 +4,7 @@ import { useTx } from "@/i18n/use-tx";
 import { useState } from "react";
 
 import { stockAmount } from "@/features/finance/money";
-import { CursorControls } from "@/features/finance/ui";
+import { CursorControls, DateInput } from "@/features/finance/ui";
 import { operationGet } from "@/features/operations/client";
 import { formatAppDate, formatAppDateTime } from "@/lib/date";
 import { DigitInput } from "@/lib/ui/digit-input";
@@ -439,11 +439,9 @@ export function ReportsManager({
                 <label className="grid gap-1 text-sm">
                   {" "}
                   {tx("Date")}{" "}
-                  <input
-                    className="rounded-md border px-3 py-2"
+                  <DateInput
                     onChange={(event) => setDate(event.target.value)}
                     required
-                    type="date"
                     value={date}
                   />
                 </label>
@@ -531,28 +529,24 @@ export function ReportsManager({
             <label className="grid gap-1 text-sm">
               {" "}
               {tx("From date")}{" "}
-              <input
-                className="rounded-md border px-3 py-2"
+              <DateInput
                 onChange={(event) => {
                   setDateFrom(event.target.value);
                   resetPagedReports();
                 }}
                 required
-                type="date"
                 value={dateFrom}
               />
             </label>
             <label className="grid gap-1 text-sm">
               {" "}
               {tx("To date")}{" "}
-              <input
-                className="rounded-md border px-3 py-2"
+              <DateInput
                 onChange={(event) => {
                   setDateTo(event.target.value);
                   resetPagedReports();
                 }}
                 required
-                type="date"
                 value={dateTo}
               />
             </label>

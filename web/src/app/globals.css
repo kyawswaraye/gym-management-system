@@ -276,6 +276,51 @@ html[lang="my"] body :where(:not(.font-mono, .tabular-nums)) {
   color: var(--color-faint);
 }
 
+.app-date {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.app-date-native {
+  color: transparent;
+  caret-color: transparent;
+}
+
+.app-date-native::-webkit-datetime-edit,
+.app-date-native::-webkit-datetime-edit-fields-wrapper,
+.app-date-native::-webkit-datetime-edit-text,
+.app-date-native::-webkit-datetime-edit-month-field,
+.app-date-native::-webkit-datetime-edit-day-field,
+.app-date-native::-webkit-datetime-edit-year-field {
+  color: transparent;
+}
+
+.app-date-native::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 1;
+}
+
+.app-date::after {
+  content: attr(data-date);
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 13px;
+  right: 2.25rem;
+  height: 44px;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 44px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.app-date.is-empty::after {
+  color: var(--color-faint);
+}
+
 textarea.input {
   min-height: 96px;
   padding: 12px;
@@ -860,6 +905,72 @@ table :is(td, th) {
 
 .staff-canvas table thead th.text-center {
   text-align: center;
+}
+
+.staff-canvas table thead th :is(a, button):not(.button) {
+  color: #f8f4ea;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.staff-canvas table thead th :is(a, button):not(.button):hover {
+  color: #e8c460;
+  text-decoration: none;
+}
+
+.staff-canvas table thead th button span {
+  color: rgb(248 244 234 / 72%);
+}
+
+.staff-canvas table thead th button span.text-slate-900 {
+  color: #e8c460;
+}
+
+.list-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid rgb(201 162 74 / 45%);
+  background: linear-gradient(#ffffff, #f7f4ea);
+}
+
+.list-pager-status {
+  margin: 0;
+  color: #12397a;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-pager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.list-pager .button {
+  width: auto;
+  min-width: 0;
+  height: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 14px;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.list-pager-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: #8a5a10;
+  font-size: 13px;
 }
 
 .staff-canvas table tbody :is(td, th) {

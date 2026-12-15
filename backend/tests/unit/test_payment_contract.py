@@ -131,6 +131,22 @@ def test_receipt_html_escapes_values_and_sets_download_headers() -> None:
     assert response["Content-Disposition"].startswith("attachment;")
 
 
+def test_paying_a_finished_membership_does_not_renew_it() -> None:
+    from apps.members.payment_services import settled_ended_membership_message
+
+    blocked = (
+        "This membership has ended and is already paid. Start a new membership. "
+        "Paying it does not make the member active."
+    )
+    assert settled_ended_membership_message("EXPIRED", "PAID") == blocked
+    assert settled_ended_membership_message("CANCELLED", "REFUNDED") == blocked
+    assert settled_ended_membership_message("EXPIRED", "PARTIAL") is None
+    assert settled_ended_membership_message("EXPIRED", "UNPAID") is None
+    assert settled_ended_membership_message("EXPIRED", "PARTIALLY_REFUNDED") is None
+    assert settled_ended_membership_message("ACTIVE", "PAID") is None
+    assert settled_ended_membership_message("SUSPENDED", "UNPAID") is None
+
+
 def test_payment_names_the_member_it_was_collected_from() -> None:
     serializer = PaymentSerializer()
     named = SimpleNamespace(

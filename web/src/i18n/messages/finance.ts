@@ -66,6 +66,8 @@ export const financeEn = {
   "Default unit cost": "Default unit cost",
   "Delete category": "Delete category",
   "Delete product": "Delete product",
+  "Delete the products in this category first.":
+    "Delete the products in this category first.",
   "Delete this cash day?": "Delete this cash day?",
   "Delete cash day": "Delete cash day",
   "Delete this category?": "Delete this category?",
@@ -84,6 +86,7 @@ export const financeEn = {
   "Edit period": "Edit period",
   "Edit product": "Edit product",
   "Edit staff lines": "Edit staff lines",
+  "Enter a description.": "Enter a description.",
   "Enter how many units, such as 1.00. The movement type sets the direction.":
     "Enter how many units, such as 1.00. The movement type sets the direction.",
   "Estimated total": "Estimated total",
@@ -127,6 +130,8 @@ export const financeEn = {
   "Manual stock adjustment": "Manual stock adjustment",
   "Matching products": "Matching products",
   Membership: "Membership",
+  "Membership plans could not be loaded.":
+    "Membership plans could not be loaded.",
   Movement: "Movement",
   "Movement history": "Movement history",
   "Movement type": "Movement type",
@@ -308,6 +313,7 @@ export const financeEn = {
   "Sorted by date.": "Sorted by date.",
   "Sorted by member name.": "Sorted by member name.",
   "Staff lines": "Staff lines",
+  "Start a new plan": "Start a new plan",
   "Still owed": "Still owed",
   "Stock returns": "Stock returns",
   Submit: "Submit",
@@ -331,12 +337,24 @@ export const financeEn = {
   "The payment could not be loaded.": "The payment could not be loaded.",
   "The last receipt could not be loaded.":
     "The last receipt could not be loaded.",
+  "The earlier plan has ended. Paying it does not make the member active. Start a new plan.":
+    "The earlier plan has ended. Paying it does not make the member active. Start a new plan.",
   "The member on this draft could not be loaded.":
     "The member on this draft could not be loaded.",
+  "The membership could not be started.":
+    "The membership could not be started.",
+  "The membership started, but the payment could not be recorded.":
+    "The membership started, but the payment could not be recorded.",
   "The print window was blocked.": "The print window was blocked.",
   "The printer setup could not be loaded.":
     "The printer setup could not be loaded.",
   "The product could not be deleted.": "The product could not be deleted.",
+  "This payment collects the remaining balance. It does not make the member active.":
+    "This payment collects the remaining balance. It does not make the member active.",
+  "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.":
+    "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.",
+  "Only a closed cash day can be deleted.":
+    "Only a closed cash day can be deleted.",
   "This cash day could not be deleted.": "This cash day could not be deleted.",
   "This cash day has recorded money and cannot be deleted.":
     "This cash day has recorded money and cannot be deleted.",
@@ -468,6 +486,8 @@ export const financeMm = {
   "Default unit cost": "ပုံသေ တစ်ခုလျှင် ကုန်ကျစရိတ်",
   "Delete category": "အမျိုးအစား ဖျက်ရန်",
   "Delete product": "ကုန်ပစ္စည်း ဖျက်ရန်",
+  "Delete the products in this category first.":
+    "ဤအမျိုးအစားထဲက ကုန်ပစ္စည်းများကို အရင်ဖျက်ပါ။",
   "Delete this cash day?": "ဤငွေစာရင်းရက်ကို ဖျက်မလား။",
   "Delete cash day": "ငွေစာရင်းရက် ဖျက်ရန်",
   "Delete this category?": "ဤအမျိုးအစားကို ဖျက်မလား။",
@@ -487,6 +507,7 @@ export const financeMm = {
   "Edit period": "ကာလ ပြင်ရန်",
   "Edit product": "ကုန်ပစ္စည်း ပြင်ရန်",
   "Edit staff lines": "ဝန်ထမ်းစာရင်းများ ပြင်ရန်",
+  "Enter a description.": "ဖော်ပြချက် ထည့်ပါ။",
   "Enter how many units, such as 1.00. The movement type sets the direction.":
     "အရေအတွက်ကို ဒသမနှစ်လုံးဖြင့် ထည့်ပါ၊ ဥပမာ 1.00။ ဦးတည်ချက်ကို အမျိုးအစားက သတ်မှတ်ပါသည်။",
   "Estimated total": "ခန့်မှန်းစုစုပေါင်း",
@@ -530,6 +551,7 @@ export const financeMm = {
   "Manual stock adjustment": "ကိုယ်တိုင် လက်ကျန်ပြင်ဆင်ချက်",
   "Matching products": "ကိုက်ညီသော ကုန်ပစ္စည်းများ",
   Membership: "အသင်းဝင်မှု",
+  "Membership plans could not be loaded.": "အသင်းဝင်အစီအစဉ်များကို ဖွင့်၍မရပါ။",
   Movement: "အဝင်အထွက်",
   "Movement history": "အဝင်အထွက်မှတ်တမ်း",
   "Movement type": "အဝင်အထွက်အမျိုးအစား",
@@ -713,6 +735,7 @@ export const financeMm = {
   "Sorted by date.": "ရက်စွဲအလိုက် စီထားသည်။",
   "Sorted by member name.": "အမည်အလိုက် စီထားသည်။",
   "Staff lines": "ဝန်ထမ်းစာရင်းများ",
+  "Start a new plan": "အစီအစဉ်အသစ် စတင်ရန်",
   "Still owed": "ကျန်ငွေ",
   "Stock returns": "ကုန်လက်ကျန် ပြန်အပ်မှု",
   Submit: "တင်သွင်း",
@@ -734,11 +757,22 @@ export const financeMm = {
   "The file service is unavailable.": "ဖိုင်ဝန်ဆောင်မှု မရနိုင်ပါ။",
   "The payment could not be loaded.": "ငွေပေးချေမှုကို မရယူနိုင်ပါ။",
   "The last receipt could not be loaded.": "နောက်ဆုံးပြေစာကို မရယူနိုင်ပါ။",
+  "The earlier plan has ended. Paying it does not make the member active. Start a new plan.":
+    "အရင်အစီအစဉ် သက်တမ်းကုန်ပါပြီ။ ၎င်းကို ငွေချေလျှင် အဖွဲ့ဝင် ပြန်မအသက်ဝင်ပါ။ အစီအစဉ်အသစ် စတင်ပါ။",
   "The member on this draft could not be loaded.":
     "ဤမူကြမ်းရှိ အဖွဲ့ဝင်ကို မရယူနိုင်ပါ။",
+  "The membership could not be started.": "အသင်းဝင်မှုကို စတင်၍မရပါ။",
+  "The membership started, but the payment could not be recorded.":
+    "အသင်းဝင်မှု စတင်ပြီးပါပြီ။ ငွေပေးချေမှုကို မှတ်တမ်းတင်၍မရပါ။",
   "The print window was blocked.": "ပုံနှိပ်ဝင်းဒိုးကို ပိတ်ထားပါသည်။",
   "The printer setup could not be loaded.": "ပရင်တာပြင်ဆင်ချက်ကို မရယူနိုင်ပါ။",
   "The product could not be deleted.": "ကုန်ပစ္စည်းကို ဖျက်၍ မရပါ။",
+  "This payment collects the remaining balance. It does not make the member active.":
+    "ဤငွေပေးချေမှုသည် ကျန်ငွေကိုသာ ကောက်ခံပါသည်။ အဖွဲ့ဝင်ကို ပြန်အသက်မသွင်းပါ။",
+  "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.":
+    "ဤငွေစာရင်းရက်နှင့် ယင်းတွင် မှတ်ထားသော ငွေပေးချေမှု၊ ပြေစာ၊ ကုန်ကျစရိတ်၊ ငွေသားအဝင်အထွက်များကို ဖျက်ပါသည်။",
+  "Only a closed cash day can be deleted.":
+    "ပိတ်ထားသော ငွေစာရင်းရက်ကိုသာ ဖျက်နိုင်ပါသည်။",
   "This cash day could not be deleted.": "ဤငွေစာရင်းရက်ကို ဖျက်၍ မရပါ။",
   "This cash day has recorded money and cannot be deleted.":
     "ဤငွေစာရင်းရက်တွင် ငွေမှတ်တမ်း ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",

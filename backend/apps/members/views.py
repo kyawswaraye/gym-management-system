@@ -157,6 +157,8 @@ class MemberListCreateView(MemberFeatureAPIView):
             as_of=gym_today(request.gym),
             limit=int(filters["limit"]),
             after=str(filters.get("after", "")),
+            sort=str(filters.get("sort", "name")),
+            direction=str(filters.get("direction", "asc")),
         )
         return success_response(MemberSerializer(members, many=True).data, meta=meta)
 

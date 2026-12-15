@@ -216,16 +216,25 @@ const PHASE5_ROUTES: readonly Rule[] = [
       "trainer_staff_profile_id",
       "service_date_from",
       "service_date_to",
+      "search",
       "limit",
       "after",
     ]),
-    check: (values) =>
-      enumValue(values, "status", SALE_STATUS) &&
-      uuidValue(values, "member_id") &&
-      uuidValue(values, "trainer_staff_profile_id") &&
-      dateValue(values, "service_date_from") &&
-      dateValue(values, "service_date_to") &&
-      orderedDates(values, "service_date_from", "service_date_to"),
+    check: (values) => {
+      const search = values.get("search");
+      const searchOk =
+        search === undefined ||
+        (search.length <= 100 && search.trim().length > 0);
+      return (
+        enumValue(values, "status", SALE_STATUS) &&
+        uuidValue(values, "member_id") &&
+        uuidValue(values, "trainer_staff_profile_id") &&
+        dateValue(values, "service_date_from") &&
+        dateValue(values, "service_date_to") &&
+        orderedDates(values, "service_date_from", "service_date_to") &&
+        searchOk
+      );
+    },
     idempotency: "required",
   },
   {

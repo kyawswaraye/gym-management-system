@@ -16341,11 +16341,22 @@ export interface operations {
     parameters: {
       query?: {
         after?: string;
+        /**
+         * @description * `asc` - asc
+         *     * `desc` - desc
+         */
+        direction?: "asc" | "desc";
         is_pt_client?: boolean | null;
         joined_from?: string;
         joined_to?: string;
         limit?: number;
         search?: string;
+        /**
+         * @description * `name` - name
+         *     * `joined` - joined
+         *     * `status` - status
+         */
+        sort?: "name" | "joined" | "status";
         /**
          * @description * `ACTIVE` - Active
          *     * `EXPIRED` - Expired
@@ -17175,8 +17186,20 @@ export interface operations {
         /**
          * @description * `recent` - recent
          *     * `name` - name
+         *     * `name_desc` - name_desc
+         *     * `start` - start
+         *     * `start_asc` - start_asc
+         *     * `status` - status
+         *     * `status_desc` - status_desc
          */
-        sort?: "recent" | "name";
+        sort?:
+          | "recent"
+          | "name"
+          | "name_desc"
+          | "start"
+          | "start_asc"
+          | "status"
+          | "status_desc";
         /**
          * @description * `PENDING` - Pending
          *     * `ACTIVE` - Active

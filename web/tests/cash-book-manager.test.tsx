@@ -256,6 +256,46 @@ describe("cash book", () => {
     );
   });
 
+  it("deletes a closed cash day and the records on it", async () => {
+    vi.mocked(listCashSessions).mockResolvedValue({
+      data: [
+        session({
+          status: "CLOSED",
+          deletable: true,
+          register_code: "MAIN",
+          business_date: "2026-12-04",
+          expected_closing: "500.00",
+          actual_closing: "500.00",
+          difference: "0.00",
+          closed_at: "2026-12-04T12:00:00Z",
+          closed_by_membership_id: "22222222-2222-4222-8222-222222222222",
+        }),
+      ],
+      meta: { has_more: false, next_after: null },
+    });
+    vi.mocked(deleteCashSession).mockResolvedValue({ id: SESSION_ID });
+    renderBook();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Delete cash day MAIN 04-12-2026",
+      }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Delete this cash day?",
+    });
+    expect(
+      within(dialog).getByText(
+        "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Delete cash day" }),
+    );
+    await waitFor(() => {
+      expect(deleteCashSession).toHaveBeenCalledWith(SESSION_ID);
+    });
+  });
+
   it("shows the server error", async () => {
     vi.mocked(listCashSessions).mockRejectedValue(
       new OperationError("The cash book is unavailable."),
