@@ -55,7 +55,7 @@ def test_retail_migration_graph_is_acyclic_and_explicit() -> None:
     members_device_guard = ("members", "0026_member_device_rls_and_guards")
     members_owner_approval = ("members", "0027_owner_may_approve_own_payment")
     members_desk_approval = ("members", "0028_desk_may_approve_own_payment")
-    members_delete = ("members", "0030_owner_member_purge")
+    members_delete = ("members", "0031_reapply_member_purge")
     trainers_sale = ("trainers", "0005_pt_sale")
     trainers_sale_rls = ("trainers", "0006_pt_sale_rls_and_grants")
     trainers_pt_link = ("trainers", "0007_pt_sale_payment_link")
