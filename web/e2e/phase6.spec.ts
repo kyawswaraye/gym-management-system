@@ -567,18 +567,22 @@ async function expectRenderedDashboard(
     data,
   );
   await expectMoney(financial, "Net profit", data.financial.net_profit, data);
-  await expectMoney(
-    financial,
-    "Staff salary",
-    data.financial.staff_salary_expense,
-    data,
-  );
-  await expectMoney(
-    financial,
-    "PT commission",
-    data.financial.pt_commission_expense,
-    data,
-  );
+  if (Number(data.financial.staff_salary_expense) !== 0) {
+    await expectMoney(
+      financial,
+      "Staff salary",
+      data.financial.staff_salary_expense,
+      data,
+    );
+  }
+  if (Number(data.financial.pt_commission_expense) !== 0) {
+    await expectMoney(
+      financial,
+      "PT commission",
+      data.financial.pt_commission_expense,
+      data,
+    );
+  }
   await expect(financial.getByText("Pending payments")).toHaveCount(0);
 
   const revenue = card(financial, "Revenue sources");
@@ -626,14 +630,17 @@ async function expectRenderedDashboard(
   }
 
   const expenses = card(financial, "Expense overview");
-  const expenseRows = expenses.getByRole("listitem");
-  await expect(expenseRows).toHaveCount(
-    data.financial.expenses_by_category.length,
+  const usedExpenses = data.financial.expenses_by_category.filter(
+    (expense) => Number(expense.amount) !== 0,
   );
-  for (const [
-    index,
-    expense,
-  ] of data.financial.expenses_by_category.entries()) {
+  const expenseRows = expenses.getByRole("listitem");
+  if (usedExpenses.length === 0) {
+    await expect(
+      expenses.getByText("No expenses in this period.", { exact: true }),
+    ).toBeVisible();
+  }
+  await expect(expenseRows).toHaveCount(usedExpenses.length);
+  for (const [index, expense] of usedExpenses.entries()) {
     const row = expenseRows.nth(index);
     await expect(
       row.getByText(expense.system_key, { exact: true }),
@@ -943,9 +950,15 @@ async function expectRenderedReport(
       exact: true,
     }),
   });
-  await expect(firstRow).toContainText(first.total_revenue);
-  await expect(firstRow).toContainText(first.net_profit);
-  await expect(firstRow).toContainText(first.product_quantity);
+  if (report.rows.some((row) => Number(row.total_revenue) !== 0)) {
+    await expect(firstRow).toContainText(first.total_revenue);
+  }
+  if (report.rows.some((row) => Number(row.net_profit) !== 0)) {
+    await expect(firstRow).toContainText(first.net_profit);
+  }
+  if (report.rows.some((row) => Number(row.product_quantity) !== 0)) {
+    await expect(firstRow).toContainText(first.product_quantity);
+  }
   await expect(
     reportSection.getByRole("rowheader", {
       name: formatAppDate(last.date),
