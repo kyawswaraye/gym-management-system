@@ -311,6 +311,7 @@ MESSAGES: dict[str, str] = {
     "This idempotency key is already being processed.": "ဤ idempotency သော့ကို ဆောင်ရွက်နေဆဲဖြစ်သည်။",
     "Only a closed cash day can be deleted.": "ပိတ်ထားသော ငွေစာရင်းရက်ကိုသာ ဖျက်နိုင်ပါသည်။",
     "This cash day could not be deleted.": "ဤငွေစာရင်းရက်ကို ဖျက်၍ မရပါ။",
+    "This category could not be deleted. Try again after the update.": "ဤအမျိုးအစားကို ဖျက်၍ မရသေးပါ။ အပ်ဒိတ်ပြီးမှ ထပ်လုပ်ပါ။",
     "This cash day has recorded money and cannot be deleted.": "ဤငွေစာရင်းရက်တွင် ငွေမှတ်တမ်း ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",
     "This member already has activity and cannot be deleted.": "ဤအဖွဲ့ဝင်တွင် လုပ်ဆောင်ချက် ရှိပြီးဖြစ်၍ ဖျက်၍မရပါ။",
     "This member account is already linked to a different login.": "ဤအဖွဲ့ဝင်အကောင့်ကို အခြားအကောင့်နှင့် ချိတ်ထားပြီးဖြစ်သည်။",

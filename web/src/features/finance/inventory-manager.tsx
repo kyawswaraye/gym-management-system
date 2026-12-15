@@ -428,6 +428,15 @@ export function InventoryManager({
   defaultDate: string;
 }) {
   const tx = useTx();
+
+  function showProductDelete(row: Product) {
+    if (canDelete) return true;
+    if (!canManage) return false;
+    const stock = Number(row.quantity_on_hand || 0);
+    const sold = Number(row.sold_quantity || 0);
+    return stock <= 0 && sold <= 0;
+  }
+
   const [view, setView] = useState<InventorySection>("catalog");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [appliedCategory, setAppliedCategory] = useState("");
@@ -1213,7 +1222,7 @@ export function InventoryManager({
                                 >
                                   {tx("Stock movements")}
                                 </button>
-                                {canDelete ? (
+                                {showProductDelete(row) ? (
                                   <button
                                     className="button button-delete button-sm"
                                     onClick={(event) => {
@@ -1439,7 +1448,7 @@ export function InventoryManager({
                             {tx("Edit product")}{" "}
                           </button>
                         ) : null}
-                        {canDelete ? (
+                        {product && showProductDelete(product) ? (
                           <button
                             className="button button-delete"
                             onClick={() => {

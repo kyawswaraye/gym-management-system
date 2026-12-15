@@ -61,6 +61,7 @@ describe("member and membership collection client", () => {
       status: "SUSPENDED",
       member_id: memberId.toUpperCase(),
       payment_status: "PARTIALLY_REFUNDED",
+      search: "  Ada  ",
       limit: 25,
       after: "membership.cursor",
     });
@@ -92,7 +93,7 @@ describe("member and membership collection client", () => {
     expect(urls[2]?.search).toBe("?limit=100&after=plan.cursor");
     expect(urls[3]?.searchParams.get("member_id")).toBe(memberId);
     expect(urls[3]?.search).toBe(
-      `?status=SUSPENDED&member_id=${memberId}&payment_status=PARTIALLY_REFUNDED&limit=25&after=membership.cursor`,
+      `?status=SUSPENDED&member_id=${memberId}&payment_status=PARTIALLY_REFUNDED&search=Ada&limit=25&after=membership.cursor`,
     );
     expect(urls[4]?.search).toBe(
       "?bucket=within_7_days&limit=25&after=expiry.cursor",

@@ -62,8 +62,8 @@ creator cannot approve their own record. A draft can be CANCELLED. A waiting
 document is REJECTED and needs a reason. A posted document can be VOID. A
 payment can also be REFUNDED. A CASH payment, sale, or expense needs an OPEN
 cash session before approval. The till id is not chosen in the request.
-Unpaid and partial memberships are the member debt. pending_payment_amount
-is that outstanding membership money. Revenue is split into new-member,
+Unpaid and partial memberships are member debt. Cancelled memberships are
+left out of pending_payment_amount. Revenue is split into new-member,
 renewal, PT, class, product, and other. Quote total_revenue and net_profit
 exactly from the tool result. Never add, subtract, or recompute money fields.
 

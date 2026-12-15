@@ -37,12 +37,9 @@ const OPERATIONAL_METRICS = [
   ["New members", "new_members"],
   ["Expired memberships", "expired_memberships"],
   ["Check-ins", "check_ins"],
-  ["Unique attendees", "unique_attendees"],
-  ["Currently checked in", "currently_checked_in"],
   ["Expiring in 3 days", "expiring_within_3_days"],
   ["Expiring in 7 days", "expiring_within_7_days"],
   ["Expiring in 30 days", "expiring_within_30_days"],
-  ["Pending approvals", "pending_approvals"],
 ] as const;
 
 type OperationalKey = (typeof OPERATIONAL_METRICS)[number][1];
@@ -262,10 +259,6 @@ test("owner daily and monthly reports load through the BFF", async ({
   expect(checkIns.rows).toHaveLength(3);
   await expectRenderedOperational(page, "Check-ins", checkIns, [
     ["Check-ins", requiredCount(checkIns.totals, "check_ins")],
-    [
-      "Currently checked in",
-      requiredCount(checkIns.totals, "currently_checked_in"),
-    ],
   ]);
 
   await reportType.selectOption("pt-sessions");
@@ -586,21 +579,7 @@ async function expectRenderedDashboard(
     data.financial.pt_commission_expense,
     data,
   );
-  const pending = metric(financial, "Pending payments");
-  await expect(
-    pending.getByText(
-      moneyText(data.financial.pending_payment_amount, data.currency),
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(
-    pending.getByText(
-      `${data.financial.pending_payment_member_count} members`,
-      {
-        exact: true,
-      },
-    ),
-  ).toBeVisible();
+  await expect(financial.getByText("Pending payments")).toHaveCount(0);
 
   const revenue = card(financial, "Revenue sources");
   const revenueRows = revenue.getByRole("listitem");
@@ -977,23 +956,29 @@ async function expectRenderedReport(
     name: "Totals",
     exact: true,
   });
-  await expectTotal(
-    totals,
-    "Unique attendees",
-    String(report.totals.unique_attendees),
-  );
   await expectTotal(totals, "Net profit", report.totals.net_profit);
-  await expectTotal(totals, "Staff salary", report.totals.staff_salary_expense);
-  await expectTotal(
-    totals,
-    "PT commission",
-    report.totals.pt_commission_expense,
+  if (Number(report.totals.staff_salary_expense) !== 0) {
+    await expectTotal(
+      totals,
+      "Staff salary",
+      report.totals.staff_salary_expense,
+    );
+  }
+  if (Number(report.totals.pt_commission_expense) !== 0) {
+    await expectTotal(
+      totals,
+      "PT commission",
+      report.totals.pt_commission_expense,
+    );
+  }
+  const category = report.totals.expenses_by_category.find(
+    (item) => Number(item.amount) !== 0,
   );
-  const category = report.totals.expenses_by_category[0];
-  if (!category) throw new Error("Expected expense categories.");
-  await expect(totals).toContainText(
-    `${category.system_key} ${category.amount}`,
-  );
+  if (category) {
+    await expect(totals).toContainText(
+      `${category.system_key} ${category.amount}`,
+    );
+  }
 }
 
 function requiredCount(totals: Record<string, number>, key: string): number {
@@ -1476,9 +1461,12 @@ async function expectRenderedProfitLoss(page: Page, report: ProfitLossPayload) {
   ).toBeVisible();
   const totals = section.getByRole("region", { name: "Totals", exact: true });
   await expectTotal(totals, "Net profit", report.totals.net_profit);
-  const category = report.totals.expenses_by_category[0];
-  if (!category) throw new Error("Expected profit expense categories.");
-  await expect(totals).toContainText(
-    `${category.system_key} ${category.amount}`,
+  const category = report.totals.expenses_by_category.find(
+    (item) => Number(item.amount) !== 0,
   );
+  if (category) {
+    await expect(totals).toContainText(
+      `${category.system_key} ${category.amount}`,
+    );
+  }
 }

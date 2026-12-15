@@ -1328,8 +1328,8 @@ def test_dashboard_reconciles_posted_corrections_and_operational_counts(
     assert financial["product_revenue"] == "10.00"
     assert financial["other_revenue"] == "12.00"
     assert financial["total_revenue"] == "244.00"
-    assert financial["pending_payment_member_count"] == 3
-    assert financial["pending_payment_amount"] == "85.00"
+    assert financial["pending_payment_member_count"] == 2
+    assert financial["pending_payment_amount"] == "70.00"
     assert [item["source"] for item in financial["revenue_sources_ranked"]] == [
         "NEW_MEMBER",
         "RENEWAL",

@@ -1113,6 +1113,8 @@ export async function listMemberships(
   if (memberId) params.set("member_id", memberId);
   if (paymentStatus) params.set("payment_status", paymentStatus);
   if (sort) params.set("sort", sort);
+  const search = query.search?.trim();
+  if (search) params.set("search", search);
   if (query.limit !== undefined) params.set("limit", String(query.limit));
   if (query.after !== undefined) params.set("after", query.after);
   return collectionGet<Membership>("memberships", params);

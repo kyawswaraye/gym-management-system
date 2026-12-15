@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 
 import {
-  ArcGauge,
   ShareDonut,
   Sparkline,
   TrendChart,
@@ -80,11 +79,6 @@ const TILE: Record<MetricIconName, { bg: string; fg: string; spark: string }> =
       fg: "text-chart-violet",
       spark: "var(--color-chart-violet)",
     },
-    floor: {
-      bg: "bg-chart-teal-soft",
-      fg: "text-chart-teal",
-      spark: "var(--color-chart-teal)",
-    },
     revenue: {
       bg: "bg-chart-orange-soft",
       fg: "text-chart-orange",
@@ -109,7 +103,7 @@ const HERO_METRICS: {
   label: string;
   detail: string;
   icon: MetricIconName;
-  spark?: "attendance" | "members";
+  spark?: "members";
 }[] = [
   {
     key: "active_members",
@@ -129,7 +123,6 @@ const HERO_METRICS: {
     label: "Check-ins",
     detail: "Visits in this period",
     icon: "check",
-    spark: "attendance",
   },
 ];
 
@@ -154,25 +147,14 @@ const SECONDARY_METRICS: {
     detail: "Within 30 days",
   },
   {
-    key: "pending_approvals",
-    label: "Pending approvals",
-    detail: "Awaiting a decision",
-  },
-  {
     key: "expired_memberships",
     label: "Expired memberships",
     detail: "Ended in this period",
   },
-  {
-    key: "unique_attendees",
-    label: "Unique attendees",
-    detail: "Distinct people in this period",
-  },
 ];
 
-type MetricIconName = "check" | "floor" | "members" | "new" | "revenue";
+type MetricIconName = "check" | "members" | "new" | "revenue";
 
-type AttendanceDay = { date: string; check_ins: number };
 type ActivityDay = {
   date: string;
   new_members: number;
@@ -205,9 +187,6 @@ export function OwnerDashboard() {
   const [query, setQuery] = useState("range=today");
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
-  const [attendance, setAttendance] = useState<SeriesState>({
-    status: "loading",
-  });
   const [members, setMembers] = useState<SeriesState>({ status: "loading" });
   const [revenue, setRevenue] = useState<SeriesState>({ status: "loading" });
   const [monthly, setMonthly] = useState<SeriesState>({ status: "loading" });
@@ -236,11 +215,12 @@ export function OwnerDashboard() {
     let cancelled = false;
     const { date_from: from, date_to: to } = dashboard.range;
     const includeFinance = dashboard.financial !== null;
+    const today = gymTodayIso(dashboard.timezone);
+    const end = to < today ? to : today;
     const weekCaption = (start: string) =>
       tx("Week of {date}", { date: formatAppDate(start) });
     const timer = window.setTimeout(() => {
       if (cancelled) return;
-      setAttendance({ status: "loading" });
       setMembers(
         includeFinance ? { status: "loading" } : { status: "unavailable" },
       );
@@ -250,19 +230,6 @@ export function OwnerDashboard() {
       setMonthly(
         includeFinance ? { status: "loading" } : { status: "unavailable" },
       );
-
-      void (async () => {
-        try {
-          const report = await operationGet<unknown>(
-            `reports/check-ins/?date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`,
-          );
-          const rows = attendanceDays(rowsOf(report));
-          if (cancelled) return;
-          setAttendance(attendanceState(rows, from, to, weekCaption));
-        } catch {
-          if (!cancelled) setAttendance({ status: "unavailable" });
-        }
-      })();
 
       if (!includeFinance) return;
       void (async () => {
@@ -296,7 +263,7 @@ export function OwnerDashboard() {
             item.rows.filter(
               (row) =>
                 row.date >= from &&
-                row.date <= to &&
+                row.date <= end &&
                 row.date.startsWith(monthKey(item.year, item.month)),
             ),
           );
@@ -310,7 +277,7 @@ export function OwnerDashboard() {
         }));
         setMembers(countState(memberDays, weekCaption));
         setRevenue(countState(revenueDays, weekCaption));
-        setMonthly(monthlyState(ready, from, to));
+        setMonthly(monthlyState(ready, from, end));
       })();
     }, 0);
 
@@ -374,7 +341,6 @@ export function OwnerDashboard() {
   const money = (value: string) => `${value} ${tx(dashboard.currency)}`;
   const financial = dashboard.financial;
   const memberSeries = preview ? PREVIEW_MEMBERS : members;
-  const attendanceSeries = preview ? PREVIEW_CHECKINS : attendance;
   const revenueSeries = preview ? PREVIEW_REVENUE : revenue;
   const monthlySeries = preview ? PREVIEW_MONTHLY : monthly;
   const revenueSources =
@@ -391,18 +357,11 @@ export function OwnerDashboard() {
           amount: PREVIEW_EXPENSE_AMOUNT[index] ?? "0.00",
         }))
       : financial?.expenses_by_category;
+  const usedExpenses = (expenseRows ?? []).filter(
+    (item) => amountOf(item.amount) !== 0,
+  );
   const sameDay = dashboard.range.date_from === dashboard.range.date_to;
   const currency = tx(dashboard.currency);
-  const secondaryMetrics = financial
-    ? [
-        {
-          key: "currently_checked_in" as const,
-          label: "Currently checked in",
-          detail: "In the gym now",
-        },
-        ...SECONDARY_METRICS,
-      ]
-    : SECONDARY_METRICS;
 
   return (
     <div className="grid gap-6">
@@ -494,7 +453,7 @@ export function OwnerDashboard() {
             {tx("Expiring windows overlap and are not shares of one total.")}
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {HERO_METRICS.map((metric) => (
             <Stat
               detail={
@@ -506,11 +465,7 @@ export function OwnerDashboard() {
               key={metric.key}
               label={metric.label}
               spark={
-                metric.spark === "members"
-                  ? sparkOf(memberSeries)
-                  : metric.spark === "attendance"
-                    ? sparkOf(attendanceSeries)
-                    : undefined
+                metric.spark === "members" ? sparkOf(memberSeries) : undefined
               }
               value={String(dashboard.operational[metric.key])}
             />
@@ -523,38 +478,10 @@ export function OwnerDashboard() {
               spark={sparkOf(revenueSeries)}
               value={money(financial.total_revenue)}
             />
-          ) : (
-            <Stat
-              detail="In the gym now"
-              icon="floor"
-              label="Currently checked in"
-              value={String(dashboard.operational.currently_checked_in)}
-            />
-          )}
-          <article
-            className={`${CARD} flex h-full items-center justify-around gap-2`}
-          >
-            <div className="grid justify-items-center">
-              <ArcGauge
-                max={dashboard.operational.active_members}
-                value={dashboard.operational.currently_checked_in}
-              />
-              <p className="text-caption text-muted">{tx("In the gym now")}</p>
-            </div>
-            {financial ? (
-              <ShareDonut
-                active={null}
-                parts={(revenueSources ?? []).map((item) => ({
-                  color: sourceColor(item.source, amountOf(item.amount)),
-                  value: Math.max(amountOf(item.amount), 0),
-                }))}
-                size="sm"
-              />
-            ) : null}
-          </article>
+          ) : null}
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {secondaryMetrics.map((metric) => (
+          {SECONDARY_METRICS.map((metric) => (
             <QuietStat
               detail={metric.detail}
               key={metric.key}
@@ -566,11 +493,6 @@ export function OwnerDashboard() {
               value={String(dashboard.operational[metric.key])}
             />
           ))}
-          <QuietStat
-            detail="Not included in this report."
-            label="Total members"
-            tone="text"
-          />
         </div>
       </section>
 
@@ -603,26 +525,23 @@ export function OwnerDashboard() {
                   value={money(financial.total_revenue)}
                 />
                 <MoneyLine
-                  hint={tx("{count} members", {
-                    count: financial.pending_payment_member_count,
-                  })}
-                  label="Pending payments"
-                  value={money(financial.pending_payment_amount)}
-                />
-                <MoneyLine
                   label="Total expenses"
                   value={money(financial.total_expenses)}
                 />
-                <MoneyLine
-                  label="Staff salary"
-                  nested
-                  value={money(financial.staff_salary_expense)}
-                />
-                <MoneyLine
-                  label="PT commission"
-                  nested
-                  value={money(financial.pt_commission_expense)}
-                />
+                {amountOf(financial.staff_salary_expense) !== 0 ? (
+                  <MoneyLine
+                    label="Staff salary"
+                    nested
+                    value={money(financial.staff_salary_expense)}
+                  />
+                ) : null}
+                {amountOf(financial.pt_commission_expense) !== 0 ? (
+                  <MoneyLine
+                    label="PT commission"
+                    nested
+                    value={money(financial.pt_commission_expense)}
+                  />
+                ) : null}
               </div>
               <div className="mt-1 border-t border-border pt-3">
                 <div className="flex items-center justify-between gap-4">
@@ -641,57 +560,65 @@ export function OwnerDashboard() {
                 </div>
               </div>
             </section>
-            <CheckinChart className="xl:order-3" state={attendanceSeries} />
-            <DashboardPanel className="xl:order-4" title="Expense overview">
-              <div className="grid items-center gap-4">
-                <ShareDonut
-                  active={expenseActive}
-                  parts={(expenseRows ?? []).map((item, index) => ({
-                    color: amountColor(
-                      amountOf(item.amount),
-                      seriesColor(index),
-                    ),
-                    value: Math.max(amountOf(item.amount), 0),
-                  }))}
-                />
-                <ul className="grid gap-1">
-                  {(expenseRows ?? []).map((item, index) => {
-                    const amount = amountOf(item.amount);
-                    return (
-                      <li
-                        className={`rounded-theme-md px-2 py-2 outline-none ${
-                          expenseActive === index ? "bg-inset" : ""
-                        }`}
-                        key={item.system_key}
-                        onBlur={() => setExpenseActive(null)}
-                        onFocus={() => setExpenseActive(index)}
-                        onMouseEnter={() => setExpenseActive(index)}
-                        onMouseLeave={() => setExpenseActive(null)}
-                        tabIndex={0}
-                      >
-                        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 text-sm">
-                          <span
-                            aria-hidden="true"
-                            className="size-2.5 rounded-full"
-                            style={{
-                              background: amountColor(
-                                amount,
-                                seriesColor(index),
-                              ),
-                            }}
-                          />
-                          <span className="min-w-0 text-text-secondary">
-                            {item.system_key}
-                          </span>
-                          <strong className="col-start-2 text-text tabular-nums">
-                            {money(item.amount)}
-                          </strong>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
+            <DashboardPanel
+              className="xl:order-3 xl:col-span-2"
+              title="Expense overview"
+            >
+              {usedExpenses.length ? (
+                <div className="grid items-center gap-4">
+                  <ShareDonut
+                    active={expenseActive}
+                    parts={usedExpenses.map((item, index) => ({
+                      color: amountColor(
+                        amountOf(item.amount),
+                        seriesColor(index),
+                      ),
+                      value: Math.max(amountOf(item.amount), 0),
+                    }))}
+                  />
+                  <ul className="grid gap-1">
+                    {usedExpenses.map((item, index) => {
+                      const amount = amountOf(item.amount);
+                      return (
+                        <li
+                          className={`rounded-theme-md px-2 py-2 outline-none ${
+                            expenseActive === index ? "bg-inset" : ""
+                          }`}
+                          key={item.system_key}
+                          onBlur={() => setExpenseActive(null)}
+                          onFocus={() => setExpenseActive(index)}
+                          onMouseEnter={() => setExpenseActive(index)}
+                          onMouseLeave={() => setExpenseActive(null)}
+                          tabIndex={0}
+                        >
+                          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-2 text-sm">
+                            <span
+                              aria-hidden="true"
+                              className="size-2.5 rounded-full"
+                              style={{
+                                background: amountColor(
+                                  amount,
+                                  seriesColor(index),
+                                ),
+                              }}
+                            />
+                            <span className="min-w-0 text-text-secondary">
+                              {item.system_key}
+                            </span>
+                            <strong className="col-start-2 text-text tabular-nums">
+                              {money(item.amount)}
+                            </strong>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-body text-muted">
+                  {tx("No expenses in this period.")}
+                </p>
+              )}
             </DashboardPanel>
             <DashboardPanel className="xl:order-2" title="Top products">
               {financial.top_product_items.length ? (
@@ -738,18 +665,13 @@ export function OwnerDashboard() {
       )}
 
       <section aria-label={tx("Trends")} className="grid gap-4 lg:grid-cols-2">
-        {financial ? null : (
-          <>
-            <MemberChart state={memberSeries} />
-            <CheckinChart state={attendanceSeries} />
-          </>
-        )}
+        {financial ? null : <MemberChart state={memberSeries} />}
         <ChartCard
           note={revenue.status === "ready" ? revenue.note : undefined}
           title={
             revenue.status === "ready" && revenue.weekly
               ? "Revenue by week"
-              : "Revenue by day"
+              : "Revenue"
           }
         >
           <SeriesBody
@@ -757,7 +679,7 @@ export function OwnerDashboard() {
             empty="Daily revenue is not included in this response."
             formatTick={moneyTick}
             formatValue={(value) => formatMoneyCents(value, currency)}
-            kind="area"
+            kind="bar"
             recordedEmpty="No revenue was recorded for this period."
             series="Total revenue"
             state={revenueSeries}
@@ -782,12 +704,6 @@ export function OwnerDashboard() {
             state={monthlySeries}
           />
         </ChartCard>
-        <section className={`${CARD} lg:col-span-2`}>
-          <h3 className="text-title text-text">{tx("Membership status")}</h3>
-          <p className="mt-4 text-body text-muted">
-            {tx("Membership status is not included in this report.")}
-          </p>
-        </section>
       </section>
     </div>
   );
@@ -817,35 +733,6 @@ function MemberChart({
         recordedEmpty="No new members were recorded for this period."
         series="New members"
         state={state}
-      />
-    </ChartCard>
-  );
-}
-
-function CheckinChart({
-  className,
-  state,
-}: {
-  className?: string | undefined;
-  state: SeriesState;
-}) {
-  const weekly = state.status === "ready" && state.weekly;
-  return (
-    <ChartCard
-      className={className}
-      note={state.status === "ready" ? state.note : undefined}
-      title={weekly ? "Check-ins by week" : "Check-ins by day"}
-    >
-      <SeriesBody
-        accent="var(--color-chart-violet)"
-        empty="Daily attendance is not included in this response."
-        formatValue={(value) => String(value)}
-        height={220}
-        kind="bar"
-        recordedEmpty="No check-ins in this period."
-        series="Check-ins"
-        state={state}
-        variedBars
       />
     </ChartCard>
   );
@@ -952,18 +839,17 @@ function amountColor(amount: number, color: string): string {
   return color;
 }
 
-function attendanceDays(
-  rows: Record<string, unknown>[] | null,
-): AttendanceDay[] | null {
-  if (!rows) return null;
-  const days: AttendanceDay[] = [];
-  for (const row of rows) {
-    if (typeof row.date !== "string" || typeof row.check_ins !== "number") {
-      return null;
-    }
-    days.push({ date: row.date, check_ins: row.check_ins });
+function gymTodayIso(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
   }
-  return days;
 }
 
 function activityDays(
@@ -1004,20 +890,6 @@ function monthRequests(
     ];
   }
   return months;
-}
-
-function attendanceState(
-  rows: AttendanceDay[] | null,
-  from: string,
-  to: string,
-  weekCaption: (start: string) => string,
-): SeriesState {
-  if (!rows) return { status: "unavailable" };
-  const days = rows
-    .filter((row) => row.date >= from && row.date <= to)
-    .map((row) => ({ date: row.date, value: row.check_ins }));
-  if (!days.length) return { status: "empty" };
-  return readyPoints(days, weekCaption);
 }
 
 function countState(
@@ -1102,7 +974,6 @@ const PREVIEW_EXPENSE_AMOUNT = [
 const PREVIEW_MEMBERS = previewSeries([
   2, 6, 11, 16, 22, 27, 24, 20, 26, 33, 37, 31, 24, 18,
 ]);
-const PREVIEW_CHECKINS = previewSeries([128, 86, 154, 176, 112, 148, 92]);
 const PREVIEW_REVENUE = previewSeries([
   400, 900, 1400, 2100, 1800, 2600, 2200, 1600, 2800, 3400, 3000, 1900, 2400,
   1500,
@@ -1381,15 +1252,6 @@ function MetricGlyph({ name }: { name: MetricIconName }) {
       {name === "check" ? (
         <path
           d="M4.75 10.25 8 13.5l7.25-7.5"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="1.75"
-        />
-      ) : null}
-      {name === "floor" ? (
-        <path
-          d="M10 16.25a6.25 6.25 0 1 0 0-12.5 6.25 6.25 0 0 0 0 12.5ZM10 6.5v3.75l2.25 1.5"
           stroke="currentColor"
           strokeLinecap="round"
           strokeLinejoin="round"

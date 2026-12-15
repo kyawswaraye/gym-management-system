@@ -1347,4 +1347,29 @@ describe("Members directory archive", () => {
       "DELETE",
     );
   });
+
+  it("shows delete to other roles only when the member has no plan", async () => {
+    vi.mocked(listMembers).mockResolvedValue(
+      page([
+        member({ first_name: "Ada", deletable: true }),
+        member({
+          id: OTHER_ID,
+          member_number: "MEM-000002",
+          first_name: "Grace",
+          last_name: "Hopper",
+          deletable: false,
+        }),
+      ]),
+    );
+    render(
+      <MembersManager canArchive canCreate={false} defaultDate="2026-10-17" />,
+    );
+
+    expect(
+      await screen.findByRole("button", { name: "Delete Ada Lovelace" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete Grace Hopper" }),
+    ).not.toBeInTheDocument();
+  });
 });

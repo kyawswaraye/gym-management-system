@@ -1594,10 +1594,10 @@ export function MembershipsManager({
             ))}
           </div>
         ) : null}
-        <div className={loading ? "hidden" : "overflow-x-auto"}>
+        <div className={loading ? "hidden" : "min-w-0 overflow-x-auto"}>
           <table
             aria-label={tx("Memberships")}
-            className="w-full text-left text-sm"
+            className="w-max min-w-full text-left text-sm"
           >
             <thead>
               <tr>
@@ -1718,8 +1718,8 @@ export function MembershipsManager({
                   <td className="max-w-56 truncate px-5 py-4 text-slate-600">
                     {membership.note ? membership.note : tx("No note")}
                   </td>
-                  <td className="px-5 py-4">
-                    <div className="flex flex-nowrap gap-2">
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <div className="inline-flex w-max flex-nowrap items-center gap-2">
                       {canUpdate ? (
                         <button
                           aria-label={membershipNoteActionName(

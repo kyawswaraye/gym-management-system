@@ -102,7 +102,7 @@ describe("reports manager", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-10-01" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show daily report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     await waitFor(() => {
       expect(loadReport).toHaveBeenCalledWith("reports/daily/?date=2026-10-01");
     });
@@ -112,9 +112,10 @@ describe("reports manager", () => {
     expect(screen.getByText("Yangon Fitness")).toBeInTheDocument();
     expect(screen.getAllByText("50.00").length).toBeGreaterThan(0);
     const totals = screen.getByRole("region", { name: "Totals" });
-    const unique = within(totals).getByText("Unique attendees").closest("div");
-    expect(unique?.querySelector("dd")).toHaveTextContent("1");
+    expect(within(totals).queryByText("Unique attendees")).toBeNull();
+    expect(within(totals).getByText("Check-ins")).toBeInTheDocument();
     expect(screen.getByText("RENT 40.00")).toBeInTheDocument();
+    expect(screen.queryByText("STAFF_SALARY 0.00")).toBeNull();
   });
 
   it("shows the server error without inventing totals", async () => {
@@ -126,9 +127,10 @@ describe("reports manager", () => {
     fireEvent.change(screen.getByLabelText("Month"), {
       target: { value: "10" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Show monthly report" }),
-    );
+    fireEvent.change(screen.getByLabelText("Report type"), {
+      target: { value: "monthly" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Report unavailable.",
     );
@@ -563,8 +565,10 @@ describe("reports manager", () => {
       name: "Totals",
     });
     expect(
-      within(visitTotals).getByText("Currently checked in").closest("div"),
-    ).toHaveTextContent("2");
+      within(visitTotals).getByText("Check-ins").closest("div"),
+    ).toHaveTextContent("3");
+    expect(within(visitTotals).queryByText("Currently checked in")).toBeNull();
+    expect(within(visitReport).queryByText("Unique attendees")).toBeNull();
     expect(
       within(visitReport).getByRole("rowheader", { name: "01-10-2026" }),
     ).toBeInTheDocument();
@@ -708,7 +712,7 @@ describe("reports manager", () => {
     fireEvent.change(screen.getByLabelText("Date"), {
       target: { value: "2026-10-01" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show daily report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Daily report" }),
     ).toBeInTheDocument();
@@ -721,7 +725,7 @@ describe("reports manager", () => {
       target: { value: "2026-10-01" },
     });
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Show daily report" })[1]!,
+      screen.getAllByRole("button", { name: "Generate report" })[1]!,
     );
     expect(
       await screen.findByRole("button", { name: "Export CSV" }),

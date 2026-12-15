@@ -50,6 +50,7 @@ import {
 import {
   Alert,
   CursorControls,
+  DateInput,
   Field,
   ReasonField,
   SelectInput,
@@ -469,6 +470,7 @@ export function RetailSalesManager({
   const tx = useTx();
   const [applied, setApplied] = useState("");
   const [saleSearch, setSaleSearch] = useState("");
+  const [saleDate, setSaleDate] = useState("");
   const [selectedId, setSelectedId] = useState(initialSaleId);
   const [sale, setSale] = useState<RetailSale | null>(null);
   const [productsById, setProductsById] = useState<
@@ -502,15 +504,19 @@ export function RetailSalesManager({
   const [formError, setFormError] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({});
   const [pending, setPending] = useState(false);
-  const sales = useCursorPages(`${applied}|${saleSearch.trim()}`, (after) => {
-    const search = saleSearch.trim();
-    return listRetailSales({
-      ...(applied ? { status: applied } : {}),
-      ...(search ? { search } : {}),
-      limit: PAGE,
-      ...(after ? { after } : {}),
-    });
-  });
+  const sales = useCursorPages(
+    `${applied}|${saleSearch.trim()}|${saleDate}`,
+    (after) => {
+      const search = saleSearch.trim();
+      return listRetailSales({
+        ...(applied ? { status: applied } : {}),
+        ...(search ? { search } : {}),
+        ...(saleDate ? { business_date: saleDate } : {}),
+        limit: PAGE,
+        ...(after ? { after } : {}),
+      });
+    },
+  );
   const sessions = useOpenCashSessions(
     action === "approve" && sale
       ? sale.business_date
@@ -1282,7 +1288,7 @@ export function RetailSalesManager({
                 </button>
               ) : null}
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-2 md:items-end">
+            <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_auto] md:items-end">
               <label className="field text-xs font-medium text-slate-500">
                 <span>{tx("Search by name")}</span>
                 <input
@@ -1292,6 +1298,14 @@ export function RetailSalesManager({
                   onChange={(event) => setSaleSearch(event.target.value)}
                   placeholder={tx("Search name or number")}
                   value={saleSearch}
+                />
+              </label>
+              <label className="field text-xs font-medium text-slate-500">
+                <span>{tx("Date")}</span>
+                <DateInput
+                  aria-label={tx("Date")}
+                  onChange={(event) => setSaleDate(event.target.value)}
+                  value={saleDate}
                 />
               </label>
               <StatusFilter onChange={setApplied} value={applied} />

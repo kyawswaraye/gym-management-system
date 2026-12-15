@@ -99,7 +99,7 @@ describe("reports page and navigation", () => {
     );
     render(await ReportsPage());
     expect(
-      screen.getByRole("button", { name: "Show daily report" }),
+      screen.getByRole("button", { name: "Generate report" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Show membership expiry" }),

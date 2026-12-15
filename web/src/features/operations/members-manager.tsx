@@ -993,91 +993,93 @@ export function MembersManager({
                     </td>
                     {showActions ? (
                       <td className="whitespace-nowrap px-5 py-4">
-                        {canArchive && !archived ? (
-                          <button
-                            aria-label={tx("Archive {name}", { name })}
-                            className={actionButtonClass(
-                              "Archive member",
-                              "button-sm",
-                            )}
-                            disabled={
-                              commandPending ||
-                              archiveTarget !== null ||
-                              restoreTarget !== null
-                            }
-                            onClick={() => {
-                              if (
-                                archiveLock.current ||
+                        <div className="inline-flex flex-nowrap items-center gap-2">
+                          {canArchive && !archived ? (
+                            <button
+                              aria-label={tx("Archive {name}", { name })}
+                              className={actionButtonClass(
+                                "Archive member",
+                                "button-sm",
+                              )}
+                              disabled={
                                 commandPending ||
-                                archiveTarget ||
-                                restoreTarget
-                              ) {
-                                return;
+                                archiveTarget !== null ||
+                                restoreTarget !== null
                               }
-                              setArchiveTarget(member);
-                            }}
-                            type="button"
-                          >
-                            {" "}
-                            {tx("Archive")}{" "}
-                          </button>
-                        ) : null}
-                        {canDelete ? (
-                          <button
-                            aria-label={tx("Delete {name}", { name })}
-                            className="button button-delete button-sm"
-                            disabled={
-                              commandPending ||
-                              archiveTarget !== null ||
-                              restoreTarget !== null ||
-                              deleteTarget !== null
-                            }
-                            onClick={() => {
-                              if (
-                                deleteLock.current ||
+                              onClick={() => {
+                                if (
+                                  archiveLock.current ||
+                                  commandPending ||
+                                  archiveTarget ||
+                                  restoreTarget
+                                ) {
+                                  return;
+                                }
+                                setArchiveTarget(member);
+                              }}
+                              type="button"
+                            >
+                              {" "}
+                              {tx("Archive")}{" "}
+                            </button>
+                          ) : null}
+                          {canDelete || (canArchive && member.deletable) ? (
+                            <button
+                              aria-label={tx("Delete {name}", { name })}
+                              className="button button-delete button-sm"
+                              disabled={
                                 commandPending ||
-                                archiveTarget ||
-                                restoreTarget ||
-                                deleteTarget
-                              ) {
-                                return;
+                                archiveTarget !== null ||
+                                restoreTarget !== null ||
+                                deleteTarget !== null
                               }
-                              setDeleteTarget(member);
-                            }}
-                            type="button"
-                          >
-                            {tx("Delete member")}
-                          </button>
-                        ) : null}
-                        {archived && canRestore ? (
-                          <button
-                            aria-label={tx("Restore {name}", { name })}
-                            className={actionButtonClass(
-                              "Restore member",
-                              "button-sm",
-                            )}
-                            disabled={
-                              commandPending ||
-                              archiveTarget !== null ||
-                              restoreTarget !== null
-                            }
-                            onClick={() => {
-                              if (
-                                restoreLock.current ||
+                              onClick={() => {
+                                if (
+                                  deleteLock.current ||
+                                  commandPending ||
+                                  archiveTarget ||
+                                  restoreTarget ||
+                                  deleteTarget
+                                ) {
+                                  return;
+                                }
+                                setDeleteTarget(member);
+                              }}
+                              type="button"
+                            >
+                              {tx("Delete member")}
+                            </button>
+                          ) : null}
+                          {archived && canRestore ? (
+                            <button
+                              aria-label={tx("Restore {name}", { name })}
+                              className={actionButtonClass(
+                                "Restore member",
+                                "button-sm",
+                              )}
+                              disabled={
                                 commandPending ||
-                                archiveTarget ||
-                                restoreTarget
-                              ) {
-                                return;
+                                archiveTarget !== null ||
+                                restoreTarget !== null
                               }
-                              setRestoreTarget(member);
-                            }}
-                            type="button"
-                          >
-                            {" "}
-                            {tx("Restore")}{" "}
-                          </button>
-                        ) : null}
+                              onClick={() => {
+                                if (
+                                  restoreLock.current ||
+                                  commandPending ||
+                                  archiveTarget ||
+                                  restoreTarget
+                                ) {
+                                  return;
+                                }
+                                setRestoreTarget(member);
+                              }}
+                              type="button"
+                            >
+                              {" "}
+                              {tx("Restore")}{" "}
+                            </button>
+                          ) : null}
+                        </div>
                       </td>
                     ) : null}
                   </tr>

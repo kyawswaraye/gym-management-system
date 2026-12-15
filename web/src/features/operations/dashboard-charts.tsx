@@ -164,11 +164,10 @@ export function TrendChart({
               ? points.map((point, index) => {
                   const barWidth = Math.min(slot * 0.56, 36);
                   const x = PAD.left + slot * index + (slot - barWidth) / 2;
-                  const y = point.value >= 0 ? yOf(point.value) : baseline;
-                  const height = Math.max(
-                    Math.abs(baseline - yOf(point.value)),
-                    0,
-                  );
+                  const raw = Math.abs(baseline - yOf(point.value));
+                  const barHeight = point.value === 0 ? 0 : Math.max(raw, 6);
+                  const y = point.value >= 0 ? baseline - barHeight : baseline;
+                  const height = barHeight;
                   return (
                     <rect
                       fill={

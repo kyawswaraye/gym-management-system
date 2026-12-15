@@ -27,7 +27,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, Greatest, Replace
 from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import write_tenant_audit
 from apps.common.codes import resolve_code
@@ -892,19 +892,17 @@ def delete_member(
     ip_address: str | None,
     user_agent: str,
 ) -> UUID:
-    """Remove one member and every gym row that belongs to that member.
+    """Remove one member.
 
-    Only an active protected owner may call this. Memberships, payments,
-    receipts, visits, sales, packages, and the cash movements those rows
-    created are removed in the same transaction. The till totals are rebuilt
-    from the movements that remain.
+    An owner purge also removes memberships, payments, receipts, visits,
+    sales, packages, and the cash movements those rows created, then rebuilds
+    the remaining till totals. Anyone else with member archive permission may
+    delete only a member who has no plan and no other gym activity.
     """
 
     from apps.cashbook.selectors import holds_protected_role
 
     set_gym_context(gym_id=gym.id)
-    if not holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER"):
-        raise PermissionDenied()
     member = _locked_member(gym=gym, member_id=member_id)
     removed_id = member.id
     snapshot = {
@@ -913,11 +911,24 @@ def delete_member(
         "last_name": member.last_name,
         "status": member.status,
     }
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT app_purge_member(%s, %s, %s)",
-            [gym.id, removed_id, actor.id],
+    owner = holds_protected_role(gym_id=gym.id, membership_id=actor.id, role_key="OWNER")
+    if owner:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT app_purge_member(%s, %s, %s)",
+                [gym.id, removed_id, actor.id],
+            )
+    elif _member_has_activity(member):
+        raise ValidationError(
+            {"detail": ["This member already has activity and cannot be deleted."]}
         )
+    else:
+        try:
+            member.delete()
+        except IntegrityError as exc:
+            raise ValidationError(
+                {"detail": ["This member already has activity and cannot be deleted."]}
+            ) from exc
     write_tenant_audit(
         gym=gym,
         actor_user=actor.user,

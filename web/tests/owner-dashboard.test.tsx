@@ -94,18 +94,15 @@ describe("owner dashboard", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Active members")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("Total members")).toBeInTheDocument();
+    expect(screen.queryByText("Total members")).toBeNull();
+    expect(screen.queryByText("Currently checked in")).toBeNull();
+    expect(screen.queryByText("In the gym now")).toBeNull();
+    expect(screen.queryByText("Pending approvals")).toBeNull();
+    expect(screen.queryByText("Unique attendees")).toBeNull();
     expect(
-      screen.getByText("Not included in this report."),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(
-        "Daily attendance is not included in this response.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Membership status is not included in this report."),
-    ).toBeInTheDocument();
+      screen.queryByText("Membership status is not included in this report."),
+    ).toBeNull();
+    expect(screen.queryByText("Check-ins by day")).toBeNull();
     expect(screen.getByText(/Asia\/Bangkok/)).toBeInTheDocument();
     expect(screen.getByText(/01-10-2026 to 31-10-2026/)).toBeInTheDocument();
     expect(
@@ -125,9 +122,11 @@ describe("owner dashboard", () => {
       await screen.findByRole("region", { name: "Financial totals" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Class")).toBeInTheDocument();
+    expect(screen.queryByText("Pending payments")).toBeNull();
     expect(screen.getByText("1.00 THB")).toBeInTheDocument();
     expect(screen.queryByText("7.00 THB")).toBeNull();
     expect(screen.getByText("RENT")).toBeInTheDocument();
+    expect(screen.queryByText("UTILITIES")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
     await waitFor(() => {
@@ -171,21 +170,23 @@ describe("owner dashboard", () => {
     render(<OwnerDashboard />);
 
     const firstDay = await screen.findByRole("button", {
-      name: "01-10-2026: 4",
+      name: "01-10-2026: 4.00 THB",
     });
     fireEvent.focus(firstDay);
-    expect(screen.getByText("01-10-2026 · 4")).toBeInTheDocument();
+    expect(screen.getByText("01-10-2026 · 4.00 THB")).toBeInTheDocument();
     fireEvent.keyDown(firstDay, { key: "ArrowRight" });
-    expect(await screen.findByText("02-10-2026 · 5")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "01-10-2026: 4.00 THB" }),
+      await screen.findByText("02-10-2026 · 6.00 THB"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "New members by day" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Revenue by day" }),
+      screen.getByRole("heading", { name: "Revenue" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Revenue by day" }),
+    ).toBeNull();
     expect(
       screen.getByRole("heading", { name: "Monthly revenue" }),
     ).toBeInTheDocument();

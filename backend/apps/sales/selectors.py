@@ -13,13 +13,13 @@ from typing import Any
 from uuid import UUID
 
 from django.core import signing
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
 from apps.cashbook.selectors import reception_record_scope_applies
 from apps.members.normalization import member_lookup_q
-from apps.sales.models import RetailSale
+from apps.sales.models import RetailSale, RetailSaleLine
 
 _SALT = "retail-sale-list"
 _CURSOR_MAX_AGE = 24 * 60 * 60
@@ -78,10 +78,14 @@ def page_sales(
         queryset = queryset.filter(member_id=member_id)
     if search:
         text = search.strip()
+        line_match = RetailSaleLine.objects.filter(gym_id=gym_id, sale_id=OuterRef("pk")).filter(
+            Q(name_snapshot__icontains=text) | Q(sku_snapshot__icontains=text)
+        )
         queryset = queryset.filter(
             member_lookup_q(search, prefix="member")
             | Q(reference_number__icontains=text)
             | Q(reason__icontains=text)
+            | Exists(line_match)
         )
     queryset = queryset.select_related("member").order_by("-created_at", "-id")
     return _page(queryset, after=after, limit=limit, scope=scope)

@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   adjustCashSession,
-  deleteCashSession,
   getCashSession,
   listCashSessions,
   listCashTransactions,
@@ -22,7 +21,6 @@ import type { CashSession } from "@/types/api";
 
 vi.mock("@/features/finance/client", () => ({
   adjustCashSession: vi.fn(),
-  deleteCashSession: vi.fn(),
   getCashSession: vi.fn(),
   listCashSessions: vi.fn(),
   listCashTransactions: vi.fn(),
@@ -256,7 +254,7 @@ describe("cash book", () => {
     );
   });
 
-  it("deletes a closed cash day and the records on it", async () => {
+  it("keeps the delete cash day button hidden on a closed day", async () => {
     vi.mocked(listCashSessions).mockResolvedValue({
       data: [
         session({
@@ -273,27 +271,11 @@ describe("cash book", () => {
       ],
       meta: { has_more: false, next_after: null },
     });
-    vi.mocked(deleteCashSession).mockResolvedValue({ id: SESSION_ID });
     renderBook();
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Delete cash day MAIN 04-12-2026",
-      }),
-    );
-    const dialog = screen.getByRole("dialog", {
-      name: "Delete this cash day?",
-    });
+    expect(await screen.findByRole("button", { name: "MAIN" })).toBeVisible();
     expect(
-      within(dialog).getByText(
-        "This removes the cash day and the payments, receipts, expenses, and till movements recorded on it.",
-      ),
-    ).toBeVisible();
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "Delete cash day" }),
-    );
-    await waitFor(() => {
-      expect(deleteCashSession).toHaveBeenCalledWith(SESSION_ID);
-    });
+      screen.queryByRole("button", { name: /Delete cash day/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the server error", async () => {

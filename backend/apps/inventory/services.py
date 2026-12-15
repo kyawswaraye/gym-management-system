@@ -23,7 +23,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from django.db import DatabaseError, IntegrityError, connection
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Sum
 from django.http import Http404
 from django.utils import timezone
@@ -37,7 +37,7 @@ from apps.common.finance.money import parse_money
 from apps.inventory.models import Product, ProductCategory, StockMovement
 from apps.inventory.normalization import canonical_category_name, canonical_display_name
 from apps.inventory.quantities import parse_quantity
-from apps.inventory.selectors import get_product
+from apps.inventory.selectors import get_product, with_quantity_on_hand
 from apps.sales.models import RetailSaleLine
 from apps.tenants.models import Gym, GymMembership
 
@@ -217,17 +217,23 @@ def delete_category(
         raise ValidationError({"name": ["Delete the products in this category first."]})
     removed_id = category.id
     snapshot = {"code": category.code, "name": category.name, "is_active": category.is_active}
-    # Raw SQL skips Django's RESTRICT collector. The delete trigger allows an
-    # empty category through. A product row still raises a database error.
+    # A savepoint keeps a trigger or foreign-key failure inside this command
+    # transaction so the API can return the products-first message.
     try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "DELETE FROM inventory_product_category WHERE gym_id = %s AND id = %s",
-                [gym.id, removed_id],
-            )
-            if cursor.rowcount != 1:
-                raise Http404
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "DELETE FROM inventory_product_category WHERE gym_id = %s AND id = %s",
+                    [gym.id, removed_id],
+                )
+                if cursor.rowcount != 1:
+                    raise Http404
     except (IntegrityError, DatabaseError) as exc:
+        message = str(exc)
+        if "category_guard" in message:
+            raise ValidationError(
+                {"name": ["This category could not be deleted. Try again after the update."]}
+            ) from exc
         raise ValidationError({"name": ["Delete the products in this category first."]}) from exc
     _audit(
         gym=gym,
@@ -260,10 +266,16 @@ def delete_product(
         membership_id=actor.id,
         permission_code="inventory.manage",
     )
-    _require_owner(actor)
     product = Product.objects.select_for_update().filter(gym_id=gym.id, id=product_id).first()
     if product is None:
         raise Http404
+    owner = holds_protected_role(
+        gym_id=actor.gym_id,
+        membership_id=actor.id,
+        role_key="OWNER",
+    )
+    if not owner and _product_has_stock_or_sales(gym_id=gym.id, product_id=product.id):
+        raise PermissionDenied()
     removed_id = product.id
     before = _product_audit(product)
     # Django's RESTRICT collector would stop before the database trigger
@@ -537,6 +549,20 @@ def _category(*, gym_id: UUID, category_id: UUID) -> ProductCategory:
     if category is None:
         raise Http404
     return category
+
+
+def _product_has_stock_or_sales(*, gym_id: UUID, product_id: UUID) -> bool:
+    """True when the shelf still holds stock or a posted sale remains."""
+
+    row = with_quantity_on_hand(
+        Product.objects.filter(gym_id=gym_id, id=product_id),
+        gym_id=gym_id,
+    ).first()
+    if row is None:
+        return False
+    on_hand = getattr(row, "quantity_on_hand", None) or Decimal("0")
+    sold = getattr(row, "sold_quantity", None) or Decimal("0")
+    return on_hand > 0 or sold > 0
 
 
 def _on_hand(*, gym_id: UUID, product_id: UUID) -> Decimal:

@@ -1684,8 +1684,8 @@ def _pending_payments(*, gym_id: UUID, today: date) -> tuple[int, Decimal]:
 
     The status flag and a positive finalized balance are both required. A
     stale ``UNPAID`` row whose posted ledger already covers ``final_amount``
-    contributes nothing. Package and PT prices are not balances; see the
-    module note.
+    contributes nothing. A cancelled membership is not money still owed, so
+    it stays out. Package and PT prices are not balances; see the module note.
     """
 
     zero = Value(_ZERO, output_field=_MONEY)
@@ -1705,6 +1705,7 @@ def _pending_payments(*, gym_id: UUID, today: date) -> tuple[int, Decimal]:
                 Membership.PaymentStatus.PARTIAL,
             ],
         )
+        .exclude(status=Membership.Status.CANCELLED)
         .annotate(balance=balance)
         .filter(balance__gt=0)
         .aggregate(

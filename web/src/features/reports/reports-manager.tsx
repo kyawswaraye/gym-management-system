@@ -32,7 +32,6 @@ const COLUMNS: { key: keyof ReportRow; label: string }[] = [
   { key: "new_members", label: "New members" },
   { key: "expired_memberships", label: "Expired memberships" },
   { key: "check_ins", label: "Check-ins" },
-  { key: "unique_attendees", label: "Unique attendees" },
   { key: "new_member_revenue", label: "New member revenue" },
   { key: "renewal_revenue", label: "Renewal revenue" },
   { key: "pt_revenue", label: "PT revenue" },
@@ -53,7 +52,6 @@ const TOTAL_FIELDS: { key: TotalKey; label: string }[] = [
   { key: "new_members", label: "New members" },
   { key: "expired_memberships", label: "Expired memberships" },
   { key: "check_ins", label: "Check-ins" },
-  { key: "unique_attendees", label: "Unique attendees" },
   { key: "new_member_revenue", label: "New member revenue" },
   { key: "renewal_revenue", label: "Renewal revenue" },
   { key: "pt_revenue", label: "PT revenue" },
@@ -355,7 +353,7 @@ export function ReportsManager({
 
   return (
     <div className="grid gap-8">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 [&_.button]:hidden">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5">
           <p className="text-xs font-bold tracking-[0.16em] text-amber-600 uppercase">
             {" "}
@@ -445,14 +443,6 @@ export function ReportsManager({
                     value={date}
                   />
                 </label>
-                <button
-                  className="button"
-                  disabled={!date || loading}
-                  type="submit"
-                >
-                  {" "}
-                  {tx("Show daily report")}{" "}
-                </button>
               </form>
               <form
                 className={
@@ -508,14 +498,6 @@ export function ReportsManager({
                     }
                   />
                 </label>
-                <button
-                  className="button"
-                  disabled={!year || !month || loading}
-                  type="submit"
-                >
-                  {" "}
-                  {tx("Show monthly report")}{" "}
-                </button>
               </form>
             </>
           ) : null}
@@ -893,7 +875,14 @@ function ReportView({
           ["Operations", report.source_status_policy.operations],
         ]}
       />
-      <RowsTable columns={COLUMNS} rows={report.rows} />
+      <RowsTable
+        columns={COLUMNS.filter(
+          (column) =>
+            column.key === "date" ||
+            report.rows.some((row) => usedFigure(row[column.key])),
+        )}
+        rows={report.rows}
+      />
       <section
         aria-labelledby="report-totals-title"
         className="rounded-xl bg-slate-50 p-4"
@@ -906,7 +895,9 @@ function ReportView({
           {tx("Totals")}{" "}
         </h3>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {TOTAL_FIELDS.map((field) => (
+          {TOTAL_FIELDS.filter((field) =>
+            shownTotal(field.key, report.totals[field.key]),
+          ).map((field) => (
             <div className="rounded-lg bg-white p-3" key={field.key}>
               <dt className="text-xs font-medium text-slate-500">
                 {tx(field.label)}
@@ -918,14 +909,16 @@ function ReportView({
           ))}
         </dl>
         <ul className="mt-4 flex flex-wrap gap-2">
-          {(report.totals.expenses_by_category ?? []).map((category) => (
-            <li
-              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
-              key={category.system_key}
-            >
-              {category.system_key} {category.amount}
-            </li>
-          ))}
+          {usedCategories(report.totals.expenses_by_category).map(
+            (category) => (
+              <li
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+                key={category.system_key}
+              >
+                {category.system_key} {category.amount}
+              </li>
+            ),
+          )}
         </ul>
       </section>
     </section>
@@ -982,7 +975,9 @@ function ProfitLossView({ report }: { report: ProfitLossReport }) {
           {tx("Totals")}{" "}
         </h3>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {PROFIT_TOTALS.map((field) => (
+          {PROFIT_TOTALS.filter((field) =>
+            shownTotal(field.key, report.totals[field.key]),
+          ).map((field) => (
             <div className="rounded-lg bg-white p-3" key={field.key}>
               <dt className="text-xs font-medium text-slate-500">
                 {tx(field.label)}
@@ -994,14 +989,16 @@ function ProfitLossView({ report }: { report: ProfitLossReport }) {
           ))}
         </dl>
         <ul className="mt-4 flex flex-wrap gap-2">
-          {(report.totals.expenses_by_category ?? []).map((category) => (
-            <li
-              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
-              key={category.system_key}
-            >
-              {category.system_key} {category.amount}
-            </li>
-          ))}
+          {usedCategories(report.totals.expenses_by_category).map(
+            (category) => (
+              <li
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600"
+                key={category.system_key}
+              >
+                {category.system_key} {category.amount}
+              </li>
+            ),
+          )}
         </ul>
       </section>
     </section>
@@ -1026,7 +1023,6 @@ const CHECK_IN_COLUMNS: {
 }[] = [
   { key: "date", label: "Date" },
   { key: "check_ins", label: "Check-ins" },
-  { key: "unique_attendees", label: "Unique attendees" },
   { key: "manual_check_ins", label: "Manual check-ins" },
   { key: "qr_check_ins", label: "QR check-ins" },
   { key: "nfc_check_ins", label: "NFC check-ins" },
@@ -1099,10 +1095,18 @@ function CheckInReportView({ report }: { report: CheckInReport }) {
       <PolicyDetails entries={[["Source", report.source_status_policy]]} />
       <RowsTable columns={CHECK_IN_COLUMNS} rows={report.rows} />
       <CountTotals
-        fields={[
-          ...CHECK_IN_COLUMNS.slice(1),
-          { key: "currently_checked_in", label: tx("Currently checked in") },
-        ]}
+        fields={CHECK_IN_COLUMNS.flatMap((field) => {
+          if (field.key === "date" || field.key === "unique_attendees") {
+            return [];
+          }
+          if (
+            field.key === "check_ins" ||
+            usedFigure(report.totals[field.key])
+          ) {
+            return [field];
+          }
+          return [];
+        })}
         totals={report.totals}
       />
     </section>
@@ -1312,6 +1316,32 @@ function InventoryView({
       />
     </section>
   );
+}
+
+const KEEP_WHEN_ZERO = new Set([
+  "total_revenue",
+  "total_expenses",
+  "net_profit",
+]);
+
+function usedFigure(value: unknown): boolean {
+  if (typeof value === "number") return value !== 0;
+  if (typeof value === "string") {
+    const amount = Number(value);
+    return Number.isFinite(amount) && amount !== 0;
+  }
+  return false;
+}
+
+function shownTotal(key: string, value: unknown): boolean {
+  if (KEEP_WHEN_ZERO.has(key)) return true;
+  return usedFigure(value);
+}
+
+function usedCategories(
+  categories: { system_key: string; amount: string }[] | undefined,
+) {
+  return (categories ?? []).filter((category) => usedFigure(category.amount));
 }
 
 function CountTotals({
