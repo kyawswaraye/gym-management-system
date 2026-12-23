@@ -12,7 +12,7 @@ const API_URL =
   process.env.DJANGO_API_URL ??
   `http://127.0.0.1:${process.env.E2E_API_PORT ?? "8010"}`;
 
-test("a linked member redeems an onsite QR without storing member tokens", async ({
+test("desk check-in lets a linked member check out and rejects QR scan", async ({
   page,
   playwright,
 }) => {
@@ -23,33 +23,47 @@ test("a linked member redeems an onsite QR without storing member tokens", async
     const url = request.url();
     if (
       url.includes("/member-auth/") ||
-      url.includes("/member/check-ins/scan")
+      url.includes("/member/check-ins/scan") ||
+      url.includes("/check-in-challenges")
     ) {
       browserCalls.push(url);
     }
   });
   await signIn(page, ownerAccount);
 
-  const issued = page.waitForResponse(
-    (response) =>
-      response.request().method() === "POST" &&
-      /\/api\/operations\/check-in-challenges\/?$/.test(
-        new URL(response.url()).pathname,
-      ),
-  );
   await page
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link", { name: "Check-ins", exact: true })
     .click();
-  await page.getByRole("tab", { name: "QR display", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Check-ins", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("tab", { name: "QR display", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Onsite check-in code", exact: true }),
-  ).toBeVisible();
-  const challengeResponse = await issued;
-  const challengeBody = await challengeResponse.text();
-  expect(challengeResponse.status(), challengeBody).toBe(201);
-  const payload = challengePayload(challengeBody);
-  await expectChallengeStaysOnScreen(page, payload);
+  ).toHaveCount(0);
+
+  await page
+    .getByLabel("Search active members", { exact: true })
+    .fill("E2Escan");
+  const selectMember = page
+    .getByRole("list", { name: "Matching members" })
+    .getByRole("button", {
+      name: /E2Escan Visitor \(MEM-\d+\)/,
+    });
+  await expect(selectMember).toBeVisible();
+  await selectMember.click();
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  const checkIn = page.getByRole("dialog", { name: "Check in" });
+  await checkIn.getByLabel("Note", { exact: true }).fill("E2E desk visit");
+  await checkIn.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(page.getByText("Checked in.", { exact: true })).toBeVisible();
+  const openVisits = page.getByRole("region", {
+    name: "Currently checked in",
+  });
+  await expect(openVisits).toContainText(/E2Escan Visitor \(MEM-\d+\) · Open/);
 
   const mobile = await playwright.request.newContext({ baseURL: API_URL });
   try {
@@ -64,64 +78,41 @@ test("a linked member redeems an onsite QR without storing member tokens", async
 
     const scan = await mobile.post("/api/v1/member/check-ins/scan/", {
       headers: { Authorization: `Bearer ${access}` },
-      data: { payload },
+      data: { payload: "gms-checkin:v1:abcdefghijklmnopqrstuvwxyz0123456789" },
     });
     const scanBody = await scan.text();
-    expect(scan.status(), scanBody).toBe(201);
-    const visit = responseData(JSON.parse(scanBody));
-    expect(visit.method).toBe("QR");
-    expect(visit.status).toBe("OPEN");
+    expect(scan.status(), scanBody).toBe(403);
+    expect(JSON.parse(scanBody).error.code).toBe("CHECK_IN_QR_DISABLED");
+    expect(scanBody).toContain("Check in at the front desk.");
 
-    await page
-      .getByRole("navigation", { name: "Primary" })
-      .getByRole("link", { name: "Check-ins", exact: true })
-      .click();
-    const openVisits = page.getByRole("region", {
-      name: "Currently checked in",
+    const dashboard = await mobile.get("/api/v1/member/dashboard/", {
+      headers: { Authorization: `Bearer ${access}` },
     });
-    await expect(openVisits).toContainText(
-      /E2Escan Visitor \(MEM-\d+\) · Open/,
-    );
-    await expect(openVisits).toContainText("E2E Scan Plan");
+    const dashboardBody = await dashboard.text();
+    expect(dashboard.ok(), dashboardBody).toBeTruthy();
+    const summary = responseData(JSON.parse(dashboardBody)).check_in_summary;
+    if (typeof summary !== "object" || summary === null) {
+      throw new Error("The member dashboard omitted check-in summary.");
+    }
+    const openVisitId = (summary as { open_check_in_id?: unknown })
+      .open_check_in_id;
+    if (typeof openVisitId !== "string" || openVisitId.length === 0) {
+      throw new Error("The desk visit was not open for the linked member.");
+    }
 
-    await page
-      .getByLabel("Search active members", { exact: true })
-      .fill("E2Escan");
-    const selectMember = page
-      .getByRole("list", { name: "Matching members" })
-      .getByRole("button", {
-        name: /E2Escan Visitor \(MEM-\d+\)/,
-      });
-    await expect(selectMember).toBeVisible();
-    const memberLabel = (await selectMember.innerText()) || "";
-    await selectMember.click();
-    const recent = page.getByRole("region", { name: memberLabel });
-    await expect(recent).toContainText(`${memberLabel} · Open`);
-    await expect(recent).toContainText("E2E Scan Plan");
-
-    const membersNav = page.getByRole("navigation", { name: "Primary" });
-    await membersNav
-      .getByRole("button", { name: "Members", exact: true })
-      .click();
-    await membersNav
-      .getByRole("link", { name: "Members", exact: true })
-      .click();
-    await expect(
-      page.getByRole("heading", { name: "Members", exact: true }),
-    ).toBeVisible();
-    const memberSearch = page.waitForResponse(
-      (response) =>
-        response.request().method() === "GET" &&
-        new URL(response.url()).pathname === "/api/operations/members" &&
-        new URL(response.url()).searchParams.get("search") === "E2Escan",
+    const checkout = await mobile.post(
+      `/api/v1/member/check-ins/${openVisitId}/check-out/`,
+      {
+        headers: { Authorization: `Bearer ${access}` },
+        data: {},
+      },
     );
-    await page.getByLabel("Search members", { exact: true }).fill("E2Escan");
-    expect((await memberSearch).ok()).toBeTruthy();
-    await page
-      .getByRole("link", { name: "E2Escan Visitor", exact: true })
-      .click();
-    const summary = page.getByRole("region", { name: "Check-ins" });
-    await expect(summary).toContainText("Checked in");
+    const checkoutBody = await checkout.text();
+    expect(checkout.ok(), checkoutBody).toBeTruthy();
+    expect(responseData(JSON.parse(checkoutBody)).status).toBe("CHECKED_OUT");
+
+    await page.reload();
+    await expect(openVisits).toContainText("Nobody is checked in.");
 
     const logout = await mobile.post("/api/v1/member-auth/logout/", {
       data: { refresh_token: refresh },
@@ -132,34 +123,17 @@ test("a linked member redeems an onsite QR without storing member tokens", async
     });
     expect(replay.status()).toBe(401);
 
-    await expectNoMemberSessionLeak(page, [
-      access,
-      refresh,
-      payload,
-      member.password,
-    ]);
+    await expectNoMemberSessionLeak(page, [access, refresh, member.password]);
     const jar = await mobile.storageState();
     const stored = JSON.stringify(jar);
     expect(stored).not.toContain(access);
     expect(stored).not.toContain(refresh);
-    expect(stored).not.toContain(payload);
   } finally {
     await mobile.dispose();
   }
   expect(browserCalls).toEqual([]);
   await assertResponses();
 });
-
-function challengePayload(body: string): string {
-  const data = responseData(JSON.parse(body));
-  const payload = data.payload;
-  if (typeof payload !== "string" || !payload.startsWith("gms-checkin:v1:")) {
-    throw new Error(
-      "The check-in challenge response omitted its one-time code.",
-    );
-  }
-  return payload;
-}
 
 function responseData(payload: unknown): Record<string, unknown> {
   if (typeof payload !== "object" || payload === null || !("data" in payload)) {
@@ -178,23 +152,6 @@ function stringField(data: Record<string, unknown>, key: string): string {
     throw new Error(`The member session omitted ${key}.`);
   }
   return value;
-}
-
-async function expectChallengeStaysOnScreen(
-  page: Page,
-  payload: string,
-): Promise<void> {
-  const image = page.getByRole("img", {
-    name: "Current onsite check-in code",
-    exact: true,
-  });
-  await expect(image).toBeVisible();
-  const src = (await image.getAttribute("src")) ?? "";
-  const text = await page.locator("body").innerText();
-  expect(src.startsWith("data:image/")).toBe(true);
-  expect(src.includes(payload)).toBe(false);
-  expect(text.includes(payload)).toBe(false);
-  expect(text.includes("gms-checkin:v1:")).toBe(false);
 }
 
 async function expectNoMemberSessionLeak(

@@ -53,7 +53,7 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>GymPilot MM uses the camera to scan the onsite check-in code and, if you choose, to take a profile photo.</string>
+	<string>GymPilot MM uses the camera only if you choose to take a profile photo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GymPilot MM does not record audio. The camera needs this permission so a profile photo can be taken.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

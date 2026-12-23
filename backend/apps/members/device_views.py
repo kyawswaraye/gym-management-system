@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -19,6 +20,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.common.api.exceptions import AuthenticationFailed
 from apps.common.api.responses import success_response
 from apps.common.api.schema import ErrorEnvelopeSerializer
 from apps.members.device_serializers import (
@@ -36,22 +38,17 @@ from apps.members.device_serializers import (
     IntegrationDeviceEnrollSerializer,
 )
 from apps.members.device_services import (
-    enroll_display_device,
+    authenticate_device,
     enroll_integration_device,
-    issue_device_check_in_challenge,
     page_display_devices,
     page_integration_devices,
-    revoke_display_device,
     revoke_integration_device,
-    rotate_display_device_credential,
     rotate_integration_device_credential,
 )
+from apps.members.exceptions import reject_qr_check_in
 from apps.members.ingest_services import ingest_device_check_in
 from apps.members.models import CheckInDevice
-from apps.members.serializers import (
-    CheckInChallengeEnvelopeSerializer,
-    CheckInChallengeIssuedSerializer,
-)
+from apps.members.serializers import CheckInChallengeEnvelopeSerializer
 from apps.users.authentication import StaffJWTAuthentication
 from apps.users.permissions import (
     IsActiveOwner,
@@ -162,21 +159,7 @@ class DisplayDeviceListCreateView(_DeviceManagementView):
         _reject_idempotency(request)
         serializer = DisplayDeviceEnrollSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        enrolled = enroll_display_device(
-            gym=request.gym,
-            actor=request.gym_membership,
-            label=str(serializer.validated_data["label"]),
-            location=str(serializer.validated_data["location"]),
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=_user_agent(request),
-        )
-        return success_response(
-            DisplayDeviceCredentialSerializer(
-                _device_data(enrolled.device, enrolled.credential)
-            ).data,
-            status=status.HTTP_201_CREATED,
-        )
+        reject_qr_check_in()
 
 
 class DisplayDeviceRotateView(_DeviceManagementView):
@@ -198,17 +181,7 @@ class DisplayDeviceRotateView(_DeviceManagementView):
         _reject_idempotency(request)
         serializer = DisplayDeviceEmptySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        rotated = rotate_display_device_credential(
-            gym=request.gym,
-            actor=request.gym_membership,
-            device_id=id,
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=_user_agent(request),
-        )
-        return success_response(
-            DisplayDeviceCredentialSerializer(_device_data(rotated.device, rotated.credential)).data
-        )
+        reject_qr_check_in()
 
 
 class DisplayDeviceRevokeView(_DeviceManagementView):
@@ -230,15 +203,7 @@ class DisplayDeviceRevokeView(_DeviceManagementView):
         _reject_idempotency(request)
         serializer = DisplayDeviceEmptySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        device = revoke_display_device(
-            gym=request.gym,
-            actor=request.gym_membership,
-            device_id=id,
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=_user_agent(request),
-        )
-        return success_response(DisplayDeviceSerializer(_device_data(device)).data)
+        reject_qr_check_in()
 
 
 class DeviceCheckInChallengeView(APIView):
@@ -265,6 +230,7 @@ class DeviceCheckInChallengeView(APIView):
             201: CheckInChallengeEnvelopeSerializer,
             400: ErrorEnvelopeSerializer,
             401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
             429: ErrorEnvelopeSerializer,
         },
         auth=[],
@@ -276,27 +242,13 @@ class DeviceCheckInChallengeView(APIView):
             )
         serializer = DisplayDeviceEmptySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        issued = issue_device_check_in_challenge(
-            authorization=str(request.headers.get("Authorization", "")),
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=_user_agent(request),
-        )
-        challenge = issued.challenge
-        return success_response(
-            CheckInChallengeIssuedSerializer(
-                {
-                    "id": challenge.id,
-                    "payload": issued.payload,
-                    "display_location": challenge.display_location,
-                    "issued_at": challenge.issued_at,
-                    "expires_at": challenge.expires_at,
-                    "max_uses": challenge.max_uses,
-                    "status": challenge.status,
-                }
-            ).data,
-            status=status.HTTP_201_CREATED,
-        )
+        with transaction.atomic():
+            device, _settings = authenticate_device(
+                authorization=str(request.headers.get("Authorization", ""))
+            )
+            if device.kind != CheckInDevice.Kind.DISPLAY:
+                raise AuthenticationFailed()
+        reject_qr_check_in()
 
 
 class IntegrationDeviceListCreateView(_DeviceManagementView):

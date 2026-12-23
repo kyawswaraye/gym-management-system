@@ -271,6 +271,12 @@ describe("Gym settings manager", () => {
     expect(
       screen.queryByRole("textbox", { name: /created|updated/i }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Check-in challenge lifetime (seconds)"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Check-in challenge maximum uses"),
+    ).not.toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Save operational settings" }),
@@ -283,8 +289,6 @@ describe("Gym settings manager", () => {
         member_number_prefix: "MEM",
         receipt_number_prefix: "RECEIPT",
         check_in_duplicate_window_seconds: 300,
-        check_in_challenge_ttl_seconds: 120,
-        check_in_challenge_max_uses: 1,
         membership_expiry_warning_days: [3, 7],
         membership_expiry_email_enabled: true,
         membership_expiry_push_enabled: false,

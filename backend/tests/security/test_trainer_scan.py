@@ -12,17 +12,19 @@ from uuid import UUID
 import pytest
 from django.conf import settings
 from django.core.cache import cache
-from django.db import connection, connections, transaction
+from django.db import connections, transaction
 from django.test import override_settings
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.settings import api_settings
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.common.db.tenant_context import set_gym_context
-from apps.members.challenge_services import CHALLENGE_PAYLOAD_PREFIX, challenge_digest
-from apps.members.checkin_services import check_out_check_in
+from apps.members.challenge_services import (
+    CHALLENGE_PAYLOAD_PREFIX,
+    challenge_digest,
+    issue_staff_check_in_challenge,
+)
 from apps.members.exceptions import CheckInCodeInvalid
 from apps.members.models import CheckIn, CheckInChallenge, Member
 from apps.members.scan_services import redeem_trainer_check_in_challenge
@@ -62,17 +64,6 @@ pytestmark = [
     ),
 ]
 
-READ_FIELDS = {
-    "id",
-    "member",
-    "membership_id",
-    "check_in_at",
-    "check_out_at",
-    "method",
-    "status",
-    "note",
-    "eligibility",
-}
 SCAN = "/api/v1/trainer/check-ins/scan/"
 
 
@@ -82,16 +73,28 @@ def _staff_client() -> APIClient:
     return client
 
 
-def _issue(headers: dict[str, str]) -> tuple[str, str]:
-    response = _staff_client().post(
-        "/api/v1/check-in-challenges/",
-        {"display_location": "Front door"},
-        format="json",
-        **headers,
-    )
-    assert response.status_code == 201, response.content
-    data = response.json()["data"]
-    return str(data["id"]), str(data["payload"])
+def _issue(gym: Gym, owner: GymMembership) -> tuple[str, str]:
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        issued = issue_staff_check_in_challenge(
+            gym=gym,
+            actor=owner,
+            display_location="Front door",
+            request_id="trainer-scan-issue",
+            ip_address=None,
+            user_agent="",
+        )
+    return str(issued.challenge.id), issued.payload
+
+
+def _assert_qr_disabled(response: object, *hidden: str) -> None:
+    assert response.status_code == 403, response.content
+    error = response.json()["error"]
+    assert error["code"] == "CHECK_IN_QR_DISABLED"
+    assert error["message"] == "Check in at the front desk."
+    rendered = response.content.decode()
+    for value in hidden:
+        assert value not in rendered
 
 
 def _scan(headers: dict[str, str], body: dict[str, object], **extra: str) -> object:
@@ -138,16 +141,6 @@ def _effects(gym: Gym, challenge_id: str) -> tuple[int, int, int]:
 
 def _assert_untouched(gym: Gym, challenge_id: str, before: tuple[int, int, int]) -> None:
     assert _effects(gym, challenge_id) == before
-
-
-def _assert_invalid(response: object, *hidden: str) -> None:
-    assert response.status_code == 400, response.content
-    error = response.json()["error"]
-    assert error["code"] == "CHECK_IN_CODE_INVALID"
-    assert error["message"] == "The check-in code is not valid."
-    rendered = response.content.decode()
-    for value in hidden:
-        assert value not in rendered
 
 
 def _sell(
@@ -201,7 +194,7 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
     bare = _member(api, headers, first_name="Bare")
     foreign = _member(api, other_headers, first_name="Foreign")
     plan_id = _plan(api, headers, code="TSCAN", duration_value=30, duration_unit="DAY")
-    ada_membership = _sell(api, headers, member_id=ada, plan_id=plan_id, today=today_text)
+    _sell(api, headers, member_id=ada, plan_id=plan_id, today=today_text)
     _sell(api, headers, member_id=second, plan_id=plan_id, today=today_text)
     for member_id in (
         future_member,
@@ -327,7 +320,7 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
     )
     assert platform_denied.status_code == 401, platform_denied.content
 
-    challenge_id, payload = _issue(headers)
+    challenge_id, payload = _issue(gym, owner)
     digest = challenge_digest(payload)
     denied_callers = (
         auth_headers(staff_token(owner)),
@@ -350,24 +343,21 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
         other_member,
         inactive,
         foreign,
+        away_member,
+        bare,
+        ada,
+        second,
     )
     away_headers = auth_headers(staff_token(away_membership))
     before = _effects(gym, challenge_id)
     away_denied = _scan(away_headers, {"payload": payload, "member_id": away_member})
-    assert away_denied.status_code == 404, away_denied.content
+    _assert_qr_disabled(away_denied, payload, away_member)
     _assert_untouched(gym, challenge_id, before)
     for member_id in hidden:
         before = _effects(gym, challenge_id)
         missing = _scan(trainer_headers, {"payload": payload, "member_id": member_id})
-        assert missing.status_code == 404, missing.content
-        assert member_id not in missing.content.decode()
+        _assert_qr_disabled(missing, payload, member_id)
         _assert_untouched(gym, challenge_id, before)
-
-    before = _effects(gym, challenge_id)
-    bare_denied = _scan(trainer_headers, {"payload": payload, "member_id": bare})
-    assert bare_denied.status_code == 409, bare_denied.content
-    assert bare_denied.json()["error"]["code"] == "CHECK_IN_INELIGIBLE"
-    _assert_untouched(gym, challenge_id, before)
 
     before = _effects(gym, challenge_id)
     keyed = _scan(
@@ -397,98 +387,24 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
     assert extra.status_code == 400, extra.content
     _assert_untouched(gym, challenge_id, before)
 
-    with CaptureQueriesContext(connection) as captured:
-        created = _scan(trainer_headers, {"payload": payload, "member_id": ada})
-    assert created.status_code == 201, created.content
-    body = created.json()["data"]
-    assert set(body) == READ_FIELDS
-    assert body["method"] == "QR"
-    assert body["status"] == "OPEN"
-    assert body["membership_id"] == ada_membership
-    assert body["eligibility"]["backdated"] is False
-    rendered = created.content.decode()
-    assert payload not in rendered
-    assert digest not in rendered
-    assignment_sql = [
-        query["sql"]
-        for query in captured.captured_queries
-        if "trainers_trainer_assignment" in query["sql"]
-    ]
-    assert len(assignment_sql) == 1
+    created = _scan(trainer_headers, {"payload": payload, "member_id": ada})
+    _assert_qr_disabled(created, payload, digest)
+    _assert_untouched(gym, challenge_id, _effects(gym, challenge_id))
+    assert _load(gym, challenge_id).use_count == 0
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        visit = CheckIn.objects.get(id=body["id"])
-        audit = AuditLog.objects.get(action="CHECK_IN_RECORDED", target_id=visit.id)
-        assert visit.method == CheckIn.Method.QR
-        assert visit.created_by_membership_id is None
-        assert visit.recorded_by_membership_id is None
-        assert visit.device_id is None
-        assert visit.source_metadata is None
-        assert visit.idempotency_key is None
-        assert audit.actor_membership_id == trainer_membership.id
-        assert audit.actor_user_id == trainer_membership.user_id
-        assert audit.module == "checkins"
-        assert set(audit.new_values) == {
-            "member_id",
-            "membership_id",
-            "method",
-            "check_in_at",
-            "check_out_at",
-            "backdated",
-        }
-        assert audit.new_values["method"] == "QR"
-        assert audit.new_values["backdated"] is False
-        stored = f"{audit.old_values} {audit.new_values}"
-        assert payload not in stored
-        assert digest not in stored
-        assert not AuditLog.objects.filter(action="MEMBER_CHECK_IN_RECORDED", gym=gym).exists()
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT row_to_json(members_check_in)::text FROM members_check_in WHERE id = %s",
-                [visit.id],
-            )
-            visit_row = cursor.fetchone()[0]
-    assert payload not in visit_row
-    assert digest not in visit_row
-    assert _load(gym, challenge_id).use_count == 1
+        assert CheckIn.objects.filter(gym=gym, method=CheckIn.Method.QR).count() == 0
+        assert not AuditLog.objects.filter(action="CHECK_IN_RECORDED", gym=gym).exists()
 
-    opened = _scan(trainer_headers, {"payload": payload, "member_id": ada})
-    assert opened.status_code == 409, opened.content
-    assert opened.json()["error"]["code"] == "CHECK_IN_OPEN"
-    assert _load(gym, challenge_id).use_count == 1
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        check_out_check_in(
-            gym=gym,
-            actor=owner,
-            check_in_id=visit.id,
-            occurred_at=None,
-            request_id="trainer-scan-checkout",
-            ip_address=None,
-            user_agent="",
-        )
-    repeated = _scan(trainer_headers, {"payload": payload, "member_id": ada})
-    assert repeated.status_code == 409, repeated.content
-    assert repeated.json()["error"]["code"] == "CHECK_IN_DUPLICATE"
-    assert _load(gym, challenge_id).use_count == 1
-    second_visit = _scan(trainer_headers, {"payload": payload, "member_id": second})
-    assert second_visit.status_code == 201, second_visit.content
-    finished = _load(gym, challenge_id)
-    assert finished.use_count == 2
-    assert finished.status == CheckInChallenge.Status.CONSUMED
-    replayed = _scan(trainer_headers, {"payload": payload, "member_id": second})
-    _assert_invalid(replayed, payload, digest)
-    assert _load(gym, challenge_id).use_count == 2
-
-    _other_id, other_payload = _issue(other_headers)
+    _other_id, other_payload = _issue(other, other_owner)
     foreign_code = _scan(trainer_headers, {"payload": other_payload, "member_id": ada})
-    _assert_invalid(foreign_code, other_payload, str(other.id))
+    _assert_qr_disabled(foreign_code, other_payload, str(other.id))
     assert _load(other, _other_id).use_count == 0
-    fresh_id, fresh_payload = _issue(headers)
+    fresh_id, fresh_payload = _issue(gym, owner)
     modified = fresh_payload[:-1] + ("y" if fresh_payload[-1] != "y" else "z")
     for candidate in (modified, f"{CHALLENGE_PAYLOAD_PREFIX}{'a' * 43}", "not-a-code"):
         before = _effects(gym, fresh_id)
-        _assert_invalid(
+        _assert_qr_disabled(
             _scan(trainer_headers, {"payload": candidate, "member_id": ada}),
             fresh_payload,
         )
@@ -511,22 +427,22 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
             created_by_membership_id=owner.id,
         )
     before = _effects(gym, str(expired.id))
-    _assert_invalid(
+    _assert_qr_disabled(
         _scan(trainer_headers, {"payload": expired_payload, "member_id": ada}),
         expired_payload,
     )
     _assert_untouched(gym, str(expired.id), before)
-    revoked_id, revoked_payload = _issue(headers)
-    _issue(headers)
+    revoked_id, revoked_payload = _issue(gym, owner)
+    _issue(gym, owner)
     assert _load(gym, revoked_id).status == CheckInChallenge.Status.REVOKED
     before = _effects(gym, revoked_id)
-    _assert_invalid(
+    _assert_qr_disabled(
         _scan(trainer_headers, {"payload": revoked_payload, "member_id": ada}),
         revoked_payload,
     )
     _assert_untouched(gym, revoked_id, before)
 
-    live_id, live_payload = _issue(headers)
+    live_id, live_payload = _issue(gym, owner)
     _feature(gym, "memberships", enabled=False)
     before = _effects(gym, live_id)
     entitlement = _scan(trainer_headers, {"payload": live_payload, "member_id": ada})
@@ -561,13 +477,13 @@ def test_trainer_scan_is_assignment_scoped_and_stores_no_secret() -> None:
             role=Role.objects.get(gym=gym, key="MANAGER"),
         )
     mixed_headers = auth_headers(staff_token(trainer_membership))
-    mixed_challenge, mixed_payload = _issue(headers)
+    mixed_challenge, mixed_payload = _issue(gym, owner)
     before = _effects(gym, mixed_challenge)
     mixed_hidden = _scan(mixed_headers, {"payload": mixed_payload, "member_id": stranger})
-    assert mixed_hidden.status_code == 404, mixed_hidden.content
+    _assert_qr_disabled(mixed_hidden, mixed_payload, stranger)
     _assert_untouched(gym, mixed_challenge, before)
     mixed_created = _scan(mixed_headers, {"payload": mixed_payload, "member_id": ada})
-    assert mixed_created.status_code == 201, mixed_created.content
+    _assert_qr_disabled(mixed_created, mixed_payload)
     missing_route = api.post(
         "/api/v1/check-ins/scan/",
         {"payload": live_payload, "member_id": ada},
@@ -614,7 +530,7 @@ def test_concurrent_trainer_scans_cannot_exceed_the_last_use() -> None:
     )
     assert second_assignment.status_code == 201
     _set_limits(gym, max_uses=1)
-    _challenge_id, payload = _issue(headers)
+    _challenge_id, payload = _issue(gym, owner)
     barrier = Barrier(2, timeout=20)
 
     def attempt(member_id: str) -> str:
@@ -677,7 +593,7 @@ def test_trainer_scan_rate_limit_does_not_touch_the_challenge() -> None:
         ).status_code
         == 201
     )
-    challenge_id, issued = _issue(owner_headers)
+    challenge_id, issued = _issue(gym, owner)
     headers = auth_headers(staff_token(trainer_membership))
     before = _effects(gym, challenge_id)
     framework = {
@@ -696,8 +612,8 @@ def test_trainer_scan_rate_limit_does_not_touch_the_challenge() -> None:
         second = _scan(headers, {"payload": payloads[1], "member_id": member_id})
         limited = _scan(headers, {"payload": payloads[2], "member_id": member_id})
     api_settings.reload()
-    _assert_invalid(first, *payloads, issued)
-    _assert_invalid(second, *payloads, issued)
+    _assert_qr_disabled(first, *payloads, issued)
+    _assert_qr_disabled(second, *payloads, issued)
     assert limited.status_code == 429, limited.content
     rendered = limited.content.decode()
     for value in (*payloads, issued, member_id):

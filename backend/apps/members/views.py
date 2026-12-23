@@ -13,8 +13,8 @@ from rest_framework.views import APIView
 
 from apps.common.api.responses import success_response
 from apps.common.api.schema import ErrorEnvelopeSerializer
-from apps.members.challenge_services import issue_staff_check_in_challenge
 from apps.members.checkin_services import (
+    _deny_trainer_only,
     check_out_check_in,
     create_manual_check_in,
     get_check_in,
@@ -22,11 +22,11 @@ from apps.members.checkin_services import (
     page_member_check_ins,
     parse_idempotency_key,
 )
+from apps.members.exceptions import reject_qr_check_in
 from apps.members.models import Member, Membership, MembershipPlan
 from apps.members.serializers import (
     CheckInChallengeCreateSerializer,
     CheckInChallengeEnvelopeSerializer,
-    CheckInChallengeIssuedSerializer,
     CheckInCheckoutSerializer,
     CheckInCreateSerializer,
     CheckInEnvelopeSerializer,
@@ -1005,27 +1005,5 @@ class CheckInChallengeIssueView(APIView):
             )
         serializer = CheckInChallengeCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        issued = issue_staff_check_in_challenge(
-            gym=request.gym,
-            actor=request.gym_membership,
-            display_location=str(serializer.validated_data["display_location"]),
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=_user_agent(request),
-        )
-        challenge = issued.challenge
-        return success_response(
-            CheckInChallengeIssuedSerializer(
-                {
-                    "id": challenge.id,
-                    "payload": issued.payload,
-                    "display_location": challenge.display_location,
-                    "issued_at": challenge.issued_at,
-                    "expires_at": challenge.expires_at,
-                    "max_uses": challenge.max_uses,
-                    "status": challenge.status,
-                }
-            ).data,
-            message="Challenge issued",
-            status=status.HTTP_201_CREATED,
-        )
+        _deny_trainer_only(request.gym, request.gym_membership)
+        reject_qr_check_in()

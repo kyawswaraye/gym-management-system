@@ -18,8 +18,11 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.common.db.tenant_context import set_gym_context
-from apps.members.challenge_services import CHALLENGE_PAYLOAD_PREFIX, challenge_digest
-from apps.members.checkin_services import check_out_check_in
+from apps.members.challenge_services import (
+    CHALLENGE_PAYLOAD_PREFIX,
+    challenge_digest,
+    issue_staff_check_in_challenge,
+)
 from apps.members.exceptions import CheckInCodeInvalid, CheckInDuplicate, CheckInOpen
 from apps.members.models import CheckIn, CheckInChallenge, Membership, Payment
 from apps.members.scan_services import redeem_member_check_in_challenge
@@ -45,18 +48,6 @@ pytestmark = [
         reason="Set RUN_POSTGRESQL_TESTS=1 with PostgreSQL migration credentials",
     ),
 ]
-
-READ_FIELDS = {
-    "id",
-    "member",
-    "membership_id",
-    "check_in_at",
-    "check_out_at",
-    "method",
-    "status",
-    "note",
-    "eligibility",
-}
 
 
 def _staff_client() -> APIClient:
@@ -91,23 +82,25 @@ def _link(gym: Gym, member_id: str, email: str) -> tuple[User, str]:
     return user, _access_token(email)
 
 
-def _issue(headers: dict[str, str]) -> tuple[str, str]:
-    response = _staff_client().post(
-        "/api/v1/check-in-challenges/",
-        {"display_location": "Front door"},
-        format="json",
-        **headers,
-    )
-    assert response.status_code == 201, response.content
-    data = response.json()["data"]
-    return str(data["id"]), str(data["payload"])
+def _issue(gym: Gym, owner: GymMembership) -> tuple[str, str]:
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        issued = issue_staff_check_in_challenge(
+            gym=gym,
+            actor=owner,
+            display_location="Front door",
+            request_id="scan-issue",
+            ip_address=None,
+            user_agent="",
+        )
+    return str(issued.challenge.id), issued.payload
 
 
-def _assert_invalid(response: object, *hidden: str) -> None:
-    assert response.status_code == 400, response.content
+def _assert_qr_disabled(response: object, *hidden: str) -> None:
+    assert response.status_code == 403, response.content
     error = response.json()["error"]
-    assert error["code"] == "CHECK_IN_CODE_INVALID"
-    assert error["message"] == "The check-in code is not valid."
+    assert error["code"] == "CHECK_IN_QR_DISABLED"
+    assert error["message"] == "Check in at the front desk."
     rendered = response.content.decode()
     for value in hidden:
         assert value not in rendered
@@ -151,7 +144,6 @@ def test_member_scan_redeems_one_visit_without_storing_or_leaking_the_secret() -
     _enable_memberships(other)
     staff = _staff_client()
     headers = auth_headers(staff_token(owner))
-    other_headers = auth_headers(staff_token(other_owner))
     today = gym_today(gym).isoformat()
     member_id = _member(staff, headers, first_name="Ada")
     other_member_id = _member(staff, headers, first_name="Bea")
@@ -161,7 +153,7 @@ def test_member_scan_redeems_one_visit_without_storing_or_leaking_the_secret() -
     assert sale.status_code == 201, sale.content
     assert other_sale.status_code == 201, other_sale.content
     membership_id = str(sale.json()["data"]["id"])
-    user, token = _link(gym, member_id, "scan-ada@example.test")
+    _user, token = _link(gym, member_id, "scan-ada@example.test")
     _other_user, other_token = _link(gym, other_member_id, "scan-bea@example.test")
     _set_limits(gym, max_uses=2)
     with transaction.atomic():
@@ -169,9 +161,9 @@ def test_member_scan_redeems_one_visit_without_storing_or_leaking_the_secret() -
         payment_status = Membership.objects.get(id=membership_id).payment_status
         payment_count = Payment.objects.filter(gym=gym).count()
 
-    challenge_id, payload = _issue(headers)
+    challenge_id, payload = _issue(gym, owner)
     digest = challenge_digest(payload)
-    _other_id, other_payload = _issue(other_headers)
+    _other_id, other_payload = _issue(other, other_owner)
     staff_denied = _scan(staff_token(owner), {"payload": payload})
     assert staff_denied.status_code == 401, staff_denied.content
     platform_denied = _scan(platform_access, {"payload": payload})
@@ -207,93 +199,36 @@ def test_member_scan_redeems_one_visit_without_storing_or_leaking_the_secret() -
     assert _load_challenge(gym, challenge_id).use_count == 0
 
     created = _scan(token, {"payload": payload})
-    assert created.status_code == 201, created.content
-    body = created.json()["data"]
-    assert set(body) == READ_FIELDS
-    assert body["method"] == "QR"
-    assert body["status"] == "OPEN"
-    assert body["membership_id"] == membership_id
-    assert body["eligibility"]["backdated"] is False
-    assert body["eligibility"]["eligible"] is True
-    rendered = created.content.decode()
-    assert payload not in rendered
-    assert digest not in rendered
-    assert "Idempotency-Key" not in rendered
-
+    _assert_qr_disabled(created, payload, digest)
+    assert _load_challenge(gym, challenge_id).use_count == 0
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         challenge = CheckInChallenge.objects.get(id=challenge_id)
-        visit = CheckIn.objects.get(id=body["id"])
-        audit = AuditLog.objects.get(action="MEMBER_CHECK_IN_RECORDED", target_id=visit.id)
-        assert challenge.use_count == 1
         assert challenge.status == CheckInChallenge.Status.ACTIVE
-        assert challenge.consumed_at is None
-        assert visit.method == CheckIn.Method.QR
-        assert visit.created_by_membership_id is None
-        assert visit.recorded_by_membership_id is None
-        assert visit.device_id is None
-        assert visit.source_metadata is None
-        assert visit.idempotency_key is None
-        assert visit.note == ""
+        assert CheckIn.objects.filter(gym=gym).count() == 0
         assert Membership.objects.get(id=membership_id).payment_status == payment_status
         assert Payment.objects.filter(gym=gym).count() == payment_count
-        assert audit.actor_membership_id is None
-        assert audit.actor_user_id == user.id
-        assert audit.module == "checkins"
-        stored = f"{audit.old_values} {audit.new_values}"
-        assert payload not in stored
-        assert digest not in stored
-        assert "payload" not in audit.new_values
+        assert not AuditLog.objects.filter(action="MEMBER_CHECK_IN_RECORDED", gym=gym).exists()
         with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT row_to_json(members_check_in)::text FROM members_check_in WHERE id = %s",
-                [visit.id],
-            )
-            visit_row = cursor.fetchone()[0]
             cursor.execute(
                 "SELECT row_to_json(members_check_in_challenge)::text "
                 "FROM members_check_in_challenge WHERE id = %s",
                 [challenge.id],
             )
             challenge_row = cursor.fetchone()[0]
-    assert payload not in visit_row
-    assert digest not in visit_row
     assert payload not in challenge_row
     assert digest in challenge_row
 
     opened = _scan(token, {"payload": payload})
-    assert opened.status_code == 409, opened.content
-    assert opened.json()["error"]["code"] == "CHECK_IN_OPEN"
-    assert _load_challenge(gym, challenge_id).use_count == 1
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        check_out_check_in(
-            gym=gym,
-            actor=owner,
-            check_in_id=visit.id,
-            occurred_at=None,
-            request_id="scan-checkout",
-            ip_address=None,
-            user_agent="",
-        )
-    _set_limits(gym, window=0)
-    repeated = _scan(token, {"payload": payload})
-    assert repeated.status_code == 409, repeated.content
-    assert repeated.json()["error"]["code"] == "CHECK_IN_DUPLICATE"
-    assert _load_challenge(gym, challenge_id).use_count == 1
-
+    _assert_qr_disabled(opened, payload)
     second = _scan(other_token, {"payload": payload})
-    assert second.status_code == 201, second.content
-    finished = _load_challenge(gym, challenge_id)
-    assert finished.use_count == 2
-    assert finished.status == CheckInChallenge.Status.CONSUMED
-    assert finished.consumed_at is not None
+    _assert_qr_disabled(second, payload)
     consumed = _scan(other_token, {"payload": payload})
-    _assert_invalid(consumed, payload, digest)
-    assert _load_challenge(gym, challenge_id).use_count == 2
+    _assert_qr_disabled(consumed, payload, digest)
+    assert _load_challenge(gym, challenge_id).use_count == 0
 
     foreign = _scan(token, {"payload": other_payload})
-    _assert_invalid(foreign, other_payload, str(other.id), _other_id)
+    _assert_qr_disabled(foreign, other_payload, str(other.id), _other_id)
     assert _load_challenge(other, _other_id).use_count == 0
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
@@ -335,11 +270,11 @@ def test_bad_challenge_payloads_fail_without_existence_leakage_or_a_use() -> Non
     )
     assert sale.status_code == 201, sale.content
     _user, token = _link(gym, member_id, "scan-cara@example.test")
-    challenge_id, payload = _issue(headers)
+    challenge_id, payload = _issue(gym, owner)
     modified = payload[:-1] + ("y" if payload[-1] != "y" else "z")
     unknown = f"{CHALLENGE_PAYLOAD_PREFIX}{'a' * 43}"
     for candidate in (modified, unknown, "not-a-code"):
-        _assert_invalid(_scan(token, {"payload": candidate}), payload, challenge_id)
+        _assert_qr_disabled(_scan(token, {"payload": candidate}), payload, challenge_id)
 
     issued_at = timezone.now() - timedelta(minutes=3)
     expired_payload = f"{CHALLENGE_PAYLOAD_PREFIX}{secrets.token_urlsafe(32)}"
@@ -358,14 +293,14 @@ def test_bad_challenge_payloads_fail_without_existence_leakage_or_a_use() -> Non
             status=CheckInChallenge.Status.ACTIVE,
             created_by_membership_id=owner.id,
         )
-    _assert_invalid(_scan(token, {"payload": expired_payload}), expired_payload)
+    _assert_qr_disabled(_scan(token, {"payload": expired_payload}), expired_payload)
     assert _load_challenge(gym, str(expired.id)).status == CheckInChallenge.Status.ACTIVE
     assert _load_challenge(gym, str(expired.id)).use_count == 0
 
-    revoked_id, revoked_payload = _issue(headers)
-    _replacement_id, _replacement_payload = _issue(headers)
+    revoked_id, revoked_payload = _issue(gym, owner)
+    _replacement_id, _replacement_payload = _issue(gym, owner)
     assert _load_challenge(gym, revoked_id).status == CheckInChallenge.Status.REVOKED
-    _assert_invalid(_scan(token, {"payload": revoked_payload}), revoked_payload, revoked_id)
+    _assert_qr_disabled(_scan(token, {"payload": revoked_payload}), revoked_payload, revoked_id)
     assert _load_challenge(gym, revoked_id).use_count == 0
     assert _load_challenge(gym, challenge_id).use_count == 0
     with transaction.atomic():
@@ -388,10 +323,9 @@ def test_ineligible_scan_rolls_back_without_a_use() -> None:
     headers = auth_headers(staff_token(owner))
     member_id = _member(staff, headers, first_name="NoPlan")
     _user, token = _link(gym, member_id, "scan-noplan@example.test")
-    challenge_id, payload = _issue(headers)
+    challenge_id, payload = _issue(gym, owner)
     denied = _scan(token, {"payload": payload})
-    assert denied.status_code == 409, denied.content
-    assert denied.json()["error"]["code"] == "CHECK_IN_INELIGIBLE"
+    _assert_qr_disabled(denied, payload)
     challenge = _load_challenge(gym, challenge_id)
     assert challenge.use_count == 0
     assert challenge.status == CheckInChallenge.Status.ACTIVE
@@ -427,7 +361,7 @@ def test_concurrent_members_cannot_exceed_max_uses() -> None:
     )
     first_user, _first_token = _link(gym, first_id, "scan-one@example.test")
     second_user, _second_token = _link(gym, second_id, "scan-two@example.test")
-    _challenge_id, payload = _issue(headers)
+    _challenge_id, payload = _issue(gym, owner)
     barrier = Barrier(2, timeout=20)
 
     def attempt(member_id: str, user_id: UUID) -> str:
@@ -499,7 +433,7 @@ def test_concurrent_scans_by_one_member_burn_one_use() -> None:
     )
     user, _token = _link(gym, member_id, "scan-solo@example.test")
     _set_limits(gym, max_uses=2)
-    challenge_id, payload = _issue(headers)
+    challenge_id, payload = _issue(gym, owner)
     barrier = Barrier(2, timeout=20)
 
     def attempt() -> str:
@@ -566,8 +500,8 @@ def test_member_scan_rate_limit_ignores_the_payload() -> None:
         second = _scan(token, {"payload": payloads[1]})
         limited = _scan(token, {"payload": payloads[2]})
     api_settings.reload()
-    _assert_invalid(first, *payloads)
-    _assert_invalid(second, *payloads)
+    _assert_qr_disabled(first, *payloads)
+    _assert_qr_disabled(second, *payloads)
     assert limited.status_code == 429, limited.content
     rendered = limited.content.decode()
     for payload in payloads:

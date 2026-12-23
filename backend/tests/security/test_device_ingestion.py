@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.common.db.tenant_context import set_gym_context
+from apps.members.device_services import enroll_display_device
 from apps.members.ingest_services import ingest_device_check_in
 from apps.members.models import CheckIn, CheckInDevice, Membership, Payment
 from apps.members.services import gym_today
@@ -99,8 +100,20 @@ def test_nfc_and_biometric_credentials_ingest_without_storing_secrets() -> None:
         format="json",
         **headers,
     )
-    assert display.status_code == 201, display.content
-    assert display.json()["data"]["kind"] == "DISPLAY"
+    assert display.status_code == 403, display.content
+    assert display.json()["error"]["code"] == "CHECK_IN_QR_DISABLED"
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        enrolled_display = enroll_display_device(
+            gym=gym,
+            actor=owner,
+            label="Screen",
+            location="Lobby",
+            request_id="ingest-display",
+            ip_address=None,
+            user_agent="",
+        )
+    assert enrolled_display.device.kind == "DISPLAY"
     nfc = api.post(
         "/api/v1/check-in-integration-devices/",
         {"label": "Door", "location": "Lobby", "kind": "NFC"},
@@ -166,7 +179,7 @@ def test_nfc_and_biometric_credentials_ingest_without_storing_secrets() -> None:
     )
     assert foreign.status_code == 404, foreign.content
     display_denied = _ingest(
-        display.json()["data"]["credential"],
+        enrolled_display.credential,
         {"member_id": member_id, "event_id": "door-event-00000003"},
     )
     assert display_denied.status_code == 401, display_denied.content
@@ -238,7 +251,7 @@ def test_nfc_and_biometric_credentials_ingest_without_storing_secrets() -> None:
                     membership_id=sale.json()["data"]["id"],
                     check_in_at=timezone.now(),
                     method=CheckIn.Method.NFC,
-                    device_id=display.json()["data"]["id"],
+                    device_id=enrolled_display.device.id,
                     source_metadata=None,
                     note="",
                     eligibility_snapshot=CheckIn.objects.get(id=check_in_id).eligibility_snapshot,

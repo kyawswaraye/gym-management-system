@@ -250,7 +250,7 @@ describe("phase 5 page gates", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows trainer scan only for a protected trainer who can create check-ins", async () => {
+  it("does not show trainer QR scan on the desk check-in page", async () => {
     requireSession.mockResolvedValue(
       session(
         ["checkins.view", "checkins.create"],
@@ -260,27 +260,8 @@ describe("phase 5 page gates", () => {
     );
     render(await CheckInsPage());
     expect(
-      await screen.findByRole("heading", { name: "Trainer QR scan" }),
+      await screen.findByLabelText("Search active members"),
     ).toBeInTheDocument();
-    cleanup();
-
-    requireSession.mockResolvedValue(
-      session(
-        ["checkins.view", "checkins.create"],
-        ["DESK"],
-        ["members", "memberships"],
-      ),
-    );
-    render(await CheckInsPage());
-    expect(
-      screen.queryByRole("heading", { name: "Trainer QR scan" }),
-    ).not.toBeInTheDocument();
-    cleanup();
-
-    requireSession.mockResolvedValue(
-      session(["checkins.view"], ["TRAINER"], ["members", "memberships"]),
-    );
-    render(await CheckInsPage());
     expect(
       screen.queryByRole("heading", { name: "Trainer QR scan" }),
     ).not.toBeInTheDocument();

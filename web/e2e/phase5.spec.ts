@@ -516,16 +516,12 @@ test("manager cancels inside the cutoff when a reason is entered", async ({
   await assertResponses();
 });
 
-test("trainer sees only one commission and scans an assigned member", async ({
+test("trainer sees only one commission and checks in an assigned member", async ({
   page,
   playwright,
 }) => {
   const accounts = [ownerAccount, trainerAccount];
   const assertResponses = watchJsonResponses(page, secretValues(accounts));
-  await signIn(page, ownerAccount);
-  const firstCode = await issueChallenge(page);
-  await signOut(page);
-
   await signIn(page, trainerAccount);
   const links = page.getByRole("navigation", { name: "Primary" });
   await links.getByRole("button", { name: "Training", exact: true }).click();
@@ -559,44 +555,34 @@ test("trainer sees only one commission and scans an assigned member", async ({
   await page.goto("/check-ins");
   await expect(
     page.getByRole("heading", { name: "Trainer QR scan", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Scan check-in code", exact: true })
-    .click();
-  const scan = page.getByRole("dialog", { name: "Trainer QR scan" });
-  await scan
-    .getByLabel("Search assigned members", { exact: true })
-    .fill("E2Eother");
-  await expect(combo(scan, "Assigned member")).not.toContainText("E2Eother");
-  await scan.getByLabel("Search assigned members", { exact: true }).fill("");
-  await selectByText(combo(scan, "Assigned member"), "E2Eassigned Member");
-  await scan.getByLabel("Check-in code", { exact: true }).fill(firstCode);
-  await scan
-    .getByRole("button", { name: "Scan check-in code", exact: true })
-    .click();
-  await expectNotice(page, "Checked in from the trainer code.");
-  await expect(
-    page.getByRole("dialog", { name: "Trainer QR scan" }),
   ).toHaveCount(0);
-  await expect(page.getByText(firstCode, { exact: true })).toHaveCount(0);
-  const storedCode = await page.evaluate(() => {
-    const blob = JSON.stringify({
-      localStorage: Object.entries(localStorage),
-      sessionStorage: Object.entries(sessionStorage),
-      cookie: document.cookie,
-    });
-    return blob.includes("gms-checkin:v1:");
-  });
-  expect(storedCode).toBe(false);
-  await signOut(page);
-
-  await signIn(page, ownerAccount);
-  const secondCode = await issueChallenge(page);
-  const otherMemberId = await readMemberId(page, "E2Eother");
-  await signOut(page);
-  await signIn(page, trainerAccount);
-  const hidden = await scanUnassigned(page, secondCode, otherMemberId);
-  expect(hidden.status, hidden.body).toBe(404);
+  await expect(
+    page.getByRole("button", { name: "Scan check-in code", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByLabel("Search active members", { exact: true })
+    .fill("E2Eother");
+  await expect(
+    page.getByRole("list", { name: "Matching members" }),
+  ).toHaveCount(0);
+  await page
+    .getByLabel("Search active members", { exact: true })
+    .fill("E2Eassigned");
+  await page
+    .getByRole("list", { name: "Matching members" })
+    .getByRole("button", { name: /E2Eassigned Member/ })
+    .click();
+  await page.getByRole("button", { name: "Check in", exact: true }).click();
+  const checkIn = page.getByRole("dialog", { name: "Check in" });
+  await checkIn.getByRole("button", { name: "Check in", exact: true }).click();
+  await expect(page.getByText("Checked in.", { exact: true })).toBeVisible();
+  await assertResponses();
+  const hidden = await scanUnassigned(
+    page,
+    "gms-checkin:v1:abcdefghijklmnopqrstuvwxyz0123456789",
+    "00000000-0000-0000-0000-000000000000",
+  );
+  expect(hidden.status, hidden.body).toBe(503);
   expect(hidden.body).not.toContain("gms-checkin:v1:");
   expect(hidden.checkIns).toBe(0);
   await signOut(page);
@@ -631,12 +617,21 @@ test("trainer sees only one commission and scans an assigned member", async ({
     });
     const missingBody = redact(await missing.text());
     expect(missing.status(), missingBody).toBe(404);
+    const trainerScan = await api.post("/api/v1/trainer/check-ins/scan/", {
+      data: {
+        member_id: "00000000-0000-0000-0000-000000000000",
+        payload: "gms-checkin:v1:abcdefghijklmnopqrstuvwxyz0123456789",
+      },
+    });
+    const trainerScanBody = redact(await trainerScan.text());
+    expect(trainerScan.status(), trainerScanBody).toBe(403);
+    expect(JSON.parse(trainerScanBody).error.code).toBe("NOT_AUTHENTICATED");
+    expect(trainerScanBody).not.toContain("CHECK_IN_QR_DISABLED");
   } finally {
     await api.dispose();
   }
 
   await expectNoBrowserSecrets(page, secretValues(accounts));
-  await assertResponses();
 });
 
 function secretValues(accounts: readonly E2EAccount[]): string[] {
@@ -1178,88 +1173,6 @@ async function cancelClassBooking(
     expect(body).toContain(reason);
     await expectNotice(page, "Booking cancelled.");
   }
-}
-
-async function issueChallenge(page: Page): Promise<string> {
-  const issued = page.waitForResponse((response) => {
-    const status = response.status();
-    if (status >= 300 && status < 400) return false;
-    return (
-      response.request().method() === "POST" &&
-      /\/api\/operations\/check-in-challenges\/?$/.test(
-        new URL(response.url()).pathname,
-      )
-    );
-  });
-  await page.goto("/check-ins/display");
-  await expect(page).toHaveURL(/\/check-ins\?view=qr$/);
-  await expect(
-    page.getByRole("heading", { name: "Check-ins", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Onsite check-in code", exact: true }),
-  ).toBeVisible();
-  const response = await issued;
-  const body = await response.text();
-  expect(response.status(), redact(body)).toBe(201);
-  const payload = readChallenge(body);
-  const stored = await page.evaluate(() => {
-    const blob = JSON.stringify({
-      localStorage: Object.entries(localStorage),
-      sessionStorage: Object.entries(sessionStorage),
-      cookie: document.cookie,
-    });
-    return blob.includes("gms-checkin:v1:");
-  });
-  expect(stored).toBe(false);
-  return payload;
-}
-
-function readChallenge(body: string): string {
-  const parsed: unknown = JSON.parse(body);
-  if (typeof parsed !== "object" || parsed === null || !("data" in parsed)) {
-    throw new Error("The check-in challenge response omitted its data.");
-  }
-  const data = parsed.data;
-  if (typeof data !== "object" || data === null || !("payload" in data)) {
-    throw new Error(
-      "The check-in challenge response omitted its one-time code.",
-    );
-  }
-  const payload = data.payload;
-  if (typeof payload !== "string" || !payload.startsWith("gms-checkin:v1:")) {
-    throw new Error(
-      "The check-in challenge response omitted its one-time code.",
-    );
-  }
-  return payload;
-}
-
-async function readMemberId(page: Page, firstName: string): Promise<string> {
-  const id = await page.evaluate(async (name) => {
-    const response = await fetch(
-      `/api/operations/members?search=${name}&status=ACTIVE&limit=25`,
-      { credentials: "same-origin" },
-    );
-    const body: unknown = await response.json();
-    const rows =
-      typeof body === "object" &&
-      body !== null &&
-      "data" in body &&
-      Array.isArray(body.data)
-        ? body.data
-        : [];
-    const member = rows.find(
-      (row: unknown) =>
-        typeof row === "object" &&
-        row !== null &&
-        "first_name" in row &&
-        row.first_name === name,
-    ) as { id?: string } | undefined;
-    return member?.id ?? "";
-  }, firstName);
-  expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-  return id;
 }
 
 async function scanUnassigned(

@@ -1,3 +1,5 @@
+from typing import NoReturn
+
 from rest_framework import status
 
 from apps.common.api.exceptions import CodedAPIException
@@ -39,6 +41,16 @@ class CheckInCodeInvalid(CodedAPIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_code = "CHECK_IN_CODE_INVALID"
     default_detail = "The check-in code is not valid."
+
+
+class CheckInQrDisabled(CodedAPIException):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "CHECK_IN_QR_DISABLED"
+    default_detail = "Check in at the front desk."
+
+
+def reject_qr_check_in() -> NoReturn:
+    raise CheckInQrDisabled()
 
 
 class CheckInIneligible(CodedAPIException):

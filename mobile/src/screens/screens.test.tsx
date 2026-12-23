@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { fireEvent, render, waitFor } from "@testing-library/react-native";
 
 jest.mock("@react-navigation/native", () => ({
   useIsFocused: () => true,
@@ -198,14 +198,14 @@ describe("member screens", () => {
     expect(view.queryByLabelText("Gym logo")).toBeNull();
   });
 
-  it("explains desk check-in when the camera is denied", async () => {
-    cameraPermission().hasPermission = false;
-    cameraPermission().canRequestPermission = false;
+  it("asks the member to check in at the front desk", async () => {
     const view = await renderSignedIn(<ScanScreen />, {
       dashboard: async () => dashboardData,
     });
-    expect(view.getAllByText(/front desk/i).length).toBeGreaterThan(0);
-    expect(view.getAllByText(/system settings/i).length).toBeGreaterThan(0);
+    expect(await view.findByText("Check in at the front desk.")).toBeTruthy();
+    expect(view.getByText("You are not checked in.")).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Check out" })).toBeNull();
+    expect(view.queryByLabelText("Check-in camera")).toBeNull();
   });
 
   it("offers checkout when the member is already checked in", async () => {
@@ -223,6 +223,54 @@ describe("member screens", () => {
     });
     expect(await view.findByRole("button", { name: "Check out" })).toBeTruthy();
     expect(view.getByText(/Check out when you leave/i)).toBeTruthy();
+    expect(view.queryByLabelText("Check-in camera")).toBeNull();
+  });
+
+  it("checks out the open desk visit from the check-in tab", async () => {
+    const checkOut = jest.fn(async () => ({
+      id: "visit-1",
+      member: {
+        id: "member-1",
+        member_number: "M1",
+        first_name: "Ana",
+        last_name: "Lee",
+      },
+      membership_id: "membership-1",
+      check_in_at: "2026-10-28T02:30:00.000Z",
+      check_out_at: "2026-10-28T03:30:00.000Z",
+      method: "MANUAL" as const,
+      status: "CHECKED_OUT",
+      note: "",
+      eligibility: {
+        eligible: true,
+        backdated: false,
+        membership_id: "membership-1",
+        membership_status: "ACTIVE",
+        plan_code: "M1",
+        plan_name: "Monthly",
+        start_date: "2026-10-01",
+        expiry_date: "2026-10-31",
+        evaluated_on: "2026-10-28",
+      },
+    }));
+    const view = await renderSignedIn(<ScanScreen />, {
+      dashboard: async () => ({
+        ...dashboardData,
+        check_in_summary: {
+          available: true,
+          currently_checked_in: true,
+          open_check_in_id: "visit-1",
+          last_check_in_at: "2026-10-28T02:30:00.000Z",
+          last_check_out_at: null,
+        },
+      }),
+      checkOut,
+    });
+    fireEvent.press(await view.findByRole("button", { name: "Check out" }));
+    await waitFor(() => {
+      expect(checkOut).toHaveBeenCalledWith("visit-1");
+    });
+    expect(await view.findByText(/Checked out at /)).toBeTruthy();
   });
 
   it("shows inbox content and a read action", async () => {

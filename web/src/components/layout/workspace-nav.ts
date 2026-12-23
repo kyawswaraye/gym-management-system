@@ -1,5 +1,4 @@
 import {
-  canIssueCheckInChallenge,
   canOpenCheckIns,
   canOpenClasses,
   canOpenGymSettings,
@@ -99,7 +98,7 @@ export function workspaceNavigation(
   }
   add(entries, "Members", members);
 
-  if (canOpenCheckIns(session) || canIssueCheckInChallenge(session)) {
+  if (canOpenCheckIns(session)) {
     add(entries, "Check-ins", [{ href: "/check-ins", label: "Check-ins" }]);
   }
 

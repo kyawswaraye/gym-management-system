@@ -69,8 +69,6 @@ const CHECK_IN_DETAIL_PATH =
   /^\/api\/v1\/check-ins\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/;
 const CHECK_IN_CHECKOUT_PATH =
   /^\/api\/v1\/check-ins\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/check-out\/$/;
-const CHECK_IN_CHALLENGE_PATH = "/api/v1/check-in-challenges/";
-const CHECK_IN_CHALLENGE_PATTERN = /^\/api\/v1\/check-in-challenges\/$/;
 const FILE_UPLOAD_INTENT_PATH = "/api/v1/files/upload-intents/";
 const FILE_UPLOAD_INTENT_PATTERN = /^\/api\/v1\/files\/upload-intents\/$/;
 const FILE_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -108,7 +106,6 @@ const ALLOWED_TENANT_PATHS = [
   CHECK_IN_LIST_PATTERN,
   CHECK_IN_DETAIL_PATH,
   CHECK_IN_CHECKOUT_PATH,
-  CHECK_IN_CHALLENGE_PATTERN,
   /^\/api\/v1\/membership-plans\/(?:[0-9a-f-]+\/(?:archive\/)?)?$/,
   /^\/api\/v1\/memberships\/(?:expiry\/|[0-9a-f-]+\/(?:cancel\/|suspend\/|resume\/)?)?$/,
   ...FINANCE_PATH_PATTERNS,
@@ -653,9 +650,6 @@ function allowsForwardedQuery(
     return method === "GET" && search.length === 0;
   }
   if (CHECK_IN_CHECKOUT_PATH.test(pathname)) {
-    return method === "POST" && search.length === 0;
-  }
-  if (pathname === CHECK_IN_CHALLENGE_PATH) {
     return method === "POST" && search.length === 0;
   }
   if (pathname === MEMBER_LIST_PATH) {

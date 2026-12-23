@@ -539,60 +539,12 @@ describe("phase 5 workflows", () => {
     ).not.toBeInTheDocument();
     expect(createClassBooking).not.toHaveBeenCalled();
 
-    vi.mocked(listTrainers).mockResolvedValue(
-      page([{ id: TRAINER, staff_code: "TR-1", display_name: "Ada" }]),
-    );
-    vi.mocked(listAssignedMembers).mockResolvedValue(
-      page([
-        {
-          id: MEMBER,
-          member_number: "M-1",
-          first_name: "Grace",
-          last_name: "Hopper",
-          assignment_id: ASSIGNMENT,
-          effective_from: "2026-10-01",
-          effective_until: null,
-        },
-      ]),
-    );
-    vi.mocked(scanTrainerCheckIn).mockResolvedValue({
-      id: ASSIGNMENT,
-    } as never);
     render(
-      <CheckInsManager
-        canCreate={false}
-        canScan
-        canUpdate={false}
-        membershipId="membership-1"
-        timeZone="UTC"
-      />,
+      <CheckInsManager canCreate={false} canUpdate={false} timeZone="UTC" />,
     );
     expect(
-      await screen.findByRole("heading", { name: "Trainer QR scan" }),
-    ).toBeInTheDocument();
-    const opener = await screen.findByRole("button", {
-      name: "Scan check-in code",
-    });
-    await waitFor(() => expect(opener).toBeEnabled());
-    fireEvent.click(opener);
-    fireEvent.change(await screen.findByLabelText("Assigned member"), {
-      target: { value: MEMBER },
-    });
-    fireEvent.change(screen.getByLabelText("Check-in code"), {
-      target: { value: "opaque-code" },
-    });
-    fireEvent.click(
-      within(screen.getByRole("dialog", { name: "Trainer QR scan" })).getByRole(
-        "button",
-        { name: "Scan check-in code" },
-      ),
-    );
-    await waitFor(() =>
-      expect(scanTrainerCheckIn).toHaveBeenCalledWith({
-        memberId: MEMBER,
-        payload: "opaque-code",
-      }),
-    );
-    expect(screen.queryByText("opaque-code")).not.toBeInTheDocument();
+      screen.queryByRole("heading", { name: "Trainer QR scan" }),
+    ).not.toBeInTheDocument();
+    expect(scanTrainerCheckIn).not.toHaveBeenCalled();
   });
 });

@@ -121,18 +121,6 @@ const INTEGER_FIELDS = [
     max: 86_400,
   },
   {
-    name: "check_in_challenge_ttl_seconds",
-    label: "Check-in challenge lifetime (seconds)",
-    min: 30,
-    max: 600,
-  },
-  {
-    name: "check_in_challenge_max_uses",
-    label: "Check-in challenge maximum uses",
-    min: 1,
-    max: 100,
-  },
-  {
     name: "class_cancellation_cutoff_minutes",
     label: "Class cancellation cutoff (minutes)",
     min: 0,
@@ -378,22 +366,6 @@ function readSettings(form: FormData, tx: Tx): GymSettingsUpdate {
       86_400,
       tx,
     ),
-    check_in_challenge_ttl_seconds: readInteger(
-      form,
-      "check_in_challenge_ttl_seconds",
-      "Check-in challenge lifetime (seconds)",
-      30,
-      600,
-      tx,
-    ),
-    check_in_challenge_max_uses: readInteger(
-      form,
-      "check_in_challenge_max_uses",
-      "Check-in challenge maximum uses",
-      1,
-      100,
-      tx,
-    ),
     membership_expiry_warning_days: readWarningDays(form, tx),
     membership_expiry_email_enabled:
       form.get("membership_expiry_email_enabled") === "on",
@@ -415,9 +387,7 @@ function readSettings(form: FormData, tx: Tx): GymSettingsUpdate {
 
 const INTEGER_HINTS: Record<(typeof INTEGER_FIELDS)[number]["name"], string> = {
   check_in_duplicate_window_seconds:
-    "A second scan inside this window is ignored.",
-  check_in_challenge_ttl_seconds: "How long a check-in code stays valid.",
-  check_in_challenge_max_uses: "How many times one code can be used.",
+    "A second check-in inside this window is ignored.",
   class_cancellation_cutoff_minutes:
     "How close to the start a member can still cancel.",
 };
@@ -1419,17 +1389,11 @@ function SettingsSection({
                 </Fact>
               </SettingGroup>
               <SettingGroup
-                hint="How the front desk accepts a check-in code."
+                hint="How soon the same member can be checked in again."
                 title="Check-in"
               >
-                <Fact label="Check-in duplicate window (seconds)">
+                <Fact label="Check-in duplicate window (seconds)" wide>
                   {textValue(settings.check_in_duplicate_window_seconds)}
-                </Fact>
-                <Fact label="Check-in challenge lifetime (seconds)">
-                  {textValue(settings.check_in_challenge_ttl_seconds)}
-                </Fact>
-                <Fact label="Check-in challenge maximum uses" wide>
-                  {textValue(settings.check_in_challenge_max_uses)}
                 </Fact>
               </SettingGroup>
               <SettingGroup
@@ -1555,19 +1519,11 @@ function SettingsSection({
             />
           </FormSection>
           <FormSection
-            hint="How the front desk accepts a check-in code."
+            hint="How soon the same member can be checked in again."
             title={tx("Check-in")}
           >
             <IntegerControl
               name="check_in_duplicate_window_seconds"
-              settings={settings}
-            />
-            <IntegerControl
-              name="check_in_challenge_ttl_seconds"
-              settings={settings}
-            />
-            <IntegerControl
-              name="check_in_challenge_max_uses"
               settings={settings}
             />
           </FormSection>

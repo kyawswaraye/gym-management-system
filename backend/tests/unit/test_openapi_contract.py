@@ -1359,6 +1359,7 @@ def test_openapi_documents_display_devices_without_a_sample_secret() -> None:
     assert not any(
         parameter["name"] == "X-Gym-BFF-Secret" for parameter in issue.get("parameters", [])
     )
+    assert "403" in issue["responses"]
 
 
 def test_openapi_documents_device_ingestion_without_a_secret() -> None:
@@ -1433,6 +1434,7 @@ def test_openapi_documents_member_scan_payload_only() -> None:
     ):
         assert rejected not in body["properties"]
     assert "201" in operation["responses"]
+    assert "403" in operation["responses"]
     assert "409" in operation["responses"]
     assert document["components"]["securitySchemes"]["memberBearerAuth"] == {
         "type": "http",

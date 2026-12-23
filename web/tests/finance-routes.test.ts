@@ -184,7 +184,7 @@ describe("finance BFF proxy", () => {
     expect(returnHeaders.get("Authorization")).toBe("Bearer access");
   });
 
-  it("does not invent an idempotency key for a check-in challenge", async () => {
+  it("does not forward a check-in challenge", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () =>
@@ -208,25 +208,7 @@ describe("finance BFF proxy", () => {
       "/api/v1/check-in-challenges/",
       "POST",
     );
-    expect(response.status).toBe(200);
-    const headers = new Headers(
-      (fetchMock.mock.calls.at(-1)?.[1] as RequestInit).headers,
-    );
-    expect(headers.get("Idempotency-Key")).toBeNull();
-
-    const supplied = "f52030c1-18af-4e18-a1ec-50997d892ef4";
-    expect(
-      (
-        await authenticatedMutation(
-          mutation(supplied),
-          "/api/v1/check-in-challenges/",
-          "POST",
-        )
-      ).status,
-    ).toBe(200);
-    const forwarded = new Headers(
-      (fetchMock.mock.calls.at(-1)?.[1] as RequestInit).headers,
-    );
-    expect(forwarded.get("Idempotency-Key")).toBe(supplied);
+    expect(response.status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

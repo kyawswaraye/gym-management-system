@@ -155,6 +155,15 @@ test("a mocked assistant keeps a Burmese conversation across refresh and a provi
   await expect(page.locator("#assistant-message")).toBeEnabled({
     timeout: 30_000,
   });
+  await expect(log).not.toContainText("Working");
+  await expect(
+    log
+      .locator("div > p.self-end")
+      .last()
+      .locator(
+        "xpath=following-sibling::p[not(contains(@class,'self-end'))][1]",
+      ),
+  ).toBeVisible();
   await expect(log).not.toContainText("workflow-state v1");
   await expect(log).not.toContainText("Invented Person");
 
@@ -165,6 +174,15 @@ test("a mocked assistant keeps a Burmese conversation across refresh and a provi
   await expect(page.locator("#assistant-message")).toBeEnabled({
     timeout: 30_000,
   });
+  await expect(log).not.toContainText("Working");
+  await expect(
+    log
+      .locator("div > p.self-end")
+      .last()
+      .locator(
+        "xpath=following-sibling::p[not(contains(@class,'self-end'))][1]",
+      ),
+  ).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("log")).toContainText("အဖွဲ့ဝင် စာရင်း ရှာ");

@@ -3,22 +3,16 @@
 from __future__ import annotations
 
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.api.responses import success_response
 from apps.common.api.schema import ErrorEnvelopeSerializer
-from apps.members.scan_services import (
-    redeem_member_check_in_challenge,
-    redeem_trainer_check_in_challenge,
-)
+from apps.members.exceptions import reject_qr_check_in
 from apps.members.serializers import (
     CheckInEnvelopeSerializer,
-    CheckInSerializer,
     MemberCheckInScanSerializer,
     TrainerCheckInScanSerializer,
 )
@@ -29,15 +23,6 @@ from apps.users.throttling import (
     TrainerCheckInScanIPThrottle,
     TrainerCheckInScanThrottle,
 )
-
-
-def _request_id(request: Request) -> str:
-    return str(getattr(request, "request_id", "") or "req_unknown")
-
-
-def _client_address(request: Request) -> str | None:
-    address = request.META.get("REMOTE_ADDR")
-    return str(address) if address else None
 
 
 class MemberCheckInScanView(APIView):
@@ -52,6 +37,7 @@ class MemberCheckInScanView(APIView):
             201: CheckInEnvelopeSerializer,
             400: ErrorEnvelopeSerializer,
             401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
             409: ErrorEnvelopeSerializer,
             429: ErrorEnvelopeSerializer,
         },
@@ -63,19 +49,7 @@ class MemberCheckInScanView(APIView):
             )
         serializer = MemberCheckInScanSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        check_in = redeem_member_check_in_challenge(
-            gym=request.gym,
-            member_id=request.member.id,
-            user_id=request.user.pk,
-            payload=str(serializer.validated_data["payload"]),
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=str(request.META.get("HTTP_USER_AGENT", "")),
-        )
-        return success_response(
-            CheckInSerializer(check_in).data,
-            status=status.HTTP_201_CREATED,
-        )
+        reject_qr_check_in()
 
 
 class RequiresProtectedTrainer(BasePermission):
@@ -132,16 +106,4 @@ class TrainerCheckInScanView(APIView):
             )
         serializer = TrainerCheckInScanSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        check_in = redeem_trainer_check_in_challenge(
-            gym=request.gym,
-            actor=request.gym_membership,
-            member_id=serializer.validated_data["member_id"],
-            payload=str(serializer.validated_data["payload"]),
-            request_id=_request_id(request),
-            ip_address=_client_address(request),
-            user_agent=str(request.META.get("HTTP_USER_AGENT", "")),
-        )
-        return success_response(
-            CheckInSerializer(check_in).data,
-            status=status.HTTP_201_CREATED,
-        )
+        reject_qr_check_in()

@@ -297,10 +297,9 @@ describe("navigation link active state", () => {
         <p>Workspace</p>
       </AppShell>,
     );
-    expect(screen.getByRole("link", { name: "Check-ins" })).toHaveAttribute(
-      "href",
-      "/check-ins",
-    );
+    expect(
+      screen.queryByRole("link", { name: "Check-ins" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Check-in QR" }),
     ).not.toBeInTheDocument();

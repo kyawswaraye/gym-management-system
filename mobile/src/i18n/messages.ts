@@ -21,6 +21,7 @@ export const messages: Record<string, string> = {
   "Check-in camera": "ဝင်ရောက်မှု ကင်မရာ",
   "Check-in failed.": "ဝင်ရောက်မှတ်ခြင်း မအောင်မြင်ပါ။",
   "Check-in status is unavailable.": "ဝင်ရောက်မှု အခြေအနေကို မရနိုင်ပါ။",
+  "Loading check-in status": "ဝင်ရောက်မှု အခြေအနေ ရယူနေသည်",
   "Check-ins": "ဝင်ရောက်မှုများ",
   CheckIn: "ဝင်ရောက်မှု",
   CheckIns: "ဝင်ရောက်မှုများ",
@@ -63,8 +64,8 @@ export const messages: Record<string, string> = {
   "Gym logo": "Gym လိုဂို",
   "Gym studio": "Gym စတူဒီယို",
   "GymPilot MM": "GymPilot MM",
-  "GymPilot MM signs you in to one linked membership, shows your profile, membership, payments, check-ins, packages, and schedule, and can scan an onsite check-in code. The camera is used only when you scan that code or choose a profile photo. Push is optional. The app does not include advertising or an analytics SDK. Refresh credentials stay in the device keystore. Access credentials stay in memory for the current session.":
-    "GymPilot MM သည် ချိတ်ဆက်ထားသော အသင်းဝင်မှုတစ်ခုသို့ သင့်ကို ဝင်ရောက်စေသည်။ ကိုယ်ရေးအချက်အလက်၊ အသင်းဝင်မှု၊ ငွေပေးချေမှုများ၊ ဝင်ရောက်မှုများ၊ ပက်ကေ့ဂျ်များနှင့် အချိန်ဇယားကို ပြသပြီး Gym ရှိ ဝင်ရောက်မှုကုဒ်ကို စကန်ဖတ်နိုင်သည်။ ကင်မရာကို ထိုကုဒ် စကန်ဖတ်ချိန်နှင့် ကိုယ်ရေးဓာတ်ပုံ ရွေးချိန်တွင်သာ အသုံးပြုသည်။ Push အကြောင်းကြားချက်ကို မဖြစ်မနေ မလိုပါ။ ဤအက်ပ်တွင် ကြော်ငြာနှင့် အသုံးပြုမှုခွဲခြမ်းစနစ် မပါဝင်ပါ။ ပြန်လည်သက်တမ်းတိုးအထောက်အထားများကို စက်၏ လုံခြုံသော့သိုလှောင်ခန်းတွင် သိမ်းထားသည်။ အကောင့်ဝင်အထောက်အထားများကို လက်ရှိ ဝင်ရောက်ချိန်အတွက် မှတ်ဉာဏ်ထဲတွင်သာ ထားသည်။",
+  "GymPilot MM signs you in to one linked membership, shows your profile, membership, payments, check-ins, packages, and schedule, and lets you check out after the front desk checks you in. The camera is used only when you choose a profile photo. Push is optional. The app does not include advertising or an analytics SDK. Refresh credentials stay in the device keystore. Access credentials stay in memory for the current session.":
+    "GymPilot MM သည် ချိတ်ဆက်ထားသော အသင်းဝင်မှုတစ်ခုသို့ သင့်ကို ဝင်ရောက်စေသည်။ ကိုယ်ရေးအချက်အလက်၊ အသင်းဝင်မှု၊ ငွေပေးချေမှုများ၊ ဝင်ရောက်မှုများ၊ ပက်ကေ့ဂျ်များနှင့် အချိန်ဇယားကို ပြသပြီး ကောင်တာက ဝင်ရောက်မှတ်ပြီးမှ ထွက်ခွာမှတ်နိုင်သည်။ ကင်မရာကို ကိုယ်ရေးဓာတ်ပုံ ရွေးချိန်တွင်သာ အသုံးပြုသည်။ Push အကြောင်းကြားချက်ကို မဖြစ်မနေ မလိုပါ။ ဤအက်ပ်တွင် ကြော်ငြာနှင့် အသုံးပြုမှုခွဲခြမ်းစနစ် မပါဝင်ပါ။ ပြန်လည်သက်တမ်းတိုးအထောက်အထားများကို စက်၏ လုံခြုံသော့သိုလှောင်ခန်းတွင် သိမ်းထားသည်။ အကောင့်ဝင်အထောက်အထားများကို လက်ရှိ ဝင်ရောက်ချိန်အတွက် မှတ်ဉာဏ်ထဲတွင်သာ ထားသည်။",
   Home: "ပင်မ",
   Inbox: "ဝင်စာ",
   Legal: "ဥပဒေရေးရာ",
@@ -158,6 +159,12 @@ export const messages: Record<string, string> = {
   "Checked out at {time}.": "{time} တွင် ထွက်ခွာမှတ်ပြီးပါပြီ။",
   "Check out when you leave. If you forget, yesterday's open visit closes automatically when you check in again the next gym day.":
     "ထွက်မည့်အခါ ထွက်ခွာမှတ်ပါ။ မေ့သွားရင် ယခင်နေ့၏ ဖွင့်ထားသော လာရောက်မှုကို နောက် Gym နေ့တွင် ထပ်ဝင်မှတ်သည့်အခါ အလိုအလျောက် ပိတ်ပေးပါမည်။",
+  "Check in at the front desk.": "ကောင်တာမှာ Check-in လုပ်ပါ။",
+  "The front desk checked you in.": "ကောင်တာက ဝင်ရောက်မှတ်ပြီးပါပြီ။",
+  "Ask the front desk to check you in. After that, you can check out here.":
+    "ကောင်တာမှာ ဝင်ရောက်မှတ်ခိုင်းပါ။ ပြီးမှ ဤနေရာတွင် ထွက်ခွာမှတ်နိုင်ပါသည်။",
+  "You are offline, so check-out cannot be sent.":
+    "အော့ဖ်လိုင်းဖြစ်နေသောကြောင့် ထွက်ခွာမှတ်၍ မရပါ။",
   "Messages from your gym: membership expiry reminders and announcements sent by the gym owner or manager. You do not send messages from here.":
     "သင်၏ Gym မှ ပို့သော စာများဖြစ်သည် — အသင်းဝင်မှု သက်တမ်းကုန် သတိပေးချက်နှင့် Owner/Manager ပို့သော ကြေညာချက်များ။ ဤနေရာမှ စာပို့၍ မရပါ။",
   "These are payments your gym recorded for you. Paid means the gym posted the payment. Waiting means staff still need to approve it.":

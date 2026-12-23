@@ -12,7 +12,6 @@ import {
   listMemberCheckIns,
 } from "@/features/operations/client";
 import { MemberSearch, memberLabel } from "@/features/operations/member-search";
-import { TrainerScan } from "@/features/operations/trainer-scan";
 import { formatInstant, zonedLocalToIso } from "@/lib/date";
 import type { CheckInRecord, Member } from "@/types/api";
 
@@ -141,14 +140,10 @@ function VisitList({
 export function CheckInsManager({
   canCreate,
   canUpdate,
-  canScan = false,
-  membershipId = "",
   timeZone,
 }: {
   canCreate: boolean;
   canUpdate: boolean;
-  canScan?: boolean;
-  membershipId?: string;
   timeZone: string;
 }) {
   const tx = useTx();
@@ -280,7 +275,6 @@ export function CheckInsManager({
   const showCheckIn = canCreate;
   return (
     <div className="grid gap-6">
-      {canScan ? <TrainerScan membershipId={membershipId} /> : null}
       {error ? (
         <p className="error" role="alert">
           {tx(error)}

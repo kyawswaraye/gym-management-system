@@ -221,6 +221,7 @@ MESSAGES: dict[str, str] = {
     "The caller cannot assign the requested roles.": "တောင်းဆိုသူသည် တောင်းဆိုထားသော အခန်းကဏ္ဍများကို ပေးအပ်၍မရပါ။",
     "The check-in cannot change from its current state.": "ဝင်ရောက်မှတ်တမ်းသည် လက်ရှိအခြေအနေမှ ပြောင်း၍မရပါ။",
     "The check-in challenge could not be issued.": "ဝင်ရောက်စိန်ခေါ်မှုကို ထုတ်၍မရပါ။",
+    "Check in at the front desk.": "ကောင်တာမှာ Check-in လုပ်ပါ။",
     "The check-in code is not valid.": "ဝင်ရောက်ကုဒ် မမှန်ကန်ပါ။",
     "The checksum is invalid.": "checksum မမှန်ကန်ပါ။",
     "The class cancellation cutoff has passed.": "အတန်းပယ်ဖျက်နိုင်သည့် နောက်ဆုံးအချိန် ကျော်သွားပါပြီ။",

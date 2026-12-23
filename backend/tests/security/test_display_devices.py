@@ -14,6 +14,7 @@ from apps.audit.models import AuditLog
 from apps.common.api.exceptions import AuthenticationFailed
 from apps.common.db.tenant_context import set_gym_context
 from apps.members.device_services import (
+    enroll_display_device,
     issue_device_check_in_challenge,
     rotate_display_device_credential,
 )
@@ -52,17 +53,33 @@ def _staff() -> APIClient:
     return client
 
 
-def _enroll(
-    api: APIClient, headers: dict[str, str], *, label: str = "Front door"
-) -> dict[str, str]:
-    response = api.post(
-        "/api/v1/check-in-display-devices/",
-        {"label": label, "location": "Lobby"},
-        format="json",
-        **headers,
-    )
-    assert response.status_code == 201, response.content
-    return response.json()["data"]
+def _enroll(gym: Gym, owner: GymMembership, *, label: str = "Front door") -> dict[str, str]:
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        enrolled = enroll_display_device(
+            gym=gym,
+            actor=owner,
+            label=label,
+            location="Lobby",
+            request_id="display-enroll",
+            ip_address=None,
+            user_agent="",
+        )
+    return {
+        "id": str(enrolled.device.id),
+        "credential": enrolled.credential,
+        "credential_selector": enrolled.device.credential_selector,
+    }
+
+
+def _assert_qr_disabled(response: object, *hidden: str) -> None:
+    assert response.status_code == 403, response.content
+    error = response.json()["error"]
+    assert error["code"] == "CHECK_IN_QR_DISABLED"
+    assert error["message"] == "Check in at the front desk."
+    rendered = response.content.decode()
+    for value in hidden:
+        assert value not in rendered
 
 
 def _issue(credential: str) -> object:
@@ -151,7 +168,14 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
     )
     assert idempotent.status_code == 400, idempotent.content
 
-    enrolled = _enroll(api, headers)
+    denied_enroll = api.post(
+        "/api/v1/check-in-display-devices/",
+        {"label": "Front door", "location": "Lobby"},
+        format="json",
+        **headers,
+    )
+    _assert_qr_disabled(denied_enroll)
+    enrolled = _enroll(gym, owner)
     credential = enrolled["credential"]
     secret = credential.rsplit(".", 1)[1]
     listed = api.get("/api/v1/check-in-display-devices/", **headers)
@@ -214,48 +238,16 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
         format="json",
         **headers,
     )
-    assert staff_issue.status_code == 201, staff_issue.content
+    _assert_qr_disabled(staff_issue)
     device_issue = _issue(credential)
-    assert device_issue.status_code == 201, device_issue.content
-    payload = device_issue.json()["data"]["payload"]
-    assert str(gym.id) not in payload
-    assert enrolled["credential_selector"] not in payload
-    assert secret not in payload
+    _assert_qr_disabled(device_issue, credential, secret)
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        challenge = CheckInChallenge.objects.get(id=device_issue.json()["data"]["id"])
-        staff_challenge = CheckInChallenge.objects.get(
-            status=CheckInChallenge.Status.ACTIVE, display_device_id=None
-        )
-        assert challenge.display_device_id == device.id
-        assert challenge.issued_by_membership_id is None
-        assert challenge.created_by_membership_id is None
-        assert challenge.display_location == "Lobby"
-        assert staff_challenge.status == CheckInChallenge.Status.ACTIVE
-        issued_audit = AuditLog.objects.get(
-            action="CHECK_IN_CHALLENGE_ISSUED", target_id=challenge.id
-        )
-        assert issued_audit.actor_membership_id is None
-        assert payload not in str(issued_audit.new_values)
-        assert challenge.challenge_hash not in str(issued_audit.new_values)
+        assert CheckInChallenge.objects.filter(display_device_id=device.id).count() == 0
+        assert not AuditLog.objects.filter(action="CHECK_IN_CHALLENGE_ISSUED").exists()
 
     second = _issue(credential)
-    assert second.status_code == 201, second.content
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        assert (
-            CheckInChallenge.objects.get(id=challenge.id).status == CheckInChallenge.Status.REVOKED
-        )
-        assert (
-            CheckInChallenge.objects.filter(
-                display_device_id=device.id, status=CheckInChallenge.Status.ACTIVE
-            ).count()
-            == 1
-        )
-        assert (
-            CheckInChallenge.objects.get(id=staff_challenge.id).status
-            == CheckInChallenge.Status.ACTIVE
-        )
+    _assert_qr_disabled(second, credential, secret)
 
     shaped = APIClient().post(
         "/api/v1/device/check-in-challenges/",
@@ -271,9 +263,17 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
         HTTP_IDEMPOTENCY_KEY="device-issue-key-12345678",
     )
     assert shaped.status_code == 400, shaped.content
-    other_enrolled = _enroll(_staff(), other_headers, label="Other door")
+    other_enrolled = _enroll(other, other_owner, label="Other door")
     foreign = _issue(other_enrolled["credential"])
-    assert foreign.status_code == 201, foreign.content
+    _assert_qr_disabled(foreign, other_enrolled["credential"])
+    with transaction.atomic():
+        set_gym_context(gym_id=other.id)
+        issued = issue_device_check_in_challenge(
+            authorization=f"Device {other_enrolled['credential']}",
+            request_id="cross-gym-device-issue",
+            ip_address=None,
+            user_agent="",
+        )
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         with pytest.raises(CheckInCodeInvalid):
@@ -281,7 +281,7 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
                 gym=gym,
                 member_id=uuid4(),
                 user_id=uuid4(),
-                payload=foreign.json()["data"]["payload"],
+                payload=issued.payload,
                 request_id="cross-gym-device",
                 ip_address=None,
                 user_agent="",
@@ -289,7 +289,7 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
     with transaction.atomic():
         set_gym_context(gym_id=other.id)
         assert (
-            CheckInChallenge.objects.get(id=foreign.json()["data"]["id"]).status
+            CheckInChallenge.objects.get(id=issued.challenge.id).status
             == CheckInChallenge.Status.ACTIVE
         )
     with transaction.atomic():
@@ -308,37 +308,40 @@ def test_owner_enrolls_rotates_and_revokes_a_display_without_storing_plaintext()
         format="json",
         **headers,
     )
-    assert rotated.status_code == 200, rotated.content
-    new_credential = rotated.json()["data"]["credential"]
+    _assert_qr_disabled(rotated, credential, secret)
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        actor = GymMembership.objects.select_related("user").get(id=owner.id)
+        rotated_device = rotate_display_device_credential(
+            gym=gym,
+            actor=actor,
+            device_id=UUID(enrolled["id"]),
+            request_id="display-rotate",
+            ip_address=None,
+            user_agent="",
+        )
+    new_credential = rotated_device.credential
     assert new_credential != credential
     assert secret not in new_credential
     _assert_denied(_issue(credential), credential, secret)
-    assert _issue(new_credential).status_code == 201
+    _assert_qr_disabled(_issue(new_credential), new_credential)
     cross = api.post(
         f"/api/v1/check-in-display-devices/{enrolled['id']}/revoke/",
         {},
         format="json",
         **other_headers,
     )
-    assert cross.status_code == 404
+    _assert_qr_disabled(cross)
     revoked = api.post(
         f"/api/v1/check-in-display-devices/{enrolled['id']}/revoke/",
         {},
         format="json",
         **headers,
     )
-    assert revoked.status_code == 200, revoked.content
-    assert "credential" not in revoked.json()["data"]
-    _assert_denied(_issue(new_credential), new_credential)
+    _assert_qr_disabled(revoked, new_credential)
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        assert CheckInDevice.objects.get(id=enrolled["id"]).status == CheckInDevice.Status.REVOKED
-        assert (
-            CheckInChallenge.objects.filter(
-                display_device_id=enrolled["id"], status=CheckInChallenge.Status.ACTIVE
-            ).count()
-            == 0
-        )
+        assert CheckInDevice.objects.get(id=enrolled["id"]).status == CheckInDevice.Status.ACTIVE
     unknown = "gms-device:v1:" + ("a" * 24) + "." + ("b" * 43)
     _assert_denied(_issue(unknown), unknown, secret)
     _assert_denied(
@@ -383,10 +386,17 @@ def test_device_rotation_and_scan_do_not_cross_locks_or_reuse_an_old_secret() ->
     owner.user.save(update_fields=["password"])
     token = staff_token(owner)
     enable_recent_mfa(api, token)
-    enrolled = _enroll(api, auth_headers(token))
+    enrolled = _enroll(gym, owner)
     credential = enrolled["credential"]
-    first = _issue(credential)
-    assert first.status_code == 201, first.content
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        issue_device_check_in_challenge(
+            authorization=f"Device {credential}",
+            request_id="device-race-issue",
+            ip_address=None,
+            user_agent="",
+        )
+    _assert_qr_disabled(_issue(credential), credential)
     barrier = Barrier(2, timeout=30)
     rotated_secret: list[str] = []
 
@@ -439,9 +449,16 @@ def test_device_rotation_and_scan_do_not_cross_locks_or_reuse_an_old_secret() ->
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
         assert CheckInDevice.objects.get(id=enrolled["id"]).credential_version == 2
-    fresh = _issue(current)
-    assert fresh.status_code == 201, fresh.content
-    payload = fresh.json()["data"]["payload"]
+    _assert_qr_disabled(_issue(current), current)
+    with transaction.atomic():
+        set_gym_context(gym_id=gym.id)
+        fresh = issue_device_check_in_challenge(
+            authorization=f"Device {current}",
+            request_id="device-race-fresh",
+            ip_address=None,
+            user_agent="",
+        )
+    payload = fresh.payload
     scan_barrier = Barrier(2, timeout=30)
 
     def scan() -> str:
@@ -488,7 +505,7 @@ def test_device_rotation_and_scan_do_not_cross_locks_or_reuse_an_old_secret() ->
     assert raced.count("scanned") + raced.count("rejected") == 1
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        raced_challenge = CheckInChallenge.objects.get(id=fresh.json()["data"]["id"])
+        raced_challenge = CheckInChallenge.objects.get(id=fresh.challenge.id)
         assert raced_challenge.status != CheckInChallenge.Status.ACTIVE
         assert (
             CheckInChallenge.objects.filter(

@@ -29,9 +29,9 @@ describe("phase 5 route allowlist", () => {
     expect(allowsPhase5Route("/api/v1/check-ins/scan/", "", "POST")).toBeNull();
     expect(
       allowsPhase5Route("/api/v1/trainer/check-ins/scan/", "", "POST"),
-    ).toBe(true);
+    ).toBeNull();
     expect(phase5Idempotency("/api/v1/trainer/check-ins/scan/", "POST")).toBe(
-      "rejected",
+      null,
     );
     expect(phase5Idempotency("/api/v1/pt-sales/", "POST")).toBe("required");
     expect(phase5Idempotency("/api/v1/class-types/", "POST")).toBe("none");
@@ -56,7 +56,7 @@ describe("trainer scan BFF", () => {
     resetEnvForTests();
   });
 
-  it("forwards trainer scan without an idempotency key and blocks the generic route", async () => {
+  it("blocks trainer scan and the generic staff scan route", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async () =>
@@ -87,19 +87,8 @@ describe("trainer scan BFF", () => {
           "POST",
         )
       ).status,
-    ).toBe(200);
-    const headers = new Headers(
-      (fetchMock.mock.calls.at(-1)?.[1] as RequestInit).headers,
-    );
-    expect(headers.get("Idempotency-Key")).toBeNull();
-    expect(
-      JSON.parse(
-        String((fetchMock.mock.calls.at(-1)?.[1] as RequestInit).body),
-      ),
-    ).toEqual({
-      member_id: ID,
-      payload: "challenge-payload",
-    });
+    ).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
 
     expect(
       (
@@ -109,7 +98,7 @@ describe("trainer scan BFF", () => {
           "POST",
         )
       ).status,
-    ).toBe(400);
+    ).toBe(503);
     expect(
       (
         await authenticatedMutation(

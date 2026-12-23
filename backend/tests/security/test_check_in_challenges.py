@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import hashlib
 import importlib
 import os
-from datetime import date, timedelta
+from datetime import date
 
 import pytest
 from django.apps import apps as django_apps
-from django.db import DatabaseError, connection, transaction
+from django.db import connection, transaction
 from django.test import override_settings
 from rest_framework.test import APIClient
 
@@ -202,52 +201,21 @@ def test_staff_challenge_is_hashed_rotated_and_not_a_scan() -> None:
             check_in_challenge_max_uses=2,
         )
     issued = _issue(api, owner_headers, "  Front   desk  ")
-    assert issued.status_code == 201, issued.json()
-    body = issued.json()["data"]
-    assert set(body) == {
-        "id",
-        "payload",
-        "display_location",
-        "issued_at",
-        "expires_at",
-        "max_uses",
-        "status",
-    }
-    assert body["display_location"] == "Front desk"
-    assert body["status"] == "ACTIVE"
-    assert body["max_uses"] == 2
-    assert body["payload"].startswith("gms-checkin:v1:")
-    assert "gym" not in body["payload"]
-    digest = hashlib.sha256(body["payload"].encode("utf-8")).hexdigest()
+    assert issued.status_code == 403, issued.json()
+    assert issued.json()["error"]["code"] == "CHECK_IN_QR_DISABLED"
+    assert issued.json()["error"]["message"] == "Check in at the front desk."
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
-        row = CheckInChallenge.objects.get(id=body["id"])
-        assert row.challenge_hash == digest
-        assert row.display_device_id is None
-        assert row.issued_by_membership_id == owner.id
-        assert row.expires_at - row.issued_at == timedelta(seconds=45)
-        assert body["payload"] not in row.challenge_hash
+        assert CheckInChallenge.objects.count() == 0
+        assert not AuditLog.objects.filter(action="CHECK_IN_CHALLENGE_ISSUED").exists()
     with transaction.atomic(), connection.cursor() as cursor:
         set_gym_context(gym_id=other.id)
         cursor.execute("SET LOCAL ROLE gym_runtime")
         assert CheckInChallenge.objects.count() == 0
 
     rotated = _issue(api, owner_headers)
-    assert rotated.status_code == 201, rotated.json()
-    assert rotated.json()["data"]["payload"] != body["payload"]
-    with transaction.atomic():
-        set_gym_context(gym_id=gym.id)
-        previous = CheckInChallenge.objects.get(id=body["id"])
-        assert previous.status == CheckInChallenge.Status.REVOKED
-        assert CheckInChallenge.objects.filter(status=CheckInChallenge.Status.ACTIVE).count() == 1
-        audits = list(
-            AuditLog.objects.filter(target_id__in=[body["id"], rotated.json()["data"]["id"]])
-        )
-    actions = {audit.action for audit in audits}
-    assert actions == {"CHECK_IN_CHALLENGE_ISSUED", "CHECK_IN_CHALLENGE_REVOKED"}
-    rendered = str([audit.new_values for audit in audits])
-    assert body["payload"] not in rendered
-    assert digest not in rendered
+    assert rotated.status_code == 403, rotated.json()
+    assert rotated.json()["error"]["code"] == "CHECK_IN_QR_DISABLED"
 
     with transaction.atomic():
         set_gym_context(gym_id=gym.id)
@@ -262,12 +230,6 @@ def test_staff_challenge_is_hashed_rotated_and_not_a_scan() -> None:
     granted_trainer = auth_headers(staff_token(trainer))
     assert _issue(api, granted_trainer).status_code == 404
 
-    with pytest.raises(DatabaseError, match="immutable"):
-        with transaction.atomic():
-            set_gym_context(gym_id=gym.id)
-            CheckInChallenge.objects.filter(id=rotated.json()["data"]["id"]).update(
-                challenge_hash="a" * 64
-            )
     with connection.cursor() as cursor:
         cursor.execute(
             """

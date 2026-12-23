@@ -6,7 +6,6 @@ const CURSOR = /^[A-Za-z0-9._:~+=-]{1,2048}$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const LIST = new Set(["GET"]);
-const CREATE = new Set(["POST"]);
 const UPDATE = new Set(["PATCH"]);
 const COMMAND = new Set(["POST"]);
 const COLLECTION = new Set(["GET", "POST"]);
@@ -438,11 +437,6 @@ const PHASE5_ROUTES: readonly Rule[] = [
     pattern: action("class-bookings", "cancel"),
     methods: COMMAND,
     idempotency: "required",
-  },
-  {
-    pattern: /^\/api\/v1\/trainer\/check-ins\/scan\/$/,
-    methods: CREATE,
-    idempotency: "rejected",
   },
 ];
 

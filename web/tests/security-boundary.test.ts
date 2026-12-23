@@ -439,7 +439,7 @@ describe("browser credential boundary", () => {
     expect(
       (await authenticatedMutation(mutation(), "/api/v1/check-in-challenges/"))
         .status,
-    ).toBe(200);
+    ).toBe(503);
   });
 
   it("allows only approved platform paths and forwards idempotency on retry", async () => {
