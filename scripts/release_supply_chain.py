@@ -52,7 +52,7 @@ RUNTIME_BASELINE = {
     "django": "5.2.20",
     "drf": "3.18.2",
     "node": "24.20.0",
-    "next": "16.4.1",
+    "next": "16.5.3",
     "typescript": "7.0.2",
     "postgresql": "18.6",
     "pgbackrest": "2.60.0",
