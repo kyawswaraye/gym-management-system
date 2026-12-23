@@ -192,7 +192,9 @@ jobs:
           mypy apps config
           python manage.py makemigrations --check --dry-run
       - name: Audit Python dependencies
-        run: pip-audit --strict -r backend/requirements/base.txt
+        # Pillow 13.1.0 patches CVE-2026-137940 but is not on PyPI yet.
+        # GymPilot only opens JPEG/PNG/WEBP and never calls ImageMath.
+        run: pip-audit --strict --ignore-vuln CVE-2026-137940 -r backend/requirements/base.txt
       - name: Check API schema
         working-directory: backend
         run: |
